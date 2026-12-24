@@ -1,0 +1,161 @@
+{
+ "source": "https://polyhaven.com",
+ "license": "CC0",
+ "files": [
+  {
+   "file": "Ukulele_01",
+   "bytes": 466124,
+   "sha256": "ad7b33af0a5f00452d18391d83e6100b4e9c4e6d5563763f361cbfe1e7bd36c4"
+  },
+  {
+   "file": "electric_stove",
+   "bytes": 617280,
+   "sha256": "8f6ca632725b3c753073a2134320d8466eabae9dcd8b9329a5e51d7771be7fce"
+  },
+  {
+   "file": "hanging_picture_frame_01",
+   "bytes": 162740,
+   "sha256": "ba2fe33f6c66b8c149b795bc38cf48b6c336006d682627465c48470bbb234fb3"
+  },
+  {
+   "file": "interior_tiles_arm",
+   "bytes": 6586,
+   "sha256": "07eeba6167b0a6d1580ecf61a980572e19ee20b36cfe0cf94afcab3102ff2e9f"
+  },
+  {
+   "file": "interior_tiles_diff",
+   "bytes": 64684,
+   "sha256": "edb59406ab469687a0e18496ae6d7a5908c10a3c15d4d3438c9835e93f7f3a2b"
+  },
+  {
+   "file": "interior_tiles_nor_gl",
+   "bytes": 14098,
+   "sha256": "3c13c889e07dea72eef99ae287f3c70905658451645de035a0b78a3e29cec1de"
+  },
+  {
+   "file": "laminate_floor_02_arm",
+   "bytes": 2574,
+   "sha256": "ce9060921b4f87424b5c2f5290253f7391b6d34ccb75e1e36aea6addad4ce7bc"
+  },
+  {
+   "file": "laminate_floor_02_diff",
+   "bytes": 107076,
+   "sha256": "7127a128779509885b6b96b343784791a4245737241a1da3f4d5423b308226e5"
+  },
+  {
+   "file": "laminate_floor_02_nor_gl",
+   "bytes": 18776,
+   "sha256": "9b328c7cc36b97eafb599edbc7b79fe9217b5854a1860941b1e86644f04fb040"
+  },
+  {
+   "file": "metal_office_desk",
+   "bytes": 308004,
+   "sha256": "9ce9dd63d2a350439b49516b4f614831762b0e3dc03bab6a1db35ae56779502f"
+  },
+  {
+   "file": "oak_veneer_01_arm",
+   "bytes": 31464,
+   "sha256": "88d2bc65133dbb5cea0a1a5196631a6279a069ecb34909e67c584d6754feccd6"
+  },
+  {
+   "file": "oak_veneer_01_diff",
+   "bytes": 71832,
+   "sha256": "a8dd25a7efd224f7a25f8dc22c0278eda805463c3797338910e7b6031b1ac7d9"
+  },
+  {
+   "file": "oak_veneer_01_nor_gl",
+   "bytes": 11960,
+   "sha256": "4ca5b1ba6d649658f5bee712a9455d1edc7e4c109ff9af555cf877280fd16967"
+  },
+  {
+   "file": "old_linoleum_flooring_01_arm",
+   "bytes": 5020,
+   "sha256": "d223f6ef0a02317b0785eea44e0367f124dd989b80356500d296d07f8fa17339"
+  },
+  {
+   "file": "old_linoleum_flooring_01_diff",
+   "bytes": 61730,
+   "sha256": "55eb9a4e7930cf0cd1d8c26cde4344c3f9e53e2779d15fb949d1aa752b6b9962"
+  },
+  {
+   "file": "old_linoleum_flooring_01_nor_gl",
+   "bytes": 7078,
+   "sha256": "609d369da8ca3172f1648b39f3c766160aacc025e2d4c0495213c6d42a4048cf"
+  },
+  {
+   "file": "painted_plaster_wall_arm",
+   "bytes": 1370,
+   "sha256": "f514eb17a79d71082fa229aa2bcb9bb7b829a780920acf59451b17255bf13bd6"
+  },
+  {
+   "file": "painted_plaster_wall_diff",
+   "bytes": 6066,
+   "sha256": "a59c848b6e2a8d9b93c2e2afa4c218f41c153d5192523e0e1dfd813a461f5f4f"
+  },
+  {
+   "file": "painted_plaster_wall_nor_gl",
+   "bytes": 137198,
+   "sha256": "973ab77dec051bc8e7f422861f42e5b37d14e6fc898e6617e9aba0b8d155f40f"
+  },
+  {
+   "file": "painted_wooden_bench",
+   "bytes": 112472,
+   "sha256": "e0d66e521da81e37eeb58613dbe95caf7914819799a6a86534ed3922d5e0209d"
+  },
+  {
+   "file": "red_brick_arm",
+   "bytes": 12592,
+   "sha256": "1be8aff6637d83e1a58bd4570f9528d699bec7a74626692565b0a63bb2605956"
+  },
+  {
+   "file": "red_brick_diff",
+   "bytes": 80362,
+   "sha256": "56ba7f047437319c40cb0ff207cb210ad7d176730974a732eb4a99568b5bfba2"
+  },
+  {
+   "file": "red_brick_nor_gl",
+   "bytes": 221806,
+   "sha256": "1e07ebb4b1540831e64777a000eaf758a8c3014054fb48185472b540feca3745"
+  },
+  {
+   "file": "rough_linen_arm",
+   "bytes": 34660,
+   "sha256": "d96e1b89cbb5a1b783dde72a51163da48ea88661c9e4b7c8a14824cfa520553f"
+  },
+  {
+   "file": "rough_linen_diff",
+   "bytes": 172018,
+   "sha256": "6980436725b87f98b4e898039c81c3c38ea47a01abc11c8f100c8f5284717574"
+  },
+  {
+   "file": "rough_linen_nor_gl",
+   "bytes": 173680,
+   "sha256": "b5b90e4d93ad8c6f51f4f3e2e186cb5184c83391b24647d84ff224158efc0795"
+  },
+  {
+   "file": "tea_set_01",
+   "bytes": 1037776,
+   "sha256": "cfd804e1cf51a855a0cd0f7af0422cd7d285265c809ff9b42767daca512ed370"
+  },
+  {
+   "file": "wooden_bookshelf_worn",
+   "bytes": 519048,
+   "sha256": "49c92f5fc3fa19fdd1ab79a9d7c178f9ff1e28df41e4c70b9635853f73711da7"
+  },
+  {
+   "file": "wool_boucle_arm",
+   "bytes": 64004,
+   "sha256": "0e2ddd869139e9ae3f74a8b4f685a22bea921ff74e51e4ead5ba0128b2001ac8"
+  },
+  {
+   "file": "wool_boucle_diff",
+   "bytes": 246290,
+   "sha256": "1778ca6dbc649a5e4391ec37da6ecd69e24456f8c135018c11e96a818724f38c"
+  },
+  {
+   "file": "wool_boucle_nor_gl",
+   "bytes": 204682,
+   "sha256": "a40cc3a9261a9cf840b781a7ea97ce1ce560d60fe767b22a32bd1cac797ccc5f"
+  }
+ ]
+}
