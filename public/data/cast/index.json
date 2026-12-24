@@ -1,0 +1,157 @@
+{
+ "source": "https://ch-bas.github.io/rocketbox-threejs/ v0.2.1",
+ "license": "MIT, (c) 2020 Microsoft",
+ "files": [
+  {
+   "file": "Business_Female_01",
+   "bytes": 1219204,
+   "sha256": "770547be2d5b7474d9f1627f158f9d585131926e75e29e4d6724c851ef6e519b"
+  },
+  {
+   "file": "Business_Female_02",
+   "bytes": 1690648,
+   "sha256": "4b19f5c1596d3ecf271ef87ea1f4903f499110c58c50d8d8e5bb1794383190d7"
+  },
+  {
+   "file": "Business_Female_03",
+   "bytes": 1076920,
+   "sha256": "2343cf68940c7270dbd909fcf06c22c4d405aef90b7c1dff8bbe8a91c2be7481"
+  },
+  {
+   "file": "Female_Adult_01",
+   "bytes": 1284072,
+   "sha256": "7babb8654de360c819570a4e0ebf81484e23e81b00811f5ecd22917986fa83e7"
+  },
+  {
+   "file": "Female_Adult_09",
+   "bytes": 1288636,
+   "sha256": "4f134160c319b3f5c620f743236c1fcf7a6fe58f02a23a19aa591eeff3144d7c"
+  },
+  {
+   "file": "Female_Adult_14",
+   "bytes": 1664196,
+   "sha256": "412d701e1a102009345101f41d6b0fa8f3226c448cf912be991ab692773ba060"
+  },
+  {
+   "file": "Female_Adult_15",
+   "bytes": 1288340,
+   "sha256": "e36cba3cd03af6c263c1545e23a979e103b13f203dff3ee7ad8cd1b77115127d"
+  },
+  {
+   "file": "Medical_Female_01",
+   "bytes": 1099716,
+   "sha256": "26bca137547e9b244f86bc788f9a6f3a9b0269dd252b6a76fd26c959030cda39"
+  },
+  {
+   "file": "Medical_Female_02",
+   "bytes": 964376,
+   "sha256": "5a7721d6bd7e89fb500f5c7c192ebaede838f926f9f372e3c39aa759431d20c9"
+  },
+  {
+   "file": "Female_Child_01",
+   "bytes": 789332,
+   "sha256": "91500b470c5b2b16c919165918a864cf70d1f895217c21adf349549314ed7ee5"
+  },
+  {
+   "file": "Female_Child_02",
+   "bytes": 730372,
+   "sha256": "6a7775fa42de5b43aa6d33a24f91a5272a871193de4aab4039513d9af1ad9705"
+  },
+  {
+   "file": "Male_Child_01",
+   "bytes": 804528,
+   "sha256": "e2d2bdf036b2e3016baa70966ab49814f9ab0ae370e4f50a00995eaad67ffb34"
+  },
+  {
+   "file": "Male_Child_02",
+   "bytes": 803852,
+   "sha256": "f7aca29da374a525d272712ec0239d46bdbb9e2d5191c34e8099b0c60ea9185f"
+  },
+  {
+   "file": "Male_Adult_02",
+   "bytes": 1093964,
+   "sha256": "1bca345fc1197b2a1447ef8f277acf7eab015e8454605d7e1cf591e429227112"
+  },
+  {
+   "file": "Male_Adult_03",
+   "bytes": 1487468,
+   "sha256": "c8520e1cb707ee4d2b42294648aab79a9d612267377bc713aa4413602f41cbf7"
+  },
+  {
+   "file": "Male_Adult_05",
+   "bytes": 1383044,
+   "sha256": "eff0654ea5cd7bdc45eb3fa0ebbae12c15b55660e6e4d6c66bd71b826505ea22"
+  },
+  {
+   "file": "Male_Adult_12",
+   "bytes": 995996,
+   "sha256": "4fe5f281d0f15e50760e149c2526778a5a6b8a5f1633a381adf212d6e5b82aab"
+  },
+  {
+   "file": "Male_Adult_14",
+   "bytes": 932908,
+   "sha256": "76ce51775ad920f0eed604ddcf77d520c1e07808a42ed4ec161022e8aad9c121"
+  },
+  {
+   "file": "Male_Adult_18",
+   "bytes": 794648,
+   "sha256": "7adb7e60a12d5ca7f2b89d665925bb9775905081aadb9bcf9e79278f016f59dc"
+  },
+  {
+   "file": "Business_Male_04",
+   "bytes": 876560,
+   "sha256": "556b8370b567413871c478b632bd6f8a9312c2d3446bb1ae9b4856ed04e41dfe"
+  },
+  {
+   "file": "Business_Male_05",
+   "bytes": 863040,
+   "sha256": "98933906b9ed82230406439ce0440ab5b12957bf97dda5ecfe88db384156264b"
+  },
+  {
+   "file": "Business_Male_06",
+   "bytes": 758036,
+   "sha256": "e92cb92ff200a0dbe426d389bcbae343e574677d423790fe2895893ef028863a"
+  },
+  {
+   "file": "Business_Male_07",
+   "bytes": 994256,
+   "sha256": "db292c8a7f0bd0e0fc81833851c7841f22608ea71c1f0ab6dd47ad28771a6e1d"
+  },
+  {
+   "file": "Male_Adult_07",
+   "bytes": 1118276,
+   "sha256": "fea541d04fd4d62a656fc49ba9b88aa8f254dbbffc85af888fa9a7b932246ca3"
+  },
+  {
+   "file": "Male_Adult_08",
+   "bytes": 1196316,
+   "sha256": "8bc603c74bbf963d491c1dab0809042d59abbb179b50bb4bf65925bf86754365"
+  },
+  {
+   "file": "Male_Adult_10",
+   "bytes": 1099712,
+   "sha256": "190033f7335d7f18d1998ca751d1d8499760148507fc9ee9f3e7a3fd5bcd8e73"
+  },
+  {
+   "file": "Female_Adult_07",
+   "bytes": 1341984,
+   "sha256": "4554979fe7d925fbf98639dc2bec988846918c300c9c3434b5b42ffd975ab8d1"
+  },
+  {
+   "file": "Female_Adult_11",
+   "bytes": 1287016,
+   "sha256": "8adc1b60925a04242a46a7f6e09d8e2bd668312b2db8762390e6e8108388d9b7"
+  },
+  {
+   "file": "anims-female",
+   "bytes": 521496,
+   "sha256": "464c14b3cdc98376efce6bd892655862217998be04f50dbe5fecfaaccfb19b15"
+  },
+  {
+   "file": "anims-male",
+   "bytes": 518304,
+   "sha256": "f598423ff3c35ddfaa3cfb60dcf4a1b627c103832b3371762ea336e4a6b7027c"
+  }
+ ],
+ "movement": "anims-*: six clips as published in v0.2.1 (above), and four ways of speaking cut by tools/clips.mjs from https://github.com/microsoft/Microsoft-Rocketbox (MIT, commit 0943055)"
+}

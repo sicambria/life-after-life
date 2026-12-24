@@ -1,0 +1,67 @@
+#swim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+  color: #f9f8ee;
+  text-shadow: 0 2px 6px #011626;
+  padding: clamp(16px, 4vw, 56px);
+  background: linear-gradient(#011b3270, transparent 26%, transparent 66%, #011627ba);
+}
+#swim .cove-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+}
+#swim h2 {
+  font: normal clamp(30px, 3.3vw, 60px)/1.15 Georgia;
+  margin: 4px 0;
+}
+#swim small {
+  font: 600 11px system-ui;
+  letter-spacing: 0.24em;
+  color: #ffebc3;
+}
+#swim .cove-tools {
+  text-align: center;
+}
+#swim p {
+  font: 15px/1.45 system-ui;
+  margin: 10px auto;
+}
+#swim button {
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 40px;
+  background: #092a39cb;
+  color: #f8f7ee;
+  border: 1px solid #cee4df85;
+  cursor: pointer;
+  font: 500 14px system-ui;
+  margin: 3px;
+}
+#swim button[aria-pressed='true'],
+#swim button:hover,
+#swim button:focus-visible {
+  background: #f6deb1;
+  color: #082333;
+}
+@media (pointer: fine) {
+  #swim .cove-pad {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  #swim button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  #swim p {
+    font-size: 13px;
+  }
+}

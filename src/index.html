@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Life after Life</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./menu/menu.css" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="The valley of Spiritual Worlds"></canvas>
+    <div id="beta"><b>PUBLIC BETA TEST</b> · <time></time> · <a href="https://forms.gle/XAtpJ1riquAyhjFg9" target="_blank" rel="noopener">Send feedback</a></div>
+    <div id="loading" role="status"><i>Life after Life</i><span>Opening the valley…</span></div>
+    <main id="entry" hidden>
+      <div class="folio">
+        <div class="seal" aria-hidden="true">
+          <svg viewBox="-45 -45 90 90" width="74" height="74" fill="none" stroke="currentColor">
+            <circle r="30" />
+            <circle r="26" opacity=".45" />
+            <path d="M0 -43Q3 -5 32 0Q3 4 0 43Q-3 4 -32 0Q-3 -5 0 -43Z" />
+            <path d="M-21 -21L21 21M-21 21L21 -21" stroke-width=".6" />
+            <circle r="4" fill="currentColor" />
+          </svg>
+          <span>Spiritual Worlds</span>
+        </div>
+        <h1>Life <em>after</em> Life</h1>
+        <div id="routes" role="group" aria-label="Choose an activity"></div>
+      </div>
+    </main>
+    <div id="story" hidden></div>
+    <div id="walk" hidden>
+      <div id="walk-progress" role="status"></div>
+      <div class="walk-dock">
+        <div id="walk-caption" aria-live="polite"></div>
+        <div id="talk"></div>
+        <div id="writing"></div>
+        <div>
+          <button id="walk-act" class="gold"></button>
+          <button id="walk-next"></button>
+        </div>
+        <p id="walk-onward"></p>
+      </div>
+      <button id="walk-forward"></button>
+    </div>
+    <div id="quiet" hidden></div>
+    <div id="hud" hidden>
+      <header>
+        <div>
+          <small>Life after Life</small>
+          <h1 id="title">The reservoir</h1>
+        </div>
+        <div id="keys"></div>
+      </header>
+      <div id="pin"></div>
+      <footer>
+        <div id="direction"></div>
+        <div id="prompt"></div>
+        <aside id="help"></aside>
+      </footer>
+      <nav hidden></nav>
+    </div>
+    <button id="restore" hidden>Show controls</button>
+    <div id="status" role="status"></div>
+    <dialog id="panel"></dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

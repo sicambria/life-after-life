@@ -1,0 +1,73 @@
+// [INVENTED] Title, guide, arrival, takeaway, sound cue.
+export const circles = [
+  [
+    'Listening council',
+    'IN-002 · This fictional Park meeting uses a light to mark whose turn it is. Anyone can pass. Listen for what the next generation needs.',
+    'By the lake, eight neighbours have set out chairs for a ferry meeting. The mill bridge washed out. Mill workers need the early boat. Who will get the children across? Your place is open.',
+    'At your next meeting, leave a full pause. Whose journey will change tomorrow?',
+    'water',
+  ],
+  [
+    'Systemic constellations',
+    'IN-005 · European group format, distinct from African traditions. In this fictional map, Jo and Kit stand for tasks. Move the light that represents a spare hour. Ask each person what fits. Positions cannot reveal hidden facts about anyone.',
+    'Two teams miss supper every night. With everyone’s agreement, a trained Park guide holds a silent rehearsal. Anyone can stop.',
+    'Map a shared task with three ordinary objects. Ask what each person would move. Let them correct the map.',
+    'brush',
+  ],
+  [
+    'Repair circle',
+    'IN-001 · This invented meeting borrows only voluntary repair. Check each need, offer a specific change, then leave contact optional.',
+    'Jo lent Kit the ferry shed. He returned the key late. Her tools spent a night in the rain. Both asked for help making a plan.',
+    'Offer one repair the other person can accept without seeing you.',
+    'tap',
+  ],
+  [
+    'Witness in silence',
+    'IN-003 · A fictional second visit. Let the teller choose how much to share. A pause can be the whole visit. Return only by invitation.',
+    'A tune once carried across the ferry every evening. Yesterday Jo asked you to come back and hear the part she remembers.',
+    'Let the storyteller choose where to stop. Ask before returning.',
+    'melody',
+  ],
+  [
+    'River kinship',
+    'IN-004 · Two voices must agree. Jo speaks for walkers. Kit brings observations from the bank for those who cannot speak here. Either can pause a change. Check again after rain.',
+    'The school ferry needs a landing. A shorter path crosses a narrow strip of reeds where water birds nest.',
+    'Before changing a path, look for its quietest users. Who can call a pause?',
+    'water',
+  ],
+  [
+    'Gratitude circle',
+    'IN-006 · Offer one concrete observation or stay silent. Leave the next person free to join. This Park welcome uses no traditional prayer.',
+    'The last ferry brings a stranger to the shared kitchen. Dinner is warm because someone carried dry wood through the rain.',
+    'Welcome someone before asking anything of them. Notice one ordinary contribution.',
+    'cloth',
+  ],
+  [
+    'Positive gossip',
+    'IN-007 · A private appreciation exercise. Describe an observed act and its effect. Keep the person’s story private. The note lasts only for this rehearsal.',
+    'Someone lowered the ferry bell cord. Today a seated passenger rang for the boat without waiting for help.',
+    'Write one sentence linking a small act to its effect. Leave private details out.',
+    'pen',
+  ],
+  [
+    'Gift of time',
+    'IN-008 · Only offer effort that is yours to give. Protect rest, check what is needed and leave the receiver free to decline.',
+    'After a storm, the ferry crew needs dry blankets. You have one free hour before your own rest.',
+    'Offer a bounded task. Notice whether you can keep both your promise and your rest.',
+    'cloth',
+  ],
+  [
+    'A name for today',
+    'IN-009 · Try an invented nickname within this meeting only. The person wearing it can change or remove it. No personal name is requested.',
+    'A child once called Jo “Lantern” after she lit the landing. Tonight the crew is making place cards.',
+    'Ask which name fits here and now. Leave the choice open next time.',
+    'paper',
+  ],
+  [
+    'Renewal supper',
+    'IN-010 · After a repair, offer a meal without making contact or forgiveness a condition. A wordless ending counts.',
+    'The tools are dry again. Tonight Jo and Kit have both come for soup after their disagreement about the shed.',
+    'After repair, offer an ordinary welcome. Let each person choose their distance.',
+    'tap',
+  ],
+]

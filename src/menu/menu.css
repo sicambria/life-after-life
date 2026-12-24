@@ -1,0 +1,500 @@
+:root {
+  --ivory: #fff7e6;
+  --gold: #f1d499;
+  --shade: #0a2126;
+  --display: Georgia, 'Times New Roman', serif;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #ffdc86;
+  outline-offset: 4px;
+}
+button {
+  touch-action: manipulation;
+  min-height: 44px;
+}
+#loading,
+#entry,
+#story,
+#quiet {
+  position: fixed;
+  inset: 0;
+}
+#loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1em;
+  background: radial-gradient(ellipse at 50% 80%, #284747, #0a1d26);
+  z-index: 8;
+}
+#loading i {
+  color: var(--gold);
+  font: italic 44px var(--display);
+}
+#entry {
+  display: flex;
+  align-items: center;
+  overflow: auto;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(4, 20, 27, 0.96),
+      rgba(6, 24, 29, 0.75) 25%,
+      rgba(10, 31, 31, 0.22) 51%,
+      transparent 74%
+    ),
+    linear-gradient(0deg, #04121bc4, transparent 29%, transparent 83%, #10232a30);
+}
+.folio {
+  width: min(87vw, 610px);
+  margin: auto 6.6vw;
+  padding: 5vh 0;
+}
+.seal {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--gold);
+}
+.seal span,
+#hud small {
+  font: 600 11px/1.5 system-ui;
+  letter-spacing: 0.31em;
+  text-transform: uppercase;
+}
+.seal svg {
+  width: clamp(42px, 7vh, 78px);
+  height: auto;
+}
+.seal:after {
+  content: '';
+  width: 78px;
+  height: 1px;
+  background: linear-gradient(90deg, #f3cf81b0, transparent);
+}
+#entry h1 {
+  font: 400 clamp(52px, min(7.2vw, 12.5vh), 128px)/1.11 var(--display);
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  margin: 0.2em 0 0.48em -0.04em;
+  color: var(--ivory);
+  text-shadow: 0 4px 24px #07181955;
+}
+#entry em {
+  font-size: 0.75em;
+  font-weight: normal;
+  color: var(--gold);
+  letter-spacing: -0.05em;
+}
+#entry button {
+  display: flex;
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  text-align: left;
+  padding: 0;
+  color: var(--ivory);
+}
+#routes {
+  width: min(100%, 408px);
+}
+#routes button {
+  width: 100%;
+  gap: 20px;
+  position: relative;
+  font: clamp(22px, min(2.05vw, 3.55vh), 34px)/1.2 var(--display);
+  letter-spacing: -0.025em;
+  min-height: clamp(50px, 7.2vh, 78px);
+  border-bottom: 1px solid #e9e5c32b;
+  transition: 0.25s ease;
+}
+#routes svg {
+  width: 25px;
+  height: 25px;
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#routes button:after {
+  content: '›';
+  margin-left: auto;
+  color: var(--gold);
+  opacity: 0.5;
+  font: 24px var(--display);
+  padding-right: 12px;
+}
+#routes button:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, #f7d59024, transparent);
+  padding-left: 12px;
+  color: var(--gold);
+}
+#routes button:first-child {
+  color: var(--gold);
+}
+#status {
+  pointer-events: none;
+  z-index: 5;
+}
+#restore {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+}
+#hud header {
+  align-items: start;
+}
+#keys {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  max-width: 78%;
+}
+#keys button {
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: #071a20bf;
+}
+#keys .gold {
+  background: var(--gold);
+}
+#hud nav button {
+  touch-action: none;
+}
+#panel {
+  background: linear-gradient(135deg, #122f34f7, #0b1c25fd);
+  box-shadow: 0 20px 120px #0006;
+}
+#panel::backdrop {
+  background: #020d1555;
+  backdrop-filter: blur(5px);
+}
+#panel button {
+  touch-action: manipulation;
+}
+#panel input,
+#panel select {
+  max-width: 100%;
+}
+#panel button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#quiet {
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 3vh 3vw;
+}
+#quiet > div {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: #081e24ed;
+  border: 1px solid #f6dc992f;
+  padding: 8px 15px;
+  border-radius: 22px;
+}
+#quiet button {
+  border: none;
+  background: none;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+#quiet button:hover {
+  color: var(--gold);
+}
+#quiet [data-current] {
+  font: 22px var(--display);
+  padding: 0 16px;
+}
+#quiet [data-time] {
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+#quiet.resting > div {
+  display: none;
+}
+#quiet.resting {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#quiet.resting .unhide {
+  pointer-events: auto;
+  opacity: 0.65;
+}
+#quiet:not(.resting) .unhide {
+  display: none;
+}
+@media (max-width: 840px), (max-height: 610px) {
+  #entry {
+    display: block;
+    background: linear-gradient(90deg, #071c24d9, #0d242654), linear-gradient(0deg, #07141dcf, transparent);
+  }
+  .folio {
+    padding: 5vh 0 0;
+  }
+  #entry h1 {
+    font-size: clamp(40px, 13.2vw, 76px);
+  }
+  #keys {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  #keys button {
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  #quiet > div {
+    justify-content: center;
+    gap: 0;
+  }
+  #quiet [data-current] {
+    width: 100%;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #routes button {
+    transition: none;
+  }
+}
+#panel label {
+  display: block;
+  letter-spacing: 0.03em;
+  margin-top: 14px;
+}
+#panel label select,
+#panel input {
+  display: block;
+  margin: 8px 0;
+  padding: 12px;
+  background: #10282f;
+  color: #fff7e3;
+  border: 1px solid #ffdc9277;
+  border-radius: 9px;
+  font: inherit;
+}
+#panel article button {
+  overflow-wrap: anywhere;
+}
+#walk {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  padding: 5vh 0;
+  background: linear-gradient(#07162099, transparent 24%, transparent 70%, #071620bb);
+  text-align: center;
+}
+#walk-progress {
+  padding: 10px 24px;
+  background: #061c24cc;
+  border-radius: 50px;
+  font: 22px var(--display);
+}
+#walk-forward {
+  touch-action: none;
+  user-select: none;
+}
+.gentle #routes button {
+  transition: none;
+}
+.large #entry button:not(#routes button),
+.large #keys button,
+.large #panel button,
+.large #quiet button,
+.large .lal-story button,
+.large #swim button,
+.large #walk button {
+  font-size: 18px;
+}
+.large #panel,
+.large .lal-story p,
+.large #swim p {
+  font-size: 21px;
+}
+.large #routes button {
+  font-size: clamp(25px, 3vw, 40px);
+}
+.large #keys {
+  max-width: 100%;
+}
+#hud header {
+  gap: 12px;
+}
+#panel button[aria-pressed='true'] {
+  background: #244747;
+}
+#panel button[aria-pressed='true']:after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-left: 8px;
+  color: inherit;
+}
+#panel input[type=search] {
+  color:var(--ivory);
+  background:#102a32;
+  padding:.55em .85em;
+  border:1px solid #afc1b8;
+  border-radius:1em;
+  font:inherit;
+}
+#panel a {color:#f1d499}
+
+/* keep the walking surface available between captions and compass. */
+#walk {padding: 1.4vh 1vw; justify-content:flex-start; gap:1vh; --caption: 130%}
+/* The whole direction stands in one line, at the foot of the view. This one is for screen readers. */
+#walk #walk-progress {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#walk-progress {font-size: clamp(16px,1.5vw,20px); padding:0; background:none; color:#fff3d6; text-shadow:0 0 14px #000,0 1px 3px #000,0 0 3px #000}
+#walk-menu{position:absolute;top:14px;right:16px;margin:0}
+#walk-onward{margin:0;font:400 clamp(15px,1.3vw,19px)/1.5 var(--display);color:#fff3d6;text-shadow:0 0 14px #000,0 1px 3px #000}
+#walk-onward:empty{display:none}
+/* Here: the way on is the main line; what this place offers stands beneath it, smaller. */
+#walk .walk-dock:has(#walk-onward:not(:empty)){display:flex;flex-direction:column}
+#walk #walk-onward:not(:empty){order:1;padding:.35em 3em;text-align:center;font-size:clamp(17px,1.45vw,21px);background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000)}
+#walk .walk-dock>div:has(#walk-act){order:2}
+#walk #walk-act:not(:disabled),#walk #walk-next{background:none;border-color:transparent;box-shadow:none;color:#ffdd96;font:400 clamp(15px,1.2vw,18px) var(--display);text-shadow:0 0 14px #000,0 1px 3px #000,0 0 3px #000;padding:4px 14px;min-height:44px}
+#walk #walk-next{color:#e9e1d1}
+#walk #walk-act.same{opacity:0;pointer-events:none}
+#walk #walk-act.same:focus-visible{opacity:1}
+#walk-forward{position:fixed;left:18px;bottom:18px;display:none}
+.hands #walk-forward{display:block}
+#walk #walk-act:not(:disabled),#walk #walk-next{border-radius:999px;padding:9px 20px}
+.walk-dock {margin-top:auto;max-width:min(860px,98vw);max-height:55vh;overflow:auto;scrollbar-width:thin}
+#walk-caption:not(:empty),#talk:not(:empty),#writing:not(:empty) {
+  background:linear-gradient(110deg,#061c24f2,#102833e8);border:1px solid #ffd68c65;
+  padding:.42em .85em; border-radius:18px; text-wrap:pretty; pointer-events:auto;
+  font: var(--caption)/1.28 var(--display)
+}
+#walk #walk-caption:not(:empty){background:radial-gradient(closest-side,#050c10d9,#050c10b3 55%,#050c1000);border-color:transparent;box-shadow:none;padding:18px 64px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
+#talk .dialogue {display:block; margin:0; font:inherit}
+#talk blockquote {font:inherit; margin:.25em 0}
+#talk .speaker,#talk .prompts,#talk form {display:inline-flex; flex-wrap:wrap; align-items:center;justify-content:center;gap:4px}
+#talk input,#writing textarea {background:#061c24; color:inherit; border:1px solid #e2c483;border-radius:10px;padding:.33em;max-width:90%;font:inherit}
+#walk #talk button {font:15px system-ui;padding:4px 9px}
+#talk .likeness {display:none}
+/* Someone speaking is a voice in the scene, not a window over it. */
+#walk #talk:not(:empty){background:radial-gradient(closest-side,#050c10d9,#050c10b3 55%,#050c1000);border-color:transparent;box-shadow:none;padding:16px 64px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
+/* On a wide screen the words of whoever speaks stand at the side where nobody is, so face, hands and lantern stay in view. */
+@media (min-width:1000px){#walk #talk:not(:empty){position:fixed;top:46%;right:0;transform:translateY(-50%);width:min(500px,36vw);padding:44px 48px 40px 92px;text-align:left;text-wrap:pretty;background:radial-gradient(120% 120% at 100% 50%,#050c10d9 0,#050c10b8 50%,#050c1000 80%);border-radius:0}
+#walk.leftward #talk:not(:empty){right:auto;left:0;padding:44px 92px 40px 48px;background:radial-gradient(120% 120% at 0 50%,#050c10d9 0,#050c10b8 50%,#050c1000 80%)}
+#walk #talk .prompts{display:grid;justify-items:start;margin-top:.5em}}
+#walk #talk .speaker{display:block;font:600 13px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#ffdd96}
+#walk #talk .speaker strong{font:inherit}
+#walk #talk .dialogue,#walk #talk .dialogue::before,#walk #talk .dialogue::after{background:none;border:0;box-shadow:none}
+#walk #talk .prompts{gap:2px 22px}
+#walk #talk .prompts button{background:none;border:0;box-shadow:none;color:#e9e1d1;font:400 clamp(15px,1.2vw,18px) var(--display);min-height:44px;padding:4px 6px;text-decoration:underline #ffdd9680 1px;text-underline-offset:6px}
+#walk #talk .prompts button:is(:hover,:focus-visible){color:#ffdd96}
+#walk #walk-act:disabled {opacity:1;cursor:default;pointer-events:none;background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000);border-color:transparent;color:#fff3d6;box-shadow:none;font:400 clamp(16px,1.35vw,20px) var(--display);text-shadow:0 0 14px #000,0 1px 3px #000} /* A hint, not a control: dragging across it still turns the view. */
+@media(max-width:700px),(max-height:550px){
+  #walk button,#walk #talk button {font-size:13px;padding:6px;margin:2px}
+  #walk-progress {font-size:16px}
+  .walk-dock {max-height:48vh;pointer-events:auto}
+}
+/* Which part of the journey this is: slowly there as it changes, slowly gone, and always in the page for screen readers. */
+#walk-stage{position:absolute;left:50%;top:13%;transform:translateX(-50%);width:min(94vw,900px);display:grid;gap:4px;justify-items:center;pointer-events:none;
+  opacity:0;transition:opacity 2.4s ease;text-shadow:0 2px 18px #000c,0 1px 3px #000}
+#walk-stage.shown{opacity:1;transition-duration:1.6s}
+#walk-stage small{font:600 12px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#f3dca6}
+#walk-stage strong{font:400 clamp(30px,4.4vw,56px)/1.1 var(--display)}
+#walk-stage em{font:italic 400 clamp(15px,1.4vw,19px) var(--display);color:#ffe9b8}
+.gentle #walk-stage{transition-duration:.01s}
+/* Looking down, the words move to the top, so the title of the stage takes their place below. At a table it was already
+   said on the way in, and nothing may lie over the cup or what is offered. */
+#walk.looking-down #walk-stage{top:auto;bottom:9%}
+#walk[data-at=table] #walk-stage{opacity:0}
+#walk::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,transparent 30%,var(--life,transparent) 140%);
+  mix-blend-mode:soft-light;opacity:.55}
+/* Words step to the top while the entrant looks down at what is being offered. */
+#walk.looking-down .walk-dock{margin-top:0;order:0}
+/* Said once, then out of the way. */
+#help{font:400 clamp(16px,1.35vw,20px)/1.4 var(--display);color:#fff3d6}
+#help.told{animation:told 14s ease both}
+@keyframes told{0%{opacity:0}10%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+#keys{margin-left:auto}
+#hud header small{display:none}
+
+#beta {
+  position: fixed;
+  inset: 4px auto auto 50%;
+  margin: 0;
+  overflow: visible;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 12px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  color: #ffdf9e;
+  background: #0b1b22d9;
+  border: 1px solid #ffe4ae62;
+  border-radius: 99px;
+  padding: 1px 10px;
+}
+#beta a,
+dialog.early a {
+  color: #ffdf9e;
+  pointer-events: auto;
+}
+dialog.early {
+  width: min(620px, 94vw);
+  text-align: center;
+  font-size: 19px;
+  border: 2px solid #ffdf9e;
+  animation: early-glow 2.4s ease-in-out infinite alternate;
+  box-shadow: 0 0 45px 8px #ffcf7099;
+}
+dialog.early h2 {
+  font: 32px var(--display);
+  color: var(--gold);
+}
+dialog.early button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@keyframes early-glow {
+  from {
+    box-shadow: 0 0 22px 2px #ffcf7066;
+  }
+}
+body.gentle dialog.early {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.early {
+    animation: none;
+  }
+}
+/* Narrow screens: a smaller label, and the flight title moves below it. */
+@media (max-width: 700px) {
+  #beta {
+    top: 2px;
+    font-size: 10px;
+  }
+  #hud header {
+    top: 24px;
+  }
+}
+/* A note from whoever is playing (shared/note.js). */
+dialog.note{margin:auto auto 9vh;width:min(720px,92vw);padding:18px 24px;border:1px solid #ffd68c65;border-radius:16px;background:#06171cf2;color:#fff3d6}
+dialog.note::backdrop{background:none}
+dialog.note input{box-sizing:border-box;width:100%;padding:.5em .7em;font:400 20px var(--display);color:inherit;background:#0d2a30;border:1px solid #e2c48388;border-radius:10px}
+dialog.note p{margin:.6em 0 0;font:400 16px var(--display);color:#e9e1d1}

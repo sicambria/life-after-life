@@ -1,0 +1,56 @@
+/* Words on the open scene: no boxes anywhere. Legibility comes from a soft dusk behind the words, not from a panel. */
+#stage{position:fixed;inset:0;z-index:13;color:#fff6e2;font:400 17px/1.5 system-ui,sans-serif;overflow:clip;touch-action:none;user-select:none;cursor:grab}
+#stage:active{cursor:grabbing}
+.stage-shade{position:absolute;inset:0;pointer-events:none;transition:opacity 1.6s ease;
+  background:radial-gradient(ellipse 46vw 60vh at 18% 54%,#04080edd,#04080e99 45%,#04080e00 100%),linear-gradient(0deg,#04080ebb,#04080e00 26%),linear-gradient(180deg,#04080e88,#04080e00 18%)}
+#stage.telling .stage-shade{opacity:.32}
+#stage button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:inherit;text-shadow:0 1px 10px #000c;transition:color .3s,opacity .5s}
+#stage button:focus-visible{outline:2px solid #ffe2a0;outline-offset:4px;border-radius:4px}
+#stage header{position:absolute;left:clamp(20px,6vw,110px);right:clamp(16px,3vw,48px);top:clamp(12px,3.4vh,36px);display:flex;justify-content:space-between;align-items:center;transition:opacity 1.2s}
+#stage header span{font:600 13px system-ui;letter-spacing:.28em;text-transform:uppercase;color:#f3dca6;text-shadow:0 1px 8px #000}
+#stage header button,#stage footer button{font-size:15px;color:#f0e6d0;opacity:.82}
+#stage :is(header,footer) button:hover{opacity:1;color:#ffe2a0}
+.stage-who{position:absolute;left:clamp(20px,6vw,110px);top:50%;width:min(480px,42vw);transform:translateY(-54%) translateX(-14px);opacity:0;visibility:hidden;transition:opacity .5s ease,transform .9s cubic-bezier(.2,.7,.2,1),visibility 0s .5s}
+.stage-who.shown{opacity:1;visibility:visible;transform:translateY(-54%);transition-delay:0s}
+.stage-who small{display:block;font:600 13px system-ui;letter-spacing:.22em;text-transform:uppercase;color:#f3dca6}
+.stage-who h2{font:400 clamp(40px,5.4vw,84px)/1.04 var(--display);margin:.14em 0 .18em;outline:none;text-wrap:balance;text-shadow:0 2px 30px #000a}
+.stage-who em{display:block;font:italic 400 clamp(20px,1.9vw,29px)/1.3 var(--display);color:#ffe9b8;margin-bottom:.8em}
+.stage-who aside{all:unset;display:block!important;margin-top:1.5em;font-size:13.5px;line-height:1.5;color:#d3ccbd;max-width:56ch;text-shadow:0 1px 6px #000}
+.stage-who p{margin:0 0 1.2em;font:400 clamp(18px,1.45vw,22px)/1.5 var(--display);color:#f4ecdb;max-width:40ch;text-wrap:pretty;text-shadow:0 1px 6px #000}
+.stage-who div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 28px}
+.stage-who div button{font-size:16px;color:#f0e6d0}
+.stage-who div button:hover{color:#ffe2a0}
+#stage .stage-who div button.first{flex-basis:100%;width:max-content;font:400 clamp(28px,2.7vw,40px)/1.2 var(--display);color:#ffdd96;background:linear-gradient(90deg,#ffdd96,#ffdd9600) 0 100%/100% 1px no-repeat;padding-bottom:4px;margin-bottom:6px;max-width:max-content}
+#stage .stage-who div button.first:hover{color:#fff}
+#stage nav{position:absolute;left:0;right:0;bottom:clamp(74px,11vh,112px);display:flex;flex-wrap:nowrap;gap:4px clamp(14px,1.8vw,30px);justify-content:safe center;padding:0 24px;overflow-x:auto;scrollbar-width:none;transition:opacity 1.2s}
+#stage nav button{flex:none;font:400 17px/1 var(--display);opacity:.62;white-space:nowrap}
+#stage nav button:hover{opacity:1}
+#stage nav button[aria-current=true]{opacity:1;color:#ffdd96;background:radial-gradient(closest-side,#ffdd96,#ffdd9600) 50% 92%/100% 2px no-repeat}
+#stage footer{position:absolute;left:clamp(20px,6vw,110px);bottom:clamp(14px,2.6vh,28px);display:flex;justify-content:flex-start;gap:26px;padding:0;margin:0;background:none;transition:opacity 1.2s}
+#stage .stage-hint{position:absolute;right:clamp(16px,3vw,48px);bottom:clamp(14px,2.6vh,28px);font:400 17px var(--display);color:#fff3d6;opacity:.9}
+.stage-line{pointer-events:none;position:absolute;left:50%;bottom:clamp(84px,14vh,150px);width:min(1000px,90vw);transform:translateX(-50%);text-align:center;font:400 clamp(24px,2.5vw,38px)/1.36 var(--display);text-wrap:balance;opacity:0;transition:opacity .45s ease;
+  text-shadow:0 0 24px #000,0 1px 5px #000,0 0 60px #000}
+.stage-line.shown{opacity:1;transition-duration:1.5s}
+.stage-line::before{content:'';position:absolute;inset:-90px -22%;z-index:-1;background:radial-gradient(closest-side,#04080e94,#04080e70 40%,#04080e2e 72%,#04080e00)}
+.large .stage-line{font-size:clamp(32px,3.4vw,50px)}
+#stage.telling header{opacity:.7}
+#stage.telling header span{visibility:hidden}
+#stage.telling :is(nav,footer){opacity:0;pointer-events:none;visibility:hidden;transition:opacity 1.2s,visibility 0s 1.2s}
+.stage-veil{position:absolute;inset:0;background:#05070c;pointer-events:none;transition:opacity 1s ease}
+.stage-veil.over{z-index:5}
+.stage-veil.light{background:radial-gradient(circle at 50% 44%,#fffaf0 0,#ffeccb 40%,#ecc993 78%,#b98a5c 100%)}
+.gentle #stage :is(.stage-who,.stage-line){transition-duration:.01s}
+@media(max-width:820px),(max-aspect-ratio:1/1){
+  .stage-shade{background:linear-gradient(0deg,#04080ef2,#04080eb0 46%,#04080e00 68%)}
+  .stage-who{width:auto;right:20px;top:auto;bottom:130px;transform:translateY(12px)}
+  .stage-who.shown{transform:none}
+  #stage nav{bottom:70px;justify-content:flex-start;mask:linear-gradient(90deg,#0000,#000 24px calc(100% - 24px),#0000)}
+  .stage-who h2{font-size:38px}
+  .stage-who div button:not(.first){font-size:14.5px;white-space:nowrap}
+  .stage-who div{gap:2px 18px}
+  .stage-who p{font-size:17px;margin-bottom:.7em}
+  .stage-who aside{margin-top:.6em;font-size:12.5px}
+  #stage .stage-hint{display:none}
+  #stage.telling .stage-hint{display:inline-flex}
+}
+@media(max-height:620px){.stage-who{transform:none!important;top:78px}.stage-who h2{font-size:34px}.stage-who em{font-size:18px;margin-bottom:.4em}.stage-who p{font-size:15px;margin-bottom:.4em}.stage-who aside{margin-top:.4em;font-size:12px}#stage .stage-who div button.first{font-size:24px;flex-basis:auto}#stage nav{bottom:56px}}

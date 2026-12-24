@@ -1,0 +1,241 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #11232b;
+  color: #fff7e3;
+  font: 15px/1.5 system-ui;
+  overflow: hidden;
+}
+#world,
+#hud {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  width: 100%;
+  height: 100%;
+}
+#hud {
+  pointer-events: none;
+  text-shadow: 0 2px 6px #000;
+  background: linear-gradient(#0b192890, transparent 18%, transparent 83%, #071218aa);
+}
+header,
+footer,
+nav {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  top: 3%;
+}
+footer {
+  bottom: 3%;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font: normal clamp(26px, 2.5vw, 48px)/1.2 Georgia;
+  letter-spacing: -0.035em;
+}
+small,
+#direction {
+  font: 600 11px/1.6 system-ui;
+  letter-spacing: 0.21em;
+  color: #ffdfa6;
+}
+button,
+input {
+  font: inherit;
+  pointer-events: auto;
+  touch-action: none;
+}
+button {
+  border: 1px solid #fff4;
+  border-radius: 24px;
+  color: #fffaea;
+  background: #101e26c9;
+  padding: 8px 16px;
+  cursor: pointer;
+  margin: 3px;
+  font-weight: 500;
+  font-size: 14px;
+}
+button:hover,
+button:focus-visible,
+.gold {
+  background: #ffdf9e;
+  color: #1e2c2c;
+}
+#status,
+#prompt,
+#pin {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  text-align: center;
+}
+#prompt {
+  bottom: 46px;
+  min-width: 235px;
+}
+#status {
+  top: 19%;
+  background: #13232ee6;
+  padding: 12px 21px;
+  border-radius: 10px;
+}
+#status:empty {
+  display: none;
+}
+#pin {
+  top: 30%;
+  color: #ffe2a6;
+  font-weight: 600;
+}
+aside {
+  font-size: 13px;
+}
+dialog {
+  color: #fff8e9;
+  width: min(680px, 96vw);
+  max-height: 90dvh;
+  padding: 28px;
+  border: 1px solid #ffe4ae62;
+  border-radius: 16px;
+  background: #0f2229f7;
+}
+dialog::backdrop {
+  background: #071b2259;
+}
+dialog > * {
+  margin-bottom: 12px;
+}
+dialog article {
+  border-bottom: 1px solid #fff2;
+  padding-bottom: 8px;
+}
+dialog h3 {
+  font: 24px Georgia;
+  margin: 0.45em 0;
+}
+dialog .close {
+  float: right;
+}
+#map {
+  width: 100%;
+  aspect-ratio: 2;
+  background: #163844;
+  border-radius: 8px;
+}
+nav {
+  bottom: 12%;
+}
+nav div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+nav button {
+  min-width: 42px;
+  padding: 8px;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 900px) {
+  aside {
+    display: none;
+  }
+  button {
+    font-size: 13px;
+    padding: 7px 10px;
+    margin: 2px;
+  }
+  header {
+    top: 2%;
+  }
+  #status {
+    top: 28%;
+    width: max-content;
+  }
+  #prompt {
+    bottom: 24px;
+  }
+  nav {
+    bottom: 17%;
+  }
+  dialog {
+    padding: 15px;
+  }
+}
+.concert select,
+.concert audio {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+}
+.concert select {
+  padding: 12px;
+  background: #19383d;
+  color: inherit;
+  border: 1px solid #ffdf9e88;
+  border-radius: 8px;
+}
+.concert [aria-pressed='true'] {
+  color: #ffdf9e;
+  border-color: currentColor;
+}
+.concert p {
+  margin-top: 10px;
+}
+#compass {
+  position:absolute;
+  right:3%;
+  top:24%;
+  text-align:right;
+  pointer-events:none;
+}
+#compass canvas {
+  display:block;
+  width:clamp(88px,12vw,150px);
+  margin:0 0 8px auto;
+  border:1px solid #eac88b;
+  border-radius:50%;
+  background:#082a32cf;
+}
+#compass span {
+  background:#082a32e8;
+  padding:.35em .65em;
+  border-radius:1em;
+  font-size:.88em;
+}
+@media(max-height:540px),(max-width:600px) {
+  #compass { top:40% }
+  #compass canvas { width:74px }
+}
+/* A light for whoever has to wait (waiting.js). Its own soft dusk keeps it visible on pale light as well as on dark. */
+.waiting{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 26px;pointer-events:none;color:#fff3d6;font:400 17px/1.4 Georgia,"Times New Roman",serif;text-align:center;text-shadow:0 0 14px #000,0 1px 3px #000;background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000);animation:waiting-in 1.6s ease both}
+.waiting i{flex:none;width:26px;height:26px;border-radius:50%;background:radial-gradient(closest-side,#fff6dc 0,#ffd98a 22%,#ffc86a55 48%,#ffc86a00);animation:waiting-breath 4.2s ease-in-out infinite}
+.waiting span:empty{display:none}
+/* On the stage it waits where the person will stand: beside the words on a wide screen, above them on a tall one. */
+#stage>.waiting{position:absolute;left:70%;top:46%;width:max-content;max-width:32vw;transform:translate(-50%,-50%);z-index:2}
+#stage.telling>.waiting{left:50%;max-width:80vw}
+@media (max-width:820px),(max-aspect-ratio:105/100){#stage>.waiting{left:50%;top:24%;max-width:84vw}}
+@media (max-height:620px) and (max-width:820px),(max-height:620px) and (max-aspect-ratio:105/100){#stage>.waiting{top:auto;bottom:8px;transform:translateX(-50%);padding:0 20px;font-size:14px;max-width:96vw}}
+.large .waiting{font-size:21px}
+@keyframes waiting-in{from{opacity:0}}
+@keyframes waiting-breath{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.12)}}
+.gentle .waiting i{animation:none}
+@media (prefers-reduced-motion:reduce){.waiting i{animation:none}}

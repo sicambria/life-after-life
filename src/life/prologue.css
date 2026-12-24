@@ -1,0 +1,99 @@
+/* Life glimpse and leaving. Captions are opaque, scalable and never rely on colour alone. */
+#life{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;
+  font:16px/1.45 system-ui,sans-serif;color:#f4efe2;touch-action:none;user-select:none;cursor:grab;--caption:130%}
+#life:active{cursor:grabbing}
+#life *{box-sizing:border-box}
+#life button{font:600 14px system-ui;color:#f4efe2;background:#0d2a30e6;border:1px solid #d8b56a88;border-radius:10px;
+  padding:9px 14px;cursor:pointer;min-height:44px}
+#life button:hover,#life button:focus-visible{border-color:#ffe2a0;outline:none;background:#12383fe6}
+#life button.gold{background:linear-gradient(#ffe6ae,#e9bf6c);color:#22180a;border-color:#fff3d0;box-shadow:0 0 18px #ffcf7a55}
+.life-veil{position:absolute;inset:0;background:#05070c;opacity:1;pointer-events:none;transition:opacity .9s ease;z-index:2}
+.life-vignette{position:absolute;inset:0;pointer-events:auto}
+#life header{position:absolute;inset:auto;top:0;right:0;z-index:3;padding:14px 16px;pointer-events:none}
+/* Which part of the journey this is stays here for screen readers; on screen it is .life-place, which comes and goes. */
+.life-stage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.life-card{position:absolute;z-index:4;left:50%;top:44%;transform:translate(-50%,-50%);width:min(680px,92vw);text-align:center;
+  padding:60px 80px;background:radial-gradient(closest-side,#050c10e6,#050c10c4 60%,#050c1000);text-shadow:0 1px 8px #000}
+.life-card small{font:600 12px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#e9cf96}
+.life-card h2{font:400 clamp(28px,4.4vw,46px) Georgia,serif;margin:8px 0 10px}
+.life-card p{margin:0 auto 16px;max-width:54ch;color:#e6dfd0}
+.life-card p:empty{display:none}
+.life-card div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.life-card div:empty{display:none}
+.life-dock{position:relative;margin-top:auto;z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 14px 18px;pointer-events:none}
+.life-dock>*{pointer-events:auto}
+.life-dock>.waiting{pointer-events:none}
+/* The one line that says what comes next. It is always there, and never louder than the scene. */
+.life-hint{margin:0;font:400 clamp(16px,1.35vw,20px)/1.4 Georgia,"Times New Roman",serif;letter-spacing:.01em;color:#fff3d6;text-shadow:0 0 14px #000,0 1px 3px #000,0 0 3px #000;min-height:1.4em;text-align:center;padding:4px 26px;background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000)}
+#life.teaching .life-hint{font-size:clamp(19px,1.8vw,26px);background:#06171cb3;border-radius:14px;padding:8px 20px}
+.life-caption{max-width:min(980px,96vw);background:radial-gradient(closest-side,#050c10d9,#050c10bd 55%,#050c1000);padding:22px 70px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance;
+  font:400 var(--caption) Georgia,"Times New Roman",serif;line-height:1.42;text-align:center}
+.life-caption b{display:block;font:700 12px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#ffd98a;margin-bottom:2px}
+.life-caption b:empty{display:none}
+.life-caption[data-speaker=narrator]{font-style:italic}
+.life-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+body.large #life{--caption:200%}
+body.large #life button{font-size:18px}
+@media (max-width:700px){.life-caption{padding:14px 26px}}
+@media (prefers-reduced-motion:reduce){.life-veil{transition-duration:.01s!important}}
+#life.carded .life-dock,#life.over .life-dock,#life.carded header{visibility:hidden}
+.life-hint:empty{display:none}
+#life button:disabled{opacity:.6;cursor:progress}
+#life.lifted .life-caption{position:fixed;top:74px;left:50%;transform:translateX(-50%)}
+/* While something near is being looked at, its words stand at the side, clear of it and of whoever sits behind it. */
+@media (min-width:1000px){#life.lifted .life-caption{left:auto;right:0;transform:none;max-width:min(470px,34vw);text-align:left;padding:26px 44px 26px 76px;background:radial-gradient(120% 130% at 100% 50%,#050c10d9 0,#050c10b8 52%,#050c1000 82%)}
+#life.lifted.leftward .life-caption{right:auto;left:0;padding:26px 76px 26px 44px;background:radial-gradient(120% 130% at 0 50%,#050c10d9 0,#050c10b8 52%,#050c1000 82%)}}
+.life-caption i{font-style:normal;font-size:.7em;opacity:.75;margin-left:.4em}
+.life-caption i[hidden]{display:none}
+/* A place, or a part of the journey, introduces itself without stopping anyone: slowly there, slowly gone. */
+.life-place{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:3;
+  opacity:0;transition:opacity 2.4s ease;text-shadow:0 2px 18px #000c,0 1px 3px #000;width:min(94vw,900px)}
+.life-place.shown{opacity:1;transition-duration:1.6s}
+.life-place small{display:block;font:600 12px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#f3dca6}
+.life-place strong{font:400 clamp(30px,4.4vw,56px) Georgia,serif}
+/* A soft light over the next thing, or at the side to turn to. */
+.life-guide{position:absolute;z-index:2;width:0;height:0;pointer-events:none}
+.life-guide i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#fff8e2 0,#ffd98a 45%,#ffb84a00 72%);
+  box-shadow:0 0 22px 7px #ffcf7a70;animation:breathe 2.6s ease-in-out infinite}
+.life-guide[data-side=left] i,.life-guide[data-side=right] i{border-radius:0;background:none;box-shadow:none;width:20px;height:20px;left:-10px;top:-10px;
+  border:solid #ffe2a0;border-width:0 0 3px 3px;transform:rotate(45deg);filter:drop-shadow(0 0 8px #ffcf7a)}
+.life-guide[data-side=right] i{transform:rotate(225deg)}
+@keyframes breathe{50%{opacity:.45}}
+.gentle .life-guide i{animation:none}
+@media (prefers-reduced-motion:reduce){.life-guide i{animation:none}}
+.life-guide[hidden]{display:none}
+/* The light of the crossing opens onto the valley. */
+.life-cover{position:fixed;inset:0;z-index:40;pointer-events:none}
+.life-cover::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#fffdf4 0,#fff1d2 34%,#efcf9c 72%,#c99a68 100%);transition:opacity 1.2s ease-out}
+.life-cover.open::before{opacity:0}
+.life-cover p{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);width:min(760px,90vw);margin:0;text-align:center;
+  font:italic 400 clamp(18px,2vw,25px)/1.5 Georgia,serif;color:#3a2410;padding:22px 70px;text-wrap:balance;isolation:isolate;text-shadow:0 0 10px #fff6df;animation:arrive .5s ease both}
+/* Dark words on a glow of their own. As the valley opens, that glow is the last of the light to go. */
+.life-cover p::before{content:'';position:absolute;inset:-26px -50px;z-index:-1;background:radial-gradient(closest-side,#fff6dff7,#fff3d8ee 52%,#fff0cf99 76%,#fff0cf00)}
+/* The words are there from the first moment of light, so the crossing is never an empty screen. */
+@keyframes arrive{from{opacity:.85}}
+@media (prefers-reduced-motion:reduce){.life-place,.life-cover::before,.life-cover p{transition-duration:.01s;transition-delay:0s}}
+#life .life-holds{display:none}
+.hands #life .life-holds{position:fixed;left:18px;bottom:18px;display:flex;gap:6px;opacity:.82}
+.hands #life .life-holds [data-do=walk]{position:static;opacity:1}
+#life [data-hold]{display:none}
+.hands #life.adrift [data-hold]{display:block}
+.hands #life.adrift .life-holds{flex-direction:column;align-items:flex-start} /* a column at the side stays clear of the caption */
+.hands #life.seated .life-holds{display:none}
+/* What a key would do here: words with a key, not a row of buttons. A real choice stands out. */
+#life .life-acts>button{background:none;border:0;color:#e9e1d1;box-shadow:none;font:400 clamp(16px,1.35vw,20px) var(--display);min-height:44px;padding:4px 16px;text-shadow:0 0 14px #000,0 1px 3px #000,0 0 3px #000}
+#life .life-acts>button.gold{color:#ffdd96}
+#life .life-acts:has([data-do=more]:not([hidden])):has([data-do=act]:not([hidden])){padding:6px 40px;background:radial-gradient(closest-side,#050c10c4,#050c1080 60%,#050c1000)}
+.menu-button.menu-button,#life header button{width:46px;height:44px;padding:0!important;font-size:0!important;background:#06171c66!important;border:1px solid #ffe2a033!important;border-radius:12px!important;pointer-events:auto;opacity:.7;transition:opacity .4s}
+.menu-button:is(:hover,:focus-visible),#life header button:is(:hover,:focus-visible){opacity:1}
+.menu-button::before,#life header button::before{content:''!important;display:block!important;width:20px!important;height:13px!important;margin:auto!important;mask:none!important;
+  background:linear-gradient(#fff3d6 0 0) 0 0/100% 2px,linear-gradient(#fff3d6 0 0) 0 50%/100% 2px,linear-gradient(#fff3d6 0 0) 0 100%/100% 2px!important;background-repeat:no-repeat!important}
+@media (prefers-contrast:more){.menu-button,#life header button{opacity:1}}
+.gentle .life-place,.gentle .life-cover::before,.gentle .life-cover p{transition-duration:.01s;transition-delay:0s}
+#life .life-acts>button.aside{opacity:0;pointer-events:none}
+#life .life-acts>button.aside:focus-visible{opacity:1}
+/* On arrival these words have the lower part of the view, and the name of the place the upper. */
+body:has(.life-cover) #walk-caption{visibility:hidden}
+/* Before a day opens there is only pale light: dark words, and an amber light, with no dusk behind them. */
+#life.pale :is(.life-hint,.waiting){color:#3a2410;background:none;text-shadow:0 0 12px #fff8e6}
+#life.pale .waiting i{background:radial-gradient(closest-side,#a4560f 0,#c9782a 24%,#d98f3d66 50%,#d98f3d00)}

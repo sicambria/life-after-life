@@ -1,0 +1,98 @@
+[
+  {
+    "id": 77,
+    "title": "Edvard Grieg - Peer Gynt Suite No. 1, Op. 46 - 01 - Morning",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 229,
+    "mood": "Stillness",
+    "source": "Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-01-Morning.mp3"
+  },
+  {
+    "id": 42,
+    "title": "Alexander Borodin - In the Steppes of Central Asia",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 458,
+    "mood": "Stillness",
+    "source": "Borodin_InTheSteppesOfCentralAsia/AlexanderBorodin-InTheSteppesOfCentralAsia.mp3"
+  },
+  {
+    "id": 49,
+    "title": "Alexander Borodin - String Quartet No. 2 in D Major - 03 - Nocturne Andante",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 547,
+    "mood": "Stillness",
+    "source": "Borodin_StringQuartetNo.2inDMajor/AlexanderBorodin-StringQuartetNo.2InDMajor-03-NocturneAndante.mp3"
+  },
+  {
+    "id": 140,
+    "title": "Josef Suk - Meditation",
+    "artist": "Musopen String Quartet",
+    "seconds": 405,
+    "mood": "Reflection",
+    "source": "Suk_Meditation/JosefSuk-Meditation.mp3"
+  },
+  {
+    "id": 78,
+    "title": "Edvard Grieg - Peer Gynt Suite No. 1, Op. 46 - 02 - Aase's Death",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 274,
+    "mood": "Reflection",
+    "source": "Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-02-AasesDeath.mp3"
+  },
+  {
+    "id": 136,
+    "title": "Franz Schubert - Sonata in E Flat Major, D. 568 - 02 - Andante molto",
+    "artist": "Paul Pitman",
+    "seconds": 417,
+    "mood": "Reflection",
+    "source": "Schubert_SonataInEFlatMajorD.568/FranzSchubert-SonataInEFlatMajorD.568-02-AndanteMolto.mp3"
+  },
+  {
+    "id": 139,
+    "title": "Bedřich Smetana - Má vlast - Vltava",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 771,
+    "mood": "Ascent",
+    "source": "Smetana_Vltava/BedichSmetana-MVlast-Vltava.mp3"
+  },
+  {
+    "id": 85,
+    "title": "Felix Mendelssohn - Hebrides Overture Fingal's Cave",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 683,
+    "mood": "Ascent",
+    "source": "Mendelssohn_Hebrides/FelixMendelssohn-HebridesOvertureFingalsCave.mp3"
+  },
+  {
+    "id": 33,
+    "title": "Ludwig van Beethoven - Egmont Overture, Op. 84",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 541,
+    "mood": "Ascent",
+    "source": "Beethoven_EgmontOvertureOp.84/LudwigVanBeethoven-EgmontOvertureOp.84.mp3"
+  },
+  {
+    "id": 98,
+    "title": "Wolfgang Amadeus Mozart - Magic Flute Overture",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 401,
+    "mood": "Joy",
+    "source": "Mozart_MagicFluteOverture/WolfgangAmadeusMozart-MagicFluteOverture.mp3"
+  },
+  {
+    "id": 86,
+    "title": "Felix Mendelssohn - Symphony No. 4 in A Major, Op. 90 'Italian' - 01 - Allegro vivace",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 463,
+    "mood": "Joy",
+    "source": "Mendelssohn_ItalianSymphony/FelixMendelssohn-SymphonyNo.4InAMajorOp.90italian-01-AllegroVivace.mp3"
+  },
+  {
+    "id": 79,
+    "title": "Edvard Grieg - Peer Gynt Suite No. 1, Op. 46 - 03 - Anitra's Dance",
+    "artist": "Czech National Symphony Orchestra",
+    "seconds": 240,
+    "mood": "Joy",
+    "source": "Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-03-AnitrasDream.mp3"
+  }
+]
