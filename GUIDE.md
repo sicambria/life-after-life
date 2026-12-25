@@ -90,4 +90,4 @@ you can import that file later.
 
 This is a work of fiction about life, death and care. If it stirs something heavy, it is good to
 pause, and good to talk with someone you trust.
-If this stirs something heavy, please pause and talk with someone you trust. Free crisis lines by country: findahelpline.com
+If this stirs something heavy, please pause and talk with someone you trust. Free crisis lines by country: [findahelpline.com](https://findahelpline.com/)
