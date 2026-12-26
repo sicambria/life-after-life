@@ -1,3 +1,4 @@
+import { bare } from '../shared/touch.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { t } from '../shared/locale.js'
@@ -146,7 +147,7 @@ export function createStage({ film, expect, rehearse, music, listen }) {
     if (!world) yield base.promise
     yield loadCast([look.face])
     yield* paintAhead(look)
-    const f = figure({ ...look, tint: undefined })
+    const f = figure({ ...look, tint: undefined, afloat: true })
     yield 'stand'
     f.root.position.set(person.x, 0, person.z)
     f.root.rotation.y = person.turn
@@ -250,8 +251,8 @@ export function createStage({ film, expect, rehearse, music, listen }) {
     listen?.() // the pointer is taken while a key or a click still allows it, so the room can be looked round at once
     ui.classList.add('telling')
     who.classList.remove('shown')
-    hint.textContent = t('Go straight in') + ' · E'
-    $('[data-do=back]').textContent = t(options.backLabel ?? 'Main menu') + ' · Esc'
+    hint.textContent = bare(t('Go straight in') + ' · E')
+    $('[data-do=back]').textContent = bare(t(options.backLabel ?? 'Main menu') + ' · Esc')
     scape.start()
     music?.lead?.(p)
     music?.swell?.(0.62, 3)
@@ -410,7 +411,7 @@ export function createStage({ film, expect, rehearse, music, listen }) {
     if (!telling && !leaving && person && clock - moved > 0.9 && !wish) (wish = 1), expect(person.life)
     if (telling && !telling.over) {
       // Someone looking at another window has not left: the story waits for them, and goes on when they are back.
-      const away = !document.hasFocus()
+      const away = !document.hasFocus() || !!document.querySelector('dialog[open]')
       if (away && !audio.paused) audio.pause(), (telling.held = true)
       if (!away && telling.held) (telling.held = false), audio.play().catch(() => {})
       if (!away) telling.t += dt
@@ -468,6 +469,7 @@ export function createStage({ film, expect, rehearse, music, listen }) {
 
   // ---------- hands ----------
   function press(e) {
+    if (document.querySelector('dialog[open]')) return
     if (e.code === 'Escape') {
       e.preventDefault()
       e.stopPropagation()

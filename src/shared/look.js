@@ -15,6 +15,8 @@ const pref = {
     } catch {}
   },
 }
+/** Whether the mouse alone turns the view here, once a click has given it over. */
+export const byMouse = () => pref.free && fine.matches && 'requestPointerLock' in document.body
 /** `turn(dx, dy)` moves the view, `press()` is a click while the pointer is away, `lost()` runs when Esc gave it back. */
 export function mouseLook({ turn, press, lost }) {
   let ours = false,

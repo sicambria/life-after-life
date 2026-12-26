@@ -69,10 +69,13 @@ export function tick(still = true, where = 'menu') {
     // Someone waiting comes first, and nothing else starts beside it: even while it waits for a file, the machine is
     // busy with that file. Otherwise a task that is waiting never holds up another.
     urgent = queue.some((x) => x.hurry),
-    task = queue.find((x) => may(x) && (x.hurry || !urgent))
+    // What is no longer needed goes before anything new is made: otherwise someone who walks on quickly carries every room
+    // they have left, until the graphics memory is full. One may wait while a person does, never two.
+    old = queue.filter((x) => x.always && !x.blocked),
+    task = old.length > (urgent ? 1 : 0) ? old[0] : queue.find((x) => may(x) && (x.hurry || !urgent))
   if (still) settled = began
   // While someone moves, wait. After a while carry on regardless, so the next place is never late.
-  else if (began - settled < 7000 && !task?.hurry) {
+  else if (began - settled < 7000 && !urgent) {
     last = began
     worked = false
     return
@@ -87,7 +90,7 @@ export function tick(still = true, where = 'menu') {
     cause = task ?? waiting
   if (where === 'life' && cause && !cause.hurry) {
     const busy = worked || waiting
-    if (busy && gap > usual * 1.5 && gap < 1000) rest = cause.first ? Math.min(24, 600 - (cause.rested ??= 0)) : 24
+    if (busy && gap > usual * 1.5 && gap < 1000) rest = cause.first ? Math.min(44, 600 - (cause.rested ??= 0)) : 44
     else if (!busy && gap < 1000) usual += (gap - usual) * 0.05
     worked = false
     if (rest-- > 0) return void (cause.rested = (cause.rested ?? 0) + 1)

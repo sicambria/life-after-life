@@ -1,4 +1,5 @@
 // [INVENTED] Private Park rehearsals. Later turns remember local choices only.
+const declined = h => h[9] === 0 && h[8] === 1
 export const communitySessions = {
   'Listening council': [
     ['First round', 'Jo', 'Nine seats, nine turns. The light moves when each of us is done. We can pass, leave or ask for another round. May I start with what the early boat means to me?',
@@ -78,6 +79,11 @@ export const communitySessions = {
       'Read back conditions. Ask for corrections and leave unresolved concerns open.',
       ['Keep the early boat. Ask both banks about a trial after Sol’s sign and an open door.', 'Kit · One change. We need seats both ways. Ben · I’ll decide at the door. Mara · We’ll ask the other children now.'],
       ['Pass and listen to the readback.', 'Jo · Early boat, open room, then a trial only with Sol’s sign and the children’s say. Kit · Both ways. Ben · We’ll see at the door.']],
+    ['Check the return', '', 'Kit has added the return seats. Ben is still waiting to see the door open.',
+      'Leave space for correction. Even a complete list cannot decide for Ben.',
+      ['Let me add the return seats. Both ways, only after the door opens and Sol signals.', 'Mara · Both ways, yes. Ask us again in the morning.'],
+      ['Mara, what else needs checking?', 'Mara · Let us count the steps before we decide.'],
+      ['Pass without speaking.', 'Ben · I still need to see that door open.']],
     ['Next morning', '', 'The children chose a return ride and breakfast indoors. Ben sees Tess turn the key. The ready sign goes up late. Mara and her brother count every step.',
       'Close with a check on the trial. Everyone can still change tomorrow’s plan.',
       ['Invite another round after school.', 'Mara · We made it. I want to talk about the steps. Kit · I need a rest before we decide about tomorrow.'],
@@ -148,7 +154,7 @@ export const communitySessions = {
       ['Key for the dry shelf. No visit. Collect it alone?', 'Jo · Yes. Before the clouds break, please.']],
     ['Another room', 'Kit', 'I’m willing to hear it. I thought she had a second key. Did she say why she won’t see me?',
       'Consent to hear a request gives no access to private conversation.',
-      ['She wants space. Can we talk about the key?', 'Kit · Yes. I have the spare here.'],
+      ['May I share just her request about the key?', 'Kit · Yes. I have the spare here.'],
       ['I can share the request she approved.', h => h[0] === 0 ? 'Kit listens closely. “I’ve got that key.”' : 'Kit reads it twice. “I’ve got that key.”']],
     ['Own the delay', 'Kit', 'I meant to be back by dusk. Then I took one more fare. I could say the river held me up.',
       'Invite a specific account of the choice and its effect without demanding self-blame.',
@@ -208,14 +214,15 @@ export const communitySessions = {
       'Let the teller choose the distance and the kind of company.',
       ['Walk at her pace.', 'At the willow Jo stops and looks back towards the bend.'],
       ['Offer the quieter path.', 'Jo takes it. The boards give way to soft ground.']],
-    ['At the willow', 'Jo', 'I’d like to come here again. I don’t know when.',
-      'Leave the next invitation with Jo. Carry the same patience to the next story.',
-      ['I’ll wait for you to ask.', h => h[0] === 0 ? 'Jo · If I do, let’s meet across the fountain again.' : 'Jo · I’ll look for you on that low wall.'],
+    ['At the willow', 'Jo', 'We can part here.',
+      'Offer another visit without a date. If Jo declines, leave the path clear.',
+      ['Would you like to meet again sometime? No need to decide.', h => h[8] ? 'Jo · No. I’d like to come here on my own.' : 'Jo · Yes. Let me ask when I’m ready.'],
+      ['Would you like to leave the question open?', 'Jo · I’ll decide another day.'],
       ['Leave the next visit unplanned.', 'Jo heads home. No date is set.']],
-    ['A week later', 'Jo', h => h[0] ? 'I came back to the wall. Today I’d rather hear the water than speak.' : 'Could we leave the fountain between us again? Just the sound today.',
+    ['A week later', '', h => declined(h) ? 'Jo returns alone. She hasn’t asked for company.' : h[0] ? 'Jo waves from the wall. She asks for quiet company today.' : 'Jo waves across the fountain. She asks for quiet company today.',
       'The earlier invitation covered one story. Let Jo set a new distance and ending.',
-      ['[Wait quietly for Jo to leave first]', 'Jo listens until the boat passes, then waves goodbye.'],
-      ['Would you like the place to yourself?', 'Jo · Yes. Thanks for asking.']],
+      [h => declined(h) ? 'Take the other path.' : '[Wait quietly for Jo to leave first]', h => declined(h) ? 'The path by the water stays clear.' : 'Jo listens until the boat passes, then waves goodbye.'],
+      [h => declined(h) ? 'Keep walking without a signal.' : 'Would you like the place to yourself?', h => declined(h) ? 'Jo has the place to herself.' : 'Jo · Yes. Thanks for asking.']],
   ],
   'River kinship': [
     ['Two keepers', 'Jo', 'I’ve asked the walkers if I can speak for the path today. Could either of us stop the trial?',

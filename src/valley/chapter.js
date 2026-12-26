@@ -22,6 +22,7 @@ export const ana = {
 export const chapters = {
   shore: 'The crossing',
   park: 'A place to rest',
+  warmed: 'The blue cup',
   received: 'The blue cup',
   helped: 'A second chair',
   space: 'Room to grow',

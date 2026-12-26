@@ -18,11 +18,13 @@ import { createPrologue } from './life/prologue.js'
 import { createStage } from './life/stage.js'
 import { loudness, scape } from './shared/scape.js'
 import { mouseLook } from './shared/look.js'
+import { bare, hold, pad, touchy } from './shared/touch.js'
 import { presets, preset as lifeOf } from './life/presets.js'
 import { planets, worlds } from './worlds.js'
 import { sanctuary } from './meditate/sanctuary.js'
 import { studio } from './shared/studio.js'
 import { notes } from './shared/note.js'
+import { printed } from './life/lead.js'
 import { air, atmosphere } from './ambience.js'
 import { timer } from './timing.js'
 import * as T from 'three'
@@ -143,6 +145,7 @@ async function start() {
     fly = air
     seated = false
     keys.clear()
+    steady()
     if (screen !== 'quiet') dialog.close()
   }
   const home = () => view(-12.6, 5.68, 53, 0.397, 0.096, false)
@@ -230,21 +233,28 @@ async function start() {
   canvas.onpointermove = (e) => {
     const old = pointer.get(e.pointerId)
     if (!old) return
+    if (screen === 'fly' && pointer.size === 2) {
+      const other = [...pointer].find(([id]) => id !== e.pointerId)![1]
+      const apart = (a: [number, number]) => Math.hypot(a[0] - other[0], a[1] - other[1])
+      zoom((apart(old) - apart([e.clientX, e.clientY])) * 4)
+      pointer.set(e.pointerId, [e.clientX, e.clientY])
+      return
+    }
     const sensitivity = gentle ? 0.0018 : 0.004
     yaw -= (e.clientX - old[0]) * sensitivity
     pitch -= (e.clientY - old[1]) * sensitivity
     pointer.set(e.pointerId, [e.clientX, e.clientY])
   }
   canvas.onlostpointercapture = (e) => pointer.delete(e.pointerId)
-  canvas.onwheel = (e) => {
-    if (screen !== 'fly') return
+  function zoom(by: number) {
     if (orbit) {
-      range = clamp(range + e.deltaY * 0.003, 1.25, 7)
+      range = clamp(range + by * 0.003, 1.25, 7)
       return
     }
-    cam.fov = clamp(cam.fov + e.deltaY * 0.03, 34, 85)
+    cam.fov = clamp(cam.fov + by * 0.03, 34, 85)
     cam.updateProjectionMatrix()
   }
+  canvas.onwheel = (e) => screen === 'fly' && zoom(e.deltaY)
   function open(title: string) {
     keys.clear()
     delete dialog.dataset.room
@@ -399,6 +409,7 @@ async function start() {
         row(lights[(mood.value + 1) % 3], light)
         row(rain.value ? 'Clear sky' : 'Rain', weather)
       }
+      row('Go home', home)
       row('Overlook', overlook)
       row('Studio', editor)
       row('Hide interface · H', () => {
@@ -478,7 +489,7 @@ async function start() {
       keep('life.caption', String(captionSize))
       captions()
     })
-    choice(ease, 'Look without holding a button', () => mouse.free, (on) => (mouse.free = on))
+    if (!touchy) choice(ease, 'Look without holding a button', () => mouse.free, (on) => (mouse.free = on))
     choice(ease, 'On-screen movement buttons', () => hands, (on) => {
       hands = on
       keep('life.hands', on ? 'on' : 'off')
@@ -520,7 +531,7 @@ async function start() {
       'Every hall and house has a front entrance. Follow the aisle to the flower vase. Press E to use a nearby object. Rest in any chair with an interaction prompt. Nothing requires completion.',
     ]) {
       const el = document.createElement('p')
-      el.textContent = t(line)
+      el.textContent = printed(t(line))
       how.append(el)
     }
   }
@@ -545,26 +556,41 @@ async function start() {
       keys.clear()
     }
   })
-  const pad = $('hud').querySelector('nav')!
+  const nav = $('hud').querySelector('nav')!
   // Held buttons for a finger, one hand on the mouse, or a switch. Shown on touch screens and to whoever asks for them.
   let hands = saved('life.hands') ? saved('life.hands') === 'on' : matchMedia('(pointer: coarse)').matches
+  let quick = false // Fast, held on until tapped again
+  function steady() {
+    quick = false
+    nav.querySelector('[aria-pressed]')?.setAttribute('aria-pressed', 'false')
+  }
   function applyHands() {
+    if (!hands) steady()
     document.body.classList.toggle('hands', hands)
-    pad.hidden = !hands
+    nav.hidden = !hands
   }
   applyHands()
-  for (const group of [['KeyC', 'KeyW', 'Space', 'KeyA', 'KeyS', 'KeyD'], ['ShiftLeft']]) {
-    const div = document.createElement('div')
-    pad.append(div)
-    group.forEach((key, i) => {
-      const b = button(div, group.length === 1 ? 'Fast' : ['−', '↑', '+', '←', '↓', '→'][i], () => {})
-      b.onpointerdown = (e) => {
-        b.setPointerCapture(e.pointerId)
-        keys.add(key)
-      }
-      b.onlostpointercapture = () => keys.delete(key)
-    })
+  // Under the left thumb: movement. Under the right: fly or land, height and speed. The rest is in Menu.
+  const roam = pad(keys, t)
+  nav.append(roam.el)
+  const thumbs = document.createElement('div')
+  thumbs.className = 'thumbs'
+  nav.append(thumbs)
+  const travel = button(thumbs, 'Fly', () => toggle())
+  for (const [key, name] of [['Space', 'Rise'], ['KeyC', 'Lower']]) button(thumbs, name, () => {}).dataset.key = key
+  hold(thumbs, keys)
+  const speed = button(thumbs, 'Fast', () => {
+    quick = !quick
+    speed.setAttribute('aria-pressed', String(quick))
+  })
+  speed.setAttribute('aria-pressed', 'false')
+  const nameRoam = () => {
+    roam.name()
+    for (const b of thumbs.querySelectorAll('button')) b.textContent = t(b.dataset.label!)
   }
+  nameRoam()
+  document.addEventListener('life-language', nameRoam)
+  $('compass')?.addEventListener('click', () => screen === 'fly' && map())
   canvas.ondblclick = () => {
     if (screen !== 'fly') return
     $('hud').hidden = false
@@ -596,6 +622,8 @@ async function start() {
       rest.audio.swell(speech.at() === null ? 1 : 0.6, 1.4)
       return journey.update(yaw)
     }
+    const go = t(orbit ? 'Descend' : fly ? 'Land' : 'Fly')
+    if (travel.textContent !== go) (travel.textContent = go), (travel.dataset.label = orbit ? 'Descend' : fly ? 'Land' : 'Fly')
     let next = '',
       doIt = () => {}
     if (seated) {
@@ -662,7 +690,7 @@ async function start() {
       $('prompt').dataset.room = String(inside?.id)
       label = next
       $('prompt').replaceChildren()
-      if (next) button($('prompt'), 'E　' + t(next), () => action(), true)
+      if (next) button($('prompt'), bare('E　' + t(next)), () => action(), true)
       if (inside?.job[0] === 'Music' && !next.includes('organ'))
         button($('prompt'), next.includes('chime') ? 'Chime library · P' : 'Organ · P', music)
     }
@@ -752,7 +780,7 @@ async function start() {
       pitch = clamp(pitch + f * dt, -1.56, 1.56)
       return
     }
-    const boost = keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const boost = quick || keys.has('ShiftLeft') || keys.has('ShiftRight')
     const speed = ((fly ? (boost ? 710 : 52) : boost ? (inside ? 7.1 : 17) : 3.65) * dt) / max(1, hypot(f, s))
     const forward = f * (fly ? cos(pitch) : 1)
     const dx = (s * cos(yaw) - forward * sin(yaw)) * speed,
@@ -861,16 +889,13 @@ async function start() {
   } catch {}
   const captions = () => walk.style.setProperty('--caption', captionSize + '%')
   captions()
-  const forward = $('walk-forward')
-  const nameForward = () => (forward.textContent = t('Hold to walk · W'))
+  const stroll = pad(keys, t, () => (seated ? (journey.rise(), false) : true))
+  const forward = stroll.el.firstElementChild as HTMLElement
+  forward.id = 'walk-forward'
+  $('walk').append(stroll.el)
+  const nameForward = () => stroll.name('Hold to walk · W')
   nameForward()
   document.addEventListener('life-language', nameForward)
-  forward.onpointerdown = (e) => {
-    if (seated) return journey.rise()
-    forward.setPointerCapture(e.pointerId)
-    keys.add('KeyW')
-  }
-  forward.onlostpointercapture = () => keys.delete('KeyW')
   function toHub() {
     screen = 'story'
     document.body.dataset.mode = screen
@@ -1071,7 +1096,7 @@ async function start() {
       overlook()
       // How to move, said once on taking off, then out of the way. The menu keeps it.
       const help = $('help')
-      help.textContent = t('Move with W A S D and drag to look. F lands, M opens the map, Esc the menu.')
+      help.textContent = printed(t('Move with W A S D and drag to look. F lands, M opens the map, Esc the menu.'))
       help.classList.remove('told')
       void help.offsetWidth
       help.classList.add('told')
@@ -1105,6 +1130,9 @@ async function start() {
     work: number[] = [],
     wall: number[] = []
   let slow = 0,
+    late = 0,
+    beat = 40,
+    rhythm: number[] = [],
     fast = 0
   function frame(now: number) {
     const started = performance.now(),
@@ -1161,7 +1189,7 @@ async function start() {
         flow()
         if (screen === 'fly') offer()
         const district = nearby(p.x, p.z)
-        life.update(p, time.value)
+        life.update(p, time.value, dt)
         wildlife(p, inside, district)
         birds(screen === 'entry', time.value, gentle, mood.value === 2)
         jets(district, time.value, p)
@@ -1200,10 +1228,23 @@ async function start() {
       work.push(performance.now() - started)
       wall.push(performance.now())
     }
-    if (!query.has('fixed') && screen !== 'life') {
+    // The display's own rhythm: the quickest tenth of any sixty frames so far.
+    if (rhythm.push(ms) === 60) (beat = Math.min(beat, rhythm.sort((a, b) => a - b)[6])), (rhythm = [])
+    if (!query.has('fixed') && screen === 'life') {
+      // Rooms ask more of the graphics card than the valley. When a fair share of frames comes late, the picture gets a
+      // little coarser at once; it sharpens again only after half a minute without a late frame. A single long pause is
+      // a place being prepared, not a slow card. Late is meant for this display: at 50 or 30 pictures a second, none is.
+      late = late * 0.98 + (ms > max(20, beat * 1.3) && ms < 70 ? 0.02 : 0)
+      fast = ms < max(18, beat * 1.15) ? fast + ms : 0
+      if ((late > 0.2 && scale > 0.7) || (fast > 30000 && scale < 1)) {
+        scale = clamp(scale + (late > 0.2 ? -0.1 : 0.06), 0.7, 1)
+        resize()
+        late = fast = 0
+      }
+    } else if (!query.has('fixed')) {
       slow = ms > 35 ? slow + 1 : 0
-      fast = ms < 18 ? fast + 1 : 0
-      if ((slow >= 16 && scale > 0.64) || (fast > 280 && scale < 1)) {
+      fast = ms < max(18, beat * 1.15) ? fast + ms : 0
+      if ((slow >= 16 && scale > 0.64) || (fast > 4700 && scale < 1)) {
         scale = clamp(scale + (slow ? -0.12 : 0.06), 0.64, 1)
         resize()
         slow = fast = 0
@@ -1211,7 +1252,10 @@ async function start() {
     }
     requestAnimationFrame(frame)
   }
-  notes(() => ({ screen, at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2), life: screen === 'life' ? prologue.where() : null }))
+  notes(() => ({ screen, at: [p.x, p.y, p.z].map((v) => +v.toFixed(2)), yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2), life: screen === 'life' ? prologue.where() : null }), (on: boolean) => {
+    if (on) mouse.give()
+    if (screen === 'life') prologue.hold(on)
+  })
   if (query.has('test'))
     Object.assign(window, {
       tour: {
@@ -1240,6 +1284,7 @@ async function start() {
         read: () => [inside?.id, fly, seated, label, scale],
         life: prologue,
         stage,
+        journey,
         presets,
         live,
       },

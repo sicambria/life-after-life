@@ -229,11 +229,12 @@ export function lighting(renderer, cam) {
  float f=(float(i)+.65)/9.;
  vec2 tap=offset/resolution;
  // Both sides at once: on a floor seen at a slant, one side is as much nearer as the other is farther, and nothing is in the way.
- if(d<90.&&i%2==0){
- vec2 reach=tap*clamp(resolution.y*.84/d,3.,53.)*f;
+ // Farther taps count for less, so a thing's edge does not draw itself again beside it.
+ if(d<90.){
+ vec2 reach=tap*clamp(resolution.y*.6/d,3.,38.)*f;
  float near1=d-depth(uv+reach),near2=d-depth(uv-reach);
  float delta=max(near1,near2)+min(0.,min(near1,near2));
- occ+=1.8*smoothstep(.015,.13,delta)*(1.-smoothstep(.18,1.45,delta));
+ occ+=1.9*(1.-f)*smoothstep(.015,.13,delta)*(1.-smoothstep(.18,.9,delta));
  }
  vec3 a=texture2D(sceneMap,uv+tap*(1.+f*f*11.)).rgb;
  glow+=max(min(a,vec3(8.))-.91,0.);

@@ -47,6 +47,7 @@ body button[data-playing='true']::before {
   font: normal clamp(30px, 3.1vw, 48px)/1.08 Georgia;
   color: #ffe9bf;
   letter-spacing: -0.03em;
+  padding-right: 96px; /* long titles in some languages ran under the floated Close button */
 }
 #panel h2:after,
 .lal-copy h2:after,
@@ -292,7 +293,7 @@ body button[data-playing='true']::before {
     font-size: 15px;
   }
   #panel[data-room] h2 {
-    padding: 0 53px 0 0;
+    padding: 0 92px 0 0;
     text-align: left;
   }
   #quiet > div {

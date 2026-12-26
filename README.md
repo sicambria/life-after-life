@@ -6,9 +6,17 @@
 
 **Magyar:** Az Élet az élet után egy nyugodt, szelíd játék, amelyben átéled egy történet utolsó napját, majd egy békés túlvilágot fedezel fel, miközben az együttérzést gyakorolod.
 
+**Português (Brasil):** Vida após a vida é um jogo tranquilo e gentil em que você vive o último dia de uma história e depois explora um mundo sereno além dele, praticando a compaixão pelo caminho.
+
+**中文：**《生命之后的人生》是一款平静温和的游戏：你将经历一个故事的最后一天，然后探索此生之后的宁静世界，一路练习关爱。
+
+**日本語：**『命の後の命』は、穏やかで優しいゲームです。ある物語の最後の一日を生き、その後、慈しみを育みながら、静かな世界を探検します。
+
+**Français :** La vie après la vie est un jeu calme et doux où tu vis le dernier jour d’une histoire, puis explores un monde paisible au-delà, en pratiquant la compassion en chemin.
+
 **Public beta test.** Feedback is welcome.
 
-**[▶ Play now · Jugar · Játék](https://sicambria.github.io/life-after-life/)**
+**[▶ Play now · Jugar · Játék · Jogar · 玩 · 遊ぶ · Jouer](https://sicambria.github.io/life-after-life/)**
 
 ![Main menu over a garden city with a domed hall, fountains and a waterfall](screenshots/main-menu.jpg)
 
@@ -86,6 +94,58 @@ Ez egy **nyilvános bétateszt**: néhány dolog még kidolgozatlan, és szíves
 
 **Visszajelzés:** [írd meg, milyen volt](https://forms.gle/XAtpJ1riquAyhjFg9).
 
+## Início rápido · Português (Brasil)
+
+1. Abra **[o jogo](https://sicambria.github.io/life-after-life/)** em um computador de mesa ou laptop com um navegador recente.
+2. A primeira abertura pode levar alguns minutos.
+3. Escolha seu idioma em **Configurações**, em **Mais**.
+4. No menu principal, escolha **Começar** (viva um último dia), **Explorar** (voe livremente), **Meditar** (descanse com paisagens e música), **Aprender** (pratique o cuidado) ou **Carregar** (continue uma visita salva; ela aparece quando você já tem uma).
+
+**Como se mover:** arraste ou mova o mouse para olhar, **W A S D** para caminhar, **E** para responder ou usar algo, **M** para o mapa, **Esc** para pausar, mudar configurações ou sair. Você pode parar ou voltar a qualquer momento.
+
+Este é um **beta público**: algumas coisas ainda estão incompletas ou podem não funcionar bem, e seu feedback é bem-vindo. Na primeira vez que abrir **Aprender**, uma nota curta sobre isso aparece, e você pode continuar depois de dez segundos. As histórias do último dia são faladas principalmente em inglês e suas legendas estão em sua maior parte em inglês; a maioria das práticas também está em inglês por enquanto.
+
+**Feedback:** [conte como foi](https://forms.gle/XAtpJ1riquAyhjFg9).
+
+## 快速入门 · 中文
+
+1. 在装有近期浏览器的台式机或笔记本电脑上打开**[游戏](https://sicambria.github.io/life-after-life/)**。
+2. 第一次加载可能需要几分钟。
+3. 在**设置**的**更多**中选择你的语言。
+4. 在主菜单选择**开始**（度过最后一天）、**探索**（自由飞行）、**冥想**（伴着风景和音乐安坐）、**学习**（练习关爱）或**读取**（继续一次已保存的访问；保存后会出现）。
+
+**移动方式：**拖动或移动鼠标环视，**W A S D** 行走，**E** 回答或使用物品，**M** 打开地图，**Esc** 暂停、更改设置或离开。你随时可以停下或返回。
+
+这是**公开测试版**：有些部分还未完成或运行不完美，欢迎你的反馈。第一次打开**学习**时，会出现一条简短说明，十秒后可以继续。最后一天的故事主要以英语配音，字幕大半也是英语；大多数练习目前也是英语。
+
+**反馈：**[告诉我们你的体验](https://forms.gle/XAtpJ1riquAyhjFg9)。
+
+## クイックスタート · 日本語
+
+1. 最近のブラウザを搭載したデスクトップまたはノートパソコンで**[ゲーム](https://sicambria.github.io/life-after-life/)**を開いてください。
+2. 初回の読み込みには数分かかることがあります。
+3. **設定**の**もっと見る**で言語を選んでください。
+4. メインメニューで、**始める**（最後の一日を生きる）、**探索する**（自由に飛ぶ）、**瞑想する**（景色と音楽で休む）、**学ぶ**（慈しみを実践する）、**読み込む**（保存した訪問を続ける。保存があると表示されます）を選んでください。
+
+**移動方法：**ドラッグするかマウスを動かして見回し、**W A S D** で歩き、**E** で答えたり使ったり、**M** でマップを、**Esc** で一時停止・設定変更・終了を行います。いつでも止まったり戻ったりできます。
+
+これは**公開ベータテスト**です。まだ未完成で、うまく動かないことがあります。ご意見を歓迎します。初めて**学ぶ**を開いたとき、このことについての短いお知らせが表示され、10秒後に進めます。最後の一日の物語は主に英語で話され、字幕も大半が英語で、ほとんどの練習も今は英語です。
+
+**ご意見：**[体験を教えてください](https://forms.gle/XAtpJ1riquAyhjFg9)。
+
+## Démarrage rapide · Français
+
+1. Ouvre **[le jeu](https://sicambria.github.io/life-after-life/)** sur un ordinateur de bureau ou portable avec un navigateur récent.
+2. Le premier chargement peut prendre quelques minutes.
+3. Choisis ta langue dans **Paramètres**, sous **Plus**.
+4. Dans le menu principal, choisis **Commencer** (vivre un dernier jour), **Explorer** (voler librement), **Méditer** (te reposer avec des paysages et de la musique), **Apprendre** (pratiquer le soin) ou **Charger** (continuer une visite sauvegardée ; elle apparaît quand tu en as une).
+
+**Pour te déplacer :** glisse ou déplace la souris pour regarder, **W A S D** pour marcher, **E** pour répondre ou utiliser quelque chose, **M** pour la carte, **Échap** pour faire une pause, changer les paramètres ou partir. Tu peux t’arrêter ou revenir à tout moment.
+
+Ceci est une **bêta publique** : certaines choses sont encore inachevées ou peuvent ne pas fonctionner, et ton retour est bienvenu. La première fois que tu ouvres **Apprendre**, une courte note à ce sujet apparaît, et tu peux continuer après dix secondes. Les histoires du dernier jour sont dites principalement en anglais et leurs sous-titres sont pour la plupart en anglais ; la plupart des pratiques sont aussi en anglais pour le moment.
+
+**Retour :** [raconte-nous comment ça s’est passé](https://forms.gle/XAtpJ1riquAyhjFg9).
+
 ## Privacy
 
 Your story and settings are saved only in this browser. The game has no accounts, ads or
@@ -102,6 +162,14 @@ If this stirs something heavy, please pause and talk with someone you trust. Fre
 Si esto te remueve algo difícil, haz una pausa y habla con alguien de tu confianza. Líneas de ayuda gratuitas por país: [findahelpline.com](https://findahelpline.com/)
 
 Ha ez nehéz érzéseket kavar fel benned, tarts szünetet, és beszélj valakivel, akiben megbízol. Ingyenes lelkisegély-vonalak országonként: [findahelpline.com](https://findahelpline.com/)
+
+Se isso mexer com algo pesado, pause e converse com alguém em quem você confia. Linhas gratuitas de ajuda por país: [findahelpline.com](https://findahelpline.com/)
+
+如果这触动了你心中沉重的东西，请停下来，和你信任的人谈谈。各国免费求助热线：[findahelpline.com](https://findahelpline.com/)
+
+もし重い気持ちが湧いてきたら、少し休んで、信頼できる人に話してください。国別の無料相談窓口：[findahelpline.com](https://findahelpline.com/)
+
+Si cela remue quelque chose de lourd, fais une pause et parle-en à quelqu’un en qui tu as confiance. Lignes d’aide gratuites par pays : [findahelpline.com](https://findahelpline.com/)
 
 ## Credits and licence
 

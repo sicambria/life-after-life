@@ -11,12 +11,12 @@ export const turns = {
   ana: T(
     [1, 'phone'],
     ['Dial the last digit', 'It rings four times. Then her voice, before you have said a word: “Is it you?” You talk until the rain stops. Neither of you mentions the house.', 'There is a second cup on the table. Your sister came on Sunday, talked all through the film, and stayed until this morning.', 'You rang your sister. She let it ring four times, and then she knew who it was.'],
-    ['Let it rest', 'You lift your hand away. The number stays where it has always been.', 'You dusted the telephone this morning, as you do on Mondays. You took your time over it.', 'There is a number you still know by heart. You dusted round it every Monday.'],
+    ['Let it rest', 'You lift your hand away. It has left a damp mark on the receiver. You dry it with your sleeve, all the way round.', 'You dusted the telephone this morning, as you do on Mondays. You took your time over it.', 'There is a number you still know by heart. You dusted round it every Monday.'],
     {
       closeAfter: 'leave',
       loved: { act: 'Tía rang me. She says you two talked all night, like girls. Now it’s my turn, I… Mamá?' },
       left: {
-        act: { id: 'second', make: 'cup', at: [0.78, 0.8, 0.72], label: 'Your sister’s cup', text: 'She left it where she sat, a finger of cold tea in the bottom. You have not washed it. You like it there.' },
+        act: { id: 'second', make: 'cup', at: [0.78, 0.8, 0.72], label: 'Your sister’s cup', text: 'She left it where she sat, a finger of cold tea in the bottom. You have not washed it. You dusted round it.' },
         leave: { id: 'note', make: 'paper', at: [0.82, 0.8, 0.72], label: 'A card to your sister', text: '“The rain made me think of you.” Your name is on it. The stamp is still in the drawer.', ...mend('Add a line to it', 'Underneath you write: “Come and dry off.” You press hard enough to mark the table.', '“The rain made me think of you. Come and dry off.”') },
       },
     },
@@ -24,12 +24,12 @@ export const turns = {
   peter: T(
     [0, 'phone'],
     ['Ring back now', '“He’s awake,” says the night nurse, and holds the receiver to his ear. You tell him about your day. He breathes. You stay on the line until he sleeps.', 'You still know the extension. Two one four. A night nurse, then a breath, then him.', 'You rang him, on a busy night. You stayed on the line.'],
-    ['After the papers', 'You turn it face down. There are eleven pages still to read.', 'Twice this week you have woken in the dark and looked for the desk. There is no desk here.', 'There is a telephone you still think of. We can look at that one day, or leave it be.'],
+    ['After the papers', 'You turn it face down. There are eleven pages still to read.', 'Twice this week you have woken in the dark and looked for the desk. There is no desk here.', 'A telephone lit up three times, one evening. We can look at that one day, or leave it be.'],
     {
       closeAfter: 'leave',
       left: {
         act: { id: 'note', make: 'paper', at: [0.8, 0.72, -1.78], label: 'A note from the night nurse', text: '“He slept well after you rang.” It came with his things. You have kept it in four wallets.' },
-        leave: { id: 'fence', make: 'paper', at: [0.8, 0.72, -1.78], label: 'A few lines to your father', text: '“I saw it light up. I wish I had answered.” You have not decided where one posts such a thing.', ...mend('Fold it under the watch', 'It makes the watch sit a little crooked. You leave it crooked.') },
+        leave: { id: 'fence', make: 'paper', at: [0.82, 0.72, -1.7], label: 'A few lines to your father', text: '“It lit up at eight minutes to ten.” It has taken you four sheets to get this far. You have not decided where one posts such a thing.', ...mend('Fold it under the watch', 'It makes the watch sit a little crooked. You leave it crooked.') },
       },
     },
   ),
@@ -40,10 +40,10 @@ export const turns = {
     {
       closeAfter: 'leave',
       loved: { act: 'Papa? That was it. That was the tune, I knew I hadn’t dreamed it… Papa?' },
-      says: { act: '(She is not quite asleep. She does not say so.)', leave: '(She is asleep. Her breathing is slow and even.)' },
+      says: { act: '(Under the painted stars, one foot is keeping time.)', leave: '(She is asleep. Her breathing is slow and even.)' },
       left: {
-        act: { id: 'sheet', make: 'paper', at: [-2.04, 0.75, -1.72], label: 'Her tune, copied clean', text: 'You wrote it out again this week, all of it, with her name at the top. Lena can keep this one.' },
-        leave: { id: 'sheet', make: 'paper', at: [-2.04, 0.75, -1.72], worn: true, label: 'The folded page', text: 'You found it, and opened it flat. On Sunday you will put it into her hand.', ...mend('Write the year on it', 'You do the sum, and write the year in the corner. It is further back than you thought.') },
+        act: { id: 'sheet', make: 'paper', at: [-2.09, 0.75, -1.79], label: 'Her tune, copied clean', text: 'You wrote it out again this week, all of it, with her name at the top. Lena can keep this one.' },
+        leave: { id: 'sheet', make: 'paper', at: [-2.09, 0.75, -1.79], worn: true, label: 'The folded page', text: 'You found it, and opened it flat. On Sunday you will put it into her hand.', ...mend('Write the year on it', 'You do the sum, and write the year in the corner. It is further back than you thought.') },
       },
     },
   ),
@@ -65,8 +65,8 @@ export const turns = {
     ['Put it face down', 'You turn it over. The ceiling keeps a small square of light, and then lets it go.', 'You have not told her yet. You will, in a minute. You have the words this time.', 'You had her magazine under your arm. It had been on your list for four months.'],
     {
       left: {
-        act: { id: 'flask', make: 'cup', at: [0.95, 0.55, -1], label: 'A flask of tea', text: 'Enough for two. A chair is being kept for you by the window, and for once you mean to stay for the whole of it.' },
-        leave: { id: 'magazine', make: 'book', at: [0.95, 0.55, -1], label: 'Her magazine', text: 'You have been meaning to bring it for four months. This morning it is coming with you.' },
+        act: { id: 'flask', make: 'cup', at: [0.84, 0.55, -1.2], label: 'A flask of tea', text: 'Enough for two. You have ordered tea for four hundred without a second look. This morning you measured the sugar twice.' },
+        leave: { id: 'magazine', make: 'book', at: [0.84, 0.55, -1.2], label: 'Her magazine', text: 'You have been meaning to bring it for four months. This morning it is coming with you.' },
       },
     },
   ),
@@ -115,19 +115,19 @@ export const turns = {
       says: { act: 'He’s easier, now you’re here. …I’ll put the kettle on.', leave: 'I could hear the two of you talking. …I’ll put the kettle on.' },
       left: {
         act: { id: 'note', make: 'paper', at: [0.05, 0.8, -1.2], label: 'Your own handwriting', text: '“There you are.” You wrote it down the same night, so as not to improve it.' },
-        leave: { id: 'slippers', make: 'cloth', at: [-0.5, 0.02, 0.9], label: 'Your father’s slippers', text: 'You put them on in the evenings. They are a little short, and you have stopped minding.' },
+        leave: { id: 'slippers', make: 'cloth', at: [-0.5, 0.02, 0.9], label: 'Your father’s slippers', text: 'You put them on in the evenings, to go as far as the kettle and back. They are a little short.' },
       },
     },
   ),
   julia: T(
     [0, 'glass'],
-    ['Put it down, and ask her', '“Marguerite. What did they say?” The room goes quiet. A candle spits. She tells you all, and someone takes her other hand.', 'There is somebody on the stairs again. They come up one at a time, shut the door, and tell you how they really are.', 'Twelve people at your table, and one could hear the candles.'],
-    ['Raise it, and tell the one about the ferry', 'You lift it. You are magnificent. Everyone laughs until they ache, and she laughs too, with her eyes on the tablecloth.', 'You never did ask her at the table. You asked in the car, afterwards, and she told you everything.', 'You asked her in the car, with the engine off. It was a cold night, and neither of you put the heating on.'],
+    ['Put it down, and ask her', '“Marguerite. What did they say?” The kitchen goes quiet. A candle spits. She tells you, and you take her hand.', 'There is somebody on the stairs again. They come up one at a time, shut the door, and tell you how they really are.', 'Twelve people at your table, and one could hear the candles.'],
+    ['Raise it, and tell the one about the ferry', 'You lift it. You are magnificent. The kitchen laughs until it aches, and she laughs too, with her eyes on the tablecloth.', 'You never did ask her at the table. You asked in the car, afterwards, and she told you everything.', 'You asked her in the car, with the engine off. It was a cold night, and neither of you put the heating on.'],
     {
       says: { act: 'Thank you for asking me, Jules. I’d have carried it home with me.', leave: 'It’s a good one, the ferry. …No, it’s nothing. It’ll keep.' },
       left: {
         act: { id: 'glass', make: 'cup', at: [1.12, 0.72, -1.76], label: 'A glass from downstairs', text: 'Marguerite brought it up with an inch in it. “You are still at the table,” she said, and did not make a joke of it.' },
-        leave: { id: 'note', make: 'paper', at: [1.1, 0.72, -1.74], label: 'A question for Marguerite', text: '“Tell me how you are. The long version.” You wrote it down so that you would not say something funny instead.' },
+        leave: { id: 'note', make: 'paper', at: [1.1, 0.72, -1.74], label: 'A question for Marguerite', text: '“Tell me how you are. The long version.” In the margin there is a ferry, crossed out.' },
       },
     },
   ),
@@ -151,8 +151,8 @@ export const turns = {
     {
       closeAfter: 'leave',
       left: {
-        act: { id: 'fence', make: 'paper', at: [0.95, 0.72, -1.7], label: 'His answer', text: '“I’m coming. Keep the door as it is.” He has underlined “coming”. He never underlines.' },
-        leave: { id: 'fence', make: 'paper', at: [0.95, 0.72, -1.7], label: 'A page you added', text: '“I would like to see you.” You wrote it last night. It is not with the others.', ...mend('Give it to your daughter to keep', 'She reads it twice, and puts it in the inside pocket, the one with the zip.', '', { gone: true }) },
+        act: { id: 'fence', make: 'paper', at: [0.9, 0.72, -1.81], label: 'His answer', text: '“I’m coming. Keep the door as it is.” He has underlined “coming”. He never underlines.' },
+        leave: { id: 'fence', make: 'paper', at: [0.9, 0.72, -1.81], label: 'A page you added', text: '“I would like to see you.” You wrote it last night. It is not with the others.', ...mend('Give it to your daughter to keep', 'She reads it twice, and puts it in the inside pocket, the one with the zip.', '', { gone: true }) },
       },
     },
   ),
@@ -166,10 +166,10 @@ const S = (id, act, leave) => ({ at: [0, id], act, leave })
 const W = (label, text, then, more = {}) => ({ label, text, then, ...more })
 export const seconds = {
   ana: S('cup',
-    W('Give him your cup', 'He holds it in both hands and turns the chip to the wall. “It’s still hot,” he says, as if that were the news.',
+    W('Give him your cup', 'You put it down in front of him, with the chip to the wall. “It’s still hot,” he says, as if that were the news.',
       { in: 2, thing: { id: 'towel', make: 'cloth', at: [-0.72, 0.95, -2.45], label: 'The towel, folded his way', text: 'In three. You fold it in four. He dried your cup on Sunday and put everything back nearly right.' } }, { to: [1.05, 0.8, 0.85] }),
     W('Drink it while it is hot', 'Three swallows, standing up. He watches you as if you had taken off your coat.',
-      { in: 2, thing: { id: 'note', make: 'paper', at: [0.02, 0.8, 0.72], label: 'A note from Mateo', text: '“Can I come Thursday? There’s a thing I keep not saying.” It was under the salt.', ...mend('Write an answer on it', 'You write: “Come hungry. I will sit down for it.” You go over “sit” twice.', '“Come hungry. I will sit down for it.”') } }),
+      { in: 2, thing: { id: 'note', make: 'paper', at: [0.02, 0.8, 0.72], label: 'A note from Mateo', text: '“Can I come Thursday? There’s a thing I keep not saying.” It was tucked against the fruit bowl.', ...mend('Write an answer on it', 'You write: “Come hungry. I will sit down for it.” You go over “sit” twice.', '“Come hungry. I will sit down for it.”') } }),
   ),
   peter: S('plaque',
     W('Ask Dana what the wing is like', '“It has a garden,” she says. “Nobody can find the door.” She draws you a map. She has her coat on.',
@@ -185,13 +185,13 @@ export const seconds = {
   ),
   samuel: S('tag2',
     W('Tell him the score', 'Two nil, you say, and who scored. After a long time one finger taps the rail. Twice.',
-      { in: 1, thing: { id: 'note', make: 'paper', at: [0.02, 0.55, -1], label: 'A scrap from the ward', text: '“Mr Lindqvist spoke. He said: offside.” The night sister has underlined it.' } }),
+      { in: 1, thing: { id: 'note', make: 'paper', at: [-0.62, 0.55, -1], label: 'A scrap from the ward', text: '“Mr Lindqvist spoke. He said: offside.” The night sister has underlined it.' } }),
     W('Let him sleep', 'You draw the door to, until the light on his floor is only a line.',
-      { in: 1, thing: { id: 'note', make: 'paper', at: [0.02, 0.55, -1], label: 'A scrap from the ward', text: '“Mr Lindqvist slept until nine. Then he asked for the man with the scores.”', ...mend('Write the score on it', 'You write: “Two nil. Both after half time.” You draw the second goal.', '“Two nil. Both after half time.”') } }),
+      { in: 1, thing: { id: 'note', make: 'paper', at: [-0.62, 0.55, -1], label: 'A scrap from the ward', text: '“Mr Lindqvist slept until nine. Then he asked for the man with the scores.”', ...mend('Write the score on it', 'You write: “Two nil. Both after half time.” You draw the second goal.', '“Two nil. Both after half time.”') } }),
   ),
   nina: S('card',
     W('Stand it by the screen', 'Monday will see it. Monday sees everything.',
-      { in: 2, thing: { id: 'note', make: 'paper', at: [-0.84, 0.55, -1], label: 'A yellow note', text: '“You left the card on your desk. It looked like it mattered.” It was in your coat, with the card. No name.', ...mend('Write on the back of it', 'You write: “It did. Thank you.” You will find out whose hand it is. You know everyone’s birthday, and nobody’s writing.', '“It did. Thank you.”') } }, { to: [-1.42, 0.8, -1.5] }),
+      { in: 2, thing: { id: 'note', make: 'paper', at: [-0.84, 0.55, -1.2], label: 'A yellow note', text: '“You left the card on your desk. It looked like it mattered.” It was in your coat, with the card. No name.', ...mend('Write on the back of it', 'You write: “It did. Thank you.” You will find out whose hand it is. You know everyone’s birthday, and nobody’s writing.', '“It did. Thank you.”') } }, { to: [-1.42, 0.8, -1.5] }),
     W('Put it in your coat pocket', 'In with the drink tokens, where you will really find it.',
       { in: 1, thing: { id: 'card', make: 'paper', at: [-0.05, 0.55, 0.06], label: 'The card, from your pocket', text: 'Two drink tokens, a lip balm, and Thursday at nine. You lay it on top.' } }, { gone: true }),
   ),
@@ -205,7 +205,7 @@ export const seconds = {
     W('Put your name on it', 'Author. You type it, delete it, and type it again. It fits the box.',
       { in: 1, line: ['Priya', 'I saw the repair. Your name’s on it. Ten to two in the morning, David. …You could have said it in the room as well.'] }),
     W('Leave that line blank', 'Author. The cursor blinks eleven times, and you save it as it is.',
-      { in: 2, thing: { id: 'note', make: 'paper', at: [-1.35, 0.9025, -2.17], label: 'A card from Priya', text: '“Found your eleven lines. Nobody else spaces things like that.” You had thought it was untraceable.', ...mend('Sign it', 'You write: “Yes. Mine. Sorry about the spacing.” It is the easiest thing you have signed.', '“Yes. Mine. Sorry about the spacing.”') } }),
+      { in: 2, thing: { id: 'note', make: 'paper', at: [-1.35, 0.9025, -2.17], label: 'A card from Priya', text: '“Found your eleven lines. Nobody else spaces things like that.” You had thought it was untraceable.', ...mend('Sign it', 'You write: “Yes. Mine. Sorry about the spacing.” Then you even up the full stops.', '“Yes. Mine. Sorry about the spacing.”') } }),
   ),
   ibrahim: S('envelope',
     W('Hand it back in open court', '“Counsel has mislaid something,” you say. Nobody laughs. The clerk writes it down.',
@@ -229,7 +229,7 @@ export const seconds = {
     W('Put the needles down', 'You lay them side by side. They look relieved.',
       { in: 2, thing: { id: 'note', make: 'paper', at: [0.38, 0.9025, -2.42], label: 'A card from a boy of fourteen', text: '“Is the scarf still for me? Nobody at school has a real one.” He has signed it with his whole name, in case.', ...mend('Write back', 'You write: “Yes. One week. Eat something.”', '“Yes. One week. Eat something.”') } }),
     W('Knit another row', 'And another. He has grown again since New Year. One must keep ahead of them.',
-      { in: 2, thing: { id: 'knit', make: 'cloth', at: [0.36, 0.9025, -2.42], label: 'The scarf, worn once', text: 'He came on Sunday and wore it the whole visit, indoors, in June. He left it so that you would do the other end.' } }),
+      { in: 2, thing: { id: 'knit', make: 'cloth', at: [0.36, 0.9025, -2.475], label: 'The scarf, worn once', text: 'He came on Sunday and wore it the whole visit, indoors, in June. He left it so that you would do the other end.' } }),
   ),
   rosa: S('songbook',
     W('Teach him the new one', 'Seven parts, and a sneeze in the middle. He gets the sneeze at once, and runs it over to the others.',
@@ -266,17 +266,17 @@ export const passedBy = {
 // [INVENTED] On looking back at one's own resting body, a line for each life. Peaceful, whole and plain; nothing of how.
 // A player's own character may be resting there, so no line says how the face or the clothes look.
 export const beheld = {
-  ana: 'Behind you, if you turn, somebody has sat down properly: both arms on the armrests, and nothing in the hands to wash or carry. You know the face from the dark window over the sink. It is yours, and it looks peaceful.',
-  peter: 'Should you turn round, the bed is taken. It is you lying there, at peace, and keeping no appointment. You have signed a great many pictures of that face. In none of them were the eyes closed.',
+  ana: 'Behind you, if you turn, somebody has sat down properly: both arms on the armrests, and nothing in the hands to wash or carry. You know the face from the dark window over the sink. It is yours. Nobody has ever seen it with so little to do.',
+  peter: 'Should you turn round, the bed is taken. It is you lying there, keeping no appointment. You have signed a great many pictures of that face. In none of them were the eyes closed.',
   tomas: 'There is someone in the chair behind you, if you care to look, with the head a little to one side, listening for a flat string. That is you. You had sometimes wondered what the dancers saw.',
   samuel: 'Someone is in the big chair, very still, both feet flat on the floor. You need not look, but it is you. All those years you went quietly past people resting. You go quietly now.',
-  nina: 'Look round, if you want to. Under the shelter somebody is sitting peacefully, taking up hardly any room. It is you, not putting anything on for anybody.',
+  nina: 'Look round, if you want to. Under the shelter somebody is sitting as people sit once the guests have gone. It is you. There is room on both sides.',
   esther: 'When you look back you look at the hands first, as you would with anyone. They are open, and there is soil on them. Then the face. It is your own, and it is not listening for a bell.',
-  david: 'Behind you, the chair, and you in it, peaceful. It is the face from the small square in the corner of every call. It is not checking how it looks.',
+  david: 'Behind you, the chair, and you in it. It is the face from the small square in the corner of every call. It is not checking how it looks.',
   ibrahim: 'You may turn round. In the chair by the window is someone you have met chiefly in the mirror of a robing room. It is you, with both hands open and no finding to give. You had thought the face was sterner.',
-  ben: 'Look back, if you like. There is somebody at peace in the armchair, hands in the lap, no pencil in either. It takes you a moment to place the face. You keep wanting to look it up.',
+  ben: 'Look back, if you like. There is somebody in the armchair, hands in the lap, no pencil in either. It takes you a moment to place the face. You keep wanting to look it up.',
   julia: 'Do look, if you care to. There against the pillows is somebody who is not performing. It is you. So that is what you do when there is nobody watching.',
-  olga: 'If you turn your head, there is somebody in the chair by the telephone, at peace and very upright, as for a photograph. Yes, you. Nobody ever told you that you sit like Vera.',
+  olga: 'If you turn your head, there is somebody in the chair by the telephone, very upright, as for a photograph. Yes, you. Nobody ever told you that you sit like Vera.',
   rosa: 'Behind you someone has been tucked in, with the corners done your way. You are the one lying there, as peaceful as the end of a song. Your daughter is still in her chair.',
 }
 
@@ -305,7 +305,7 @@ export const far = {
 const D = (at, steps, more = {}) => ({ at, steps, ...more })
 export const deeds = {
   ana: D([0, 'plates'], [
-    ['Wash a plate', 'scrub', 'water', 'One plate, both sides, and into the rack. Behind you he is still standing there.'],
+    ['Wash a plate', 'scrub', 'water', 'One plate, both sides, and into the rack. Behind you he has not gone up yet.'],
     ['Wash the next one', 'scrub', 'water'],
   ], { done: 'The plates' }),
   peter: D([1, 'watch'], [
@@ -357,7 +357,7 @@ export const deeds = {
 // [INVENTED] The same things (`left`), as they are met on the welcome table: true once the life is over, promising nothing.
 export const kept = {
   ana: { act: 'The cup she drank from, with a finger of tea still in it. She stayed until morning.', leave: '“The rain made me think of you.” You wrote that, and put your name to it.' },
-  peter: { act: '“He slept well after you rang.” You carried it through four wallets.', leave: '“I saw it light up. I wish I had answered.” You did write it down.' },
+  peter: { act: '“He slept well after you rang.” You carried it through four wallets.', leave: '“It lit up at eight minutes to ten.” This is the sheet you kept. The three before it said more.' },
   tomas: { act: 'All of it, in your best hand, with her name at the top.', leave: 'Sixteen bars, opened flat. You wrote them for her when she was two.' },
   samuel: { act: '“I tell the new ones about the corridor. It helps.” Underneath, she has drawn a mop.', leave: 'Half a loaf, wrapped the way you wrapped it. Somebody had been watching how.' },
   nina: { act: 'Enough for two, and still warm. There are two cups.', leave: 'You had meant to bring it for four months. On the last morning you had it with you.' },
@@ -473,21 +473,22 @@ export const gates = {
   rosa: 'The dark on the way there is soft, like a room where children are pretending to be asleep.',
 }
 
-// How this life leaves, from the seat onward: [seconds of quiet after each line, { a line at the seat: more quiet after it }].
-// Moving, or E, ends any of it.
+// How this life leaves, from the seat onward: [seconds of quiet after each line, { a line at the seat: more quiet after it },
+// { a line once risen, counted from the wall: more quiet after it }]. Never even: some hurry on, and each falls silent once,
+// where that person would. Moving, or E, ends any of it.
 export const paces = {
-  ana: [0.3],
-  peter: [0.8, { 1: 7 }],
-  tomas: [0.9, { 1: 1.5, 2: 3 }],
-  samuel: [1],
-  nina: [2.6],
-  esther: [2],
-  david: [1.8, { 0: 1.5 }],
-  ibrahim: [1.6],
-  ben: [1.2, { 0: 2 }],
-  julia: [0.2],
-  olga: [1, { 0: 2, 1: 2.5, 2: 3 }],
-  rosa: [0.6],
+  ana: [0.3, { 2: 5 }, { 0: 6 }], // busy to the last; then somebody else picks up the towel
+  peter: [0.8, { 1: 7 }, { 1: 3 }], // feels for the next thing on the list
+  tomas: [0.5, { 1: 1.5, 2: 4.5 }, { 1: 6 }], // the foot goes slower, and rests; later the wrong tune is let finish
+  samuel: [0.2, { 0: 6 }, { 0: 4 }], // just for a minute
+  nina: [1.2, { 0: 8 }, { 0: 3 }], // a whole minute without checking anything
+  esther: [0.7, { 1: 2, 2: 7 }, { 1: 6 }], // listens as on a night round
+  david: [0.4, { 0: 6 }, { 0: 4.5 }], // the next word does not come
+  ibrahim: [1.6, { 2: 5 }, { 0: 0.5 }], // measured throughout
+  ben: [0.9, { 1: 7 }, { 0: 5 }], // breathing, and listening to that
+  julia: [0.1, { 4: 6 }, { 2: 7 }], // never lets a pause fall, until the table goes quiet
+  olga: [0.6, { 0: 2.5, 1: 3, 2: 3.5 }, { 1: 5 }], // three rings
+  rosa: [0.4, { 1: 5 }, { 1: 1 }], // the lamp goes out by itself
 }
 
 // [INVENTED] What someone says when they are asked a second time: [place, who, words]. It holds before and after every choice.
@@ -532,7 +533,7 @@ export const received = {
     leave: [2, 'It says that you are typing. It stops. It starts. He makes tea, and brings the screen into the kitchen to watch it.'],
   },
   ben: {
-    act: [0, 'He has turned his hand palm up, because of the thumb, which is sore. Then there is another hand in it. He does not mention the thumb.'],
+    act: [0, 'A hand lies open on the blanket, where there was none before. His own is sore, at the thumb. He takes the other with it all the same, and does not mention the thumb.'],
   },
   julia: {
     act: [0, 'Eleven people have stopped eating. She has forgotten how she was going to put it. She puts it anyway.'],
@@ -545,4 +546,37 @@ export const received = {
   rosa: {
     act: [2, 'He reads it on the stairs. “I would like to see you.” He goes down again, and asks the woman at the kiosk what time the trains are.'],
   },
+}
+
+// [INVENTED] What becomes of words said to whoever has come in, in the terms of this life. Three things hold in each: they are not heard,
+// nobody is at fault, and nothing is lost. A life where nobody comes in keeps its line for the day someone does.
+export const unheard = {
+  ana: 'You say it across the kitchen. He does not hear, and it is neither his fault nor yours. It keeps, like supper for someone late, with a plate over it.',
+  peter: 'You say it as you would have dictated it, and then as you meant it. It does not reach her. No one has slipped up, and not a word is struck out.',
+  tomas: 'You say it, and it comes out in tune. She does not hear. Nobody has missed a cue. You still have all of it, down to the last bar.',
+  samuel: 'You say it low, as you would outside a door at five in the morning. He does not hear. He has done nothing wrong, and nor have you. It will not be swept up. It stays where you put it.',
+  nina: 'You say it out loud. It is not delivered, and nobody has left you on read. Every word is still there.',
+  esther: 'You say it in your night voice. It is not heard, and nobody has neglected anything. You may enter it in the chart word for word, and sign it.',
+  david: 'You say it. Out loud, first try. It does not arrive. No error on either side. Nothing was deleted.',
+  ibrahim: 'You speak. He does not hear, and no fault is found with either party. Every word of it stands on the record.',
+  ben: 'You say it in your own words, and quote nobody. It is not heard, and nobody is to blame. It is not lost, either. You could find the page.',
+  julia: 'You say it, rather well. She does not hear a word, and it was not the delivery, and it was not the audience. It is all still yours. A good line keeps.',
+  olga: 'You say it, and not quietly. Nobody hears. The line is engaged, that is all, and no one has hung up on you. What is said stays said.',
+  rosa: 'You say it, and it very nearly has a tune. She does not hear, and nobody has been naughty. You have it still, whole, like a bean you are keeping for the next row.',
+}
+
+// [INVENTED] Said on the way to the light. Going is the entrant's own choice, and so are stopping and turning back.
+export const going = {
+  ana: 'You are going because you want to. You may stop, or turn and look back. Nothing will boil over.',
+  peter: 'This is your own decision, and it binds you to nothing. Stop when you like. Turn back when you like.',
+  tomas: 'Nobody is counting you in. Go if you want to, rest for as many bars as you please, or turn back to the top.',
+  samuel: 'You are walking because you feel like it. Stand still a while, if that is better. Turn back, if that is better. No door here locks behind you.',
+  nina: 'You do not have to turn up for this. You are going because you feel like it. Stop, or turn back, and nobody will ask where you got to.',
+  esther: 'You are going because you want to. You may stand still, or turn back. On this sheet “no” is as good as “yes”.',
+  david: 'Moving is your choice. So is stopping. So is going back. Nothing here times out.',
+  ibrahim: 'You proceed of your own free will. You may halt. You may turn back, and need give no reasons.',
+  ben: 'You are walking, and no book told you to. You can stop. You can turn back a page, or all of them.',
+  julia: 'This is your own entrance, if you want it. Linger, by all means. Or turn round and sweep straight back out. Nobody is holding the curtain.',
+  olga: 'You go because it suits you. If it stops suiting you, stop. Or turn round. This is not the lift. It goes no further than you do.',
+  rosa: 'You go because you like to, as one goes down to look at the beans. Stand a while. Turn back when you please. Nothing needs picking today.',
 }

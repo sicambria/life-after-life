@@ -51,10 +51,9 @@
   background: #f6deb1;
   color: #082333;
 }
-@media (pointer: fine) {
-  #swim .cove-pad {
-    display: none;
-  }
+/* The arrows sit at the two lower corners; what one chooses stands above them. */
+.hands #swim:has(.cove-pad:not([hidden])) .cove-tools {
+  padding-bottom: 128px;
 }
 @media (max-width: 650px) {
   #swim button {

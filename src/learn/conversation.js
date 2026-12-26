@@ -1,3 +1,4 @@
+import { portrait } from '../menu/portraits.js'
 import { studies, inquiry } from '../valley/inquiries.js'
 import { clip } from '../shared/voice.js'
 import { lines, choicesFor, replies } from './dialogue.js'
@@ -24,7 +25,7 @@ export const speech = { actor: '', text: '', at: () => null }
 function say(id) {
   hush()
   const language = studies[id] ? 'en' : locale
-  const text = studies[id]?.[1] ?? lines[id][{ en: 1, es: 2, hu: 3 }[language]]
+  const text = studies[id]?.[1] ?? lines[id][{ en: 1, es: 2, hu: 3, pt: 4, zh: 5, ja: 6, fr: 7 }[language]]
   if (!clip(text)) return
   speech.actor = studies[id] ? 'Lia' : lines[id][0]
   speech.text = text
@@ -40,25 +41,28 @@ export function conversation(parent, first, greeting) {
   const actor = study ? 'Lia' : lines[first][0]
   const el = document.createElement('section')
   el.className = 'dialogue'
+  if (study) el.dataset.study = study
   el.dataset.actor = actor
   el.setAttribute('aria-label', actor)
   parent.append(el)
   el.innerHTML = `<div class="likeness"></div><div class="speaker"><strong></strong></div>
   <blockquote aria-live="polite"></blockquote><div class="prompts"></div>`
-  el.querySelector('strong').textContent = actor + (study ? ' · ' + t('Practice · English') : '')
+  el.querySelector('strong').textContent = actor + (study ? ' · ' + t('Practice · English voice') : '')
   const quote = el.querySelector('blockquote'),
     prompts = el.querySelector('.prompts')
+  const print = study && portrait(study)
+  if (print) el.prepend(print)
   let topic
   function show(id) {
     topic = id
     const own = greeting && id === first
-    quote.textContent = own ? greeting.text : studies[id]?.[1] ?? lines[id][{ en: 1, es: 2, hu: 3 }[locale]]
+    quote.textContent = own ? greeting.text : studies[id] ? t(studies[id][1]) : lines[id][{ en: 1, es: 2, hu: 3, pt: 4, zh: 5, ja: 6, fr: 7 }[locale]]
     prompts.replaceChildren()
     for (const [label, next] of study
       ? inquiry(study, id)
       : choicesFor(id).map((next) => [t(replies[next]), next])) {
       const b = document.createElement('button')
-      b.textContent = label
+      b.textContent = study ? t(label) : label
       b.onclick = () => {
         show(next)
         b.blur()

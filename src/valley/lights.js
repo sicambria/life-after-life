@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { models, paint } from '../base.js'
+import { paint } from '../base.js'
+import { gardenSeat } from './benches.js'
+import { grass } from './grass.js'
 import { figure, loadCast } from '../shared/figure.js'
 import { MANNERS } from '../life/manners.js'
 import { speech } from '../learn/conversation.js'
@@ -141,6 +143,23 @@ export function lights(scene, compile = () => {}) {
     c.fillStyle = g
     c.fillRect(0, 0, 96, 96)
   })
+  // The lantern in a guide's hand: light that thins out evenly and has no edge, and the round of the glass, seen by its rim
+  // and by two reflections. Both face whoever looks, as a globe does from every side.
+  const shine = paint(128, 128, (c) => {
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+      for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,${Math.round(214 - 70 * (i / 16))},${Math.round(140 - 90 * (i / 16))},${(0.62 * (1 - i / 16) ** 3).toFixed(3)})`)
+      c.fillStyle = g
+      c.fillRect(0, 0, 128, 128)
+    }),
+    pane = paint(128, 128, (c) => {
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 62)
+      for (const [at, colour] of [[0, '255,190,110,.05'], [0.62, '255,200,130,.1'], [0.84, '255,222,170,.3'], [0.94, '255,240,214,.85'], [0.975, '120,92,60,.8'], [1, '60,44,30,0']]) g.addColorStop(at, `rgba(${colour})`)
+      c.fillStyle = g
+      c.fillRect(0, 0, 128, 128)
+      c.filter = 'blur(2px)'
+      c.lineCap = 'round'
+      for (const [r, a, b, w, k] of [[46, 3.5, 4.3, 7, 0.9], [48, 0.5, 0.9, 4, 0.55]]) (c.strokeStyle = `rgba(255,252,240,${k})`), (c.lineWidth = w), c.beginPath(), c.arc(64, 64, r, a, b), c.stroke()
+    })
   for (const actor of [lia, jo, friend]) {
     const flame = new T.Sprite(
       new T.SpriteMaterial({ map: halo, transparent: true, blending: T.AdditiveBlending, depthWrite: false }),
@@ -156,8 +175,28 @@ export function lights(scene, compile = () => {}) {
   // stay as the fallback when the cast folder is missing. Lia is the guide met at the gateway (prologue.js).
   // The third guide wears a face that no life uses.
   const FACES = ['Medical_Female_01', 'Male_Adult_18', 'Male_Adult_07'],
-    NAMES = ['Lia', 'Jo', '']
+    NAMES = ['Lia', 'Jo', ''],
+    CUP = new T.Vector3(-44.8, 4.8, -31.55),
+    GIVING = ['received', 'declined', 'hold', 'service', 'tree']
   const people = []
+  // The valley draws its shadows once, before anybody walks there. So each guide brings their own: legs, back and head laid
+  // along the ground, away from the sun, sharp at the shoes and soft farther out.
+  const laid = paint(128, 512, (c) => {
+    const part = (blur, alpha, draw) => ((c.filter = `blur(${blur}px)`), (c.fillStyle = `rgba(12,9,14,${alpha})`), c.beginPath(), draw(), c.fill())
+    for (const x of [49, 79]) part(4, 1, () => c.roundRect(x - 11, 5, 22, 70, 8))
+    for (const x of [51, 77]) part(6, 0.95, () => c.roundRect(x - 12, 34, 24, 190, 9))
+    part(9, 0.9, () => c.roundRect(36, 190, 56, 190, 20))
+    part(13, 0.6, () => c.ellipse(64, 420, 15, 30, 0, 0, 7))
+    c.filter = 'none'
+    c.globalCompositeOperation = 'destination-in'
+    const g = c.createLinearGradient(0, 0, 0, 512)
+    for (const [at, a] of [[0, 1], [0.3, 1], [0.7, 0.75], [1, 0]]) g.addColorStop(at, `rgba(0,0,0,${a})`)
+    c.fillStyle = g
+    c.fillRect(0, 0, 128, 512)
+  })
+  let sun = null
+  const long = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), // the feet are at its near edge
+    fall = new T.Vector3()
   let asked = false,
     before = 0
   const spot = new T.Vector3()
@@ -169,19 +208,28 @@ export function lights(scene, compile = () => {}) {
       .then(() => {
         for (const [i, actor] of [lia, jo, friend].entries()) {
           for (const part of actor.children) part.visible = false
-          const person = figure({ face: FACES[i], spirit: true, manner: MANNERS[NAMES[i]] })
-          person.ground.position.y = 0.085 // on the paving, which lies a little above the lawns
+          const person = figure({ face: FACES[i], spirit: true, evening: true, floor: 4, manner: MANNERS[NAMES[i]] })
+          person.ground.position.y = 0.04 // just over the floor of the Chambers; higher, it would lie over the shoes and beside the feet
+          const shadow = mesh(actor, long, new T.MeshBasicMaterial({ map: laid, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 0, 0.045, 0)
+          shadow.renderOrder = 1
           const clear = clearing(person.root.children.find((o) => o.isSprite))
           actor.add(person.root)
           const lantern = new T.Group()
           for (let j = 0; j < 3; j++) ring(lantern, 0.1, 0).rotation.y = (j * Math.PI) / 3
-          const flame = oval(lantern, glow, 0, 0, 0, 0.045, 0.055, 0.045)
-          const light = new T.Sprite(new T.SpriteMaterial({ map: halo, transparent: true, blending: T.AdditiveBlending, depthWrite: false }))
+          ring(lantern, 0.042, 0.144) // the ring it is carried by; its top lies in the fingers
+          const flame = oval(lantern, glow, 0, -0.012, 0, 0.02, 0.036, 0.02)
+          for (const y of [-0.1, 0.1]) oval(lantern, gold, 0, y, 0, 0.036, 0.014, 0.036)
+          const glass = new T.Sprite(new T.SpriteMaterial({ map: pane, transparent: true, depthWrite: false }))
+          glass.scale.setScalar(0.19)
+          glass.renderOrder = 2
+          lantern.add(glass)
+          const light = new T.Sprite(new T.SpriteMaterial({ map: shine, transparent: true, blending: T.AdditiveBlending, depthWrite: false }))
           light.scale.setScalar(0.5)
+          light.renderOrder = 3
           lantern.add(light)
           actor.add(lantern)
           person.update(0, null, 0.016)
-          people[i] = { person, clear, lantern, flame, light, hand: person.root.getObjectByName('Bip01_L_Hand'), last: '' }
+          people[i] = { person, shadow, clear, lantern, flame, light, grasp: person.grips(), last: '' }
         }
       })
       .then(compile)
@@ -224,8 +272,15 @@ export function lights(scene, compile = () => {}) {
     root.add(seat)
     seat.position.set(x, 4, z)
     seat.rotation.y = a + Math.PI
-    seat.scale.setScalar(1.05 / models.chair.size.y)
-    for (const part of models.chair.parts) mesh(seat, part.g, part.m, 0, 0, 0).applyMatrix4(part.local)
+    // A bench by the water and on the way. By the sapling stand two chairs, one of them free; in the gallery, the other chair.
+    const single = x === -35 || x === 42
+    seat.add(gardenSeat(single ? 0.68 : 1.7))
+    if (x === -35) {
+      const second = gardenSeat(0.68)
+      second.position.set(1.02, 0, 0.12)
+      second.rotation.y = -0.26
+      seat.add(second)
+    }
   }
   // SLICE W. A rooted willow in a planter at the edge of the orchard.
   const tree = new T.Group()
@@ -297,7 +352,9 @@ export function lights(scene, compile = () => {}) {
     }
     path.instanceMatrix.needsUpdate = true
   }
+  const turf = grass(root, 4)
   function update(p, goal, cast, answer, held, stage) {
+    turf(p.x, p.z, performance.now() / 1000)
     if (!asked) meet()
     const now = performance.now(),
       dt = Math.min(0.06, (now - before) / 1000)
@@ -319,6 +376,16 @@ export function lights(scene, compile = () => {}) {
       const one = people[i]
       if (!one) continue
       one.clear(at[0], at[1])
+      if ((sun ??= scene.children.find((o) => o.isDirectionalLight))) {
+        fall.subVectors(sun.target.position, sun.position).normalize()
+        const flat = Math.hypot(fall.x, fall.z),
+          reach = T.MathUtils.clamp((1.7 * flat) / Math.max(0.05, -fall.y), 1.1, 3.2)
+        one.shadow.rotation.y = Math.atan2(fall.x, fall.z) - actor.rotation.y
+        one.shadow.scale.set(0.95, 1, reach)
+        // It begins under the heels.
+        one.shadow.position.set(-Math.sin(one.shadow.rotation.y) * 0.1, 0.045, 0.05 - Math.cos(one.shadow.rotation.y) * 0.1)
+        one.shadow.material.opacity = 0.92
+      }
       const speaking = NAMES[i] && speech.actor === NAMES[i] && speech.at() != null
       if (speaking && one.last !== speech.text) one.person.speak((one.last = speech.text), speech.at)
       if (!speaking) {
@@ -328,9 +395,22 @@ export function lights(scene, compile = () => {}) {
         one.nodded = raised
         one.person.gesture(raised && i !== 1 ? 'wave' : 'rest')
       }
+      // The cup is offered, and so is a place at the sapling, with the hand that carries no light.
+      // Once the cup is taken, Lia lays one hand over the wrist that holds the light; after the sip they rest, and she stands on the other leg.
+      if (one.stage !== stage) (one.stage = stage), (one.since = now)
+      const t = (now - one.since) / 1000,
+        table = !i && ['sip', 'memento', 'warmed'].includes(stage)
+      if (table) one.person.hands(stage === 'warmed' && t > 3.5 ? '' : 'before', stage === 'warmed' ? -1 : 1)
+      else if (i === 1 && GIVING.includes(stage)) one.person.hands('give')
+      else one.person.hands(!i && stage === 'arch' ? 'give' : '')
+      // Her eyes go to the cup, and come back to whoever drinks from it.
+      const cup = table && !speaking && t % 8 > 0.6 && t % 8 < 3.2
       actor.updateMatrixWorld(true)
-      one.person.update(now / 1000, spot.set(p.x, p.y, p.z), dt)
-      if (one.hand) actor.worldToLocal(one.hand.getWorldPosition(one.lantern.position)).y -= 0.2
+      one.person.update(now / 1000, cup ? spot.copy(CUP) : spot.set(p.x, p.y, p.z), dt)
+      // It hangs straight down from the closed fingers, its ring across them.
+      actor.worldToLocal(one.lantern.position.copy(one.grasp.at)).y -= 0.183
+      const { along } = one.grasp
+      one.lantern.rotation.y = Math.atan2(-along.z, along.x) - actor.rotation.y
       one.light.scale.setScalar(raised ? 0.6 : 0.5) // wider, it would paint the legs behind it
     }
     branch.rotation.z = held ? 0.24 : 0

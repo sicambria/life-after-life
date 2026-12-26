@@ -70,6 +70,7 @@ function decode(raw) {
           ...(['act', 'leave'].includes(s.person.turn) ? ['turn'] : []),
           ...(['f', 'm'].includes(s.person.body) ? ['body'] : []),
           ...(['spoke', 'quiet'].includes(s.person.farewell) ? ['farewell'] : []),
+          ...['amended', 'acted'].filter((k) => typeof s.person[k] === 'boolean'),
         ].map((k) => [k, s.person[k]]),
       ),
     }
@@ -385,7 +386,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     })
   }
   function pickLife(life, back = () => preview(person), backLabel, how) {
-    if (life) return live(life, person, (after) => ((person = { ...person, farewell: after.farewell, turn: after.turn }), begin('shore')), back, backLabel, how)
+    if (life) return live(life, person, (after) => ((person = { ...person, farewell: after.farewell, turn: after.turn, amended: after.amended, acted: after.acted }), begin('shore')), back, backLabel, how)
     // A custom or quick-start character borrows the shape of one of the twelve days.
     frame('hall', 'A last day', 'How are you drawn?', 'Your character keeps their own name and look.')
     // Hair never decides a body. The person does, and can leave it open.
@@ -399,7 +400,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     gather({
       borrow: true,
       backLabel: 'Back',
-      choose: (p, how) => live(p, person, (after) => ((person = { ...person, life: p.id, farewell: after.farewell, turn: after.turn }), begin('shore')), borrow, 'Choose another life', how),
+      choose: (p, how) => live(p, person, (after) => ((person = { ...person, life: p.id, farewell: after.farewell, turn: after.turn, amended: after.amended, acted: after.acted }), begin('shore')), borrow, 'Choose another life', how),
       back: () => preview(person),
     })
   }
@@ -480,7 +481,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     const group = title === 'Listening council'
     const solo = title === 'Solution-focused brief coaching'
     const placement = script.findIndex(([phase]) => phase === 'Place the light')
-    const separate = title === 'Repair circle'
+    const separate = title === 'Repair circle' || title === 'Witness in silence'
     const beat = name => script.findIndex(([phase]) => phase === name)
     let following = false
     root.classList.add('in-circle')
@@ -500,12 +501,12 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
       button(nav,'Main menu',exit)
       const box = add(root,'section','','circle-caption')
       box.dataset.state = state
-      const stage = done ? 'Looking back' : turn ? turn.phase + ' · ' + (index+1) + ' / ' + script.length : ''
+      const stage = done ? 'Looking back' : turn ? t(turn.phase) + ' · ' + (index+1) + ' / ' + script.length : ''
       add(box,'div',stage || title,'lal-eyebrow')
       if (answer) add(box,'div',turn.labels[history[index]],'your-line')
       const text = add(box,'div','','exchange')
       if (speaker) add(text,'strong',speaker + ' · ')
-      add(text,'span',state === 'loading' ? 'Gathering by the water…' : intro ? opening : done ? takeaway : words)
+      add(text,'span',state === 'loading' ? 'Gathering by the water…' : intro ? opening : done ? takeaway : label ? t(reply).replace(label[0],'') : words)
       text.tabIndex = -1
       text.focus({ preventScroll: true })
       root.scrollTop = 0
@@ -540,7 +541,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
         const offer = (label,i) => button(actions,label,() => choose(i))
         turn.labels.forEach(offer)
         if (placing) circle.offerLights(i => {
-          const ring = button(root,'Light · ' + turn.labels[i],() => choose(i))
+          const ring = button(root,rawText(t('Light · ') + t(turn.labels[i])),() => choose(i))
           ring.className = 'circle-light'
           ring.hidden = true
           return ring
@@ -582,7 +583,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
         for (let i = history.length - 1; i >= 0; i--) {
           const past = turnAt(script,history,i)
           add(panel,'p',past.phase,'lal-eyebrow')
-          add(panel,'div',(past.speaker ? past.speaker + ' · ' : '') + past.prompt)
+          add(panel,'div',(past.speaker ? past.speaker + ' · ' : '') + t(past.prompt))
           add(panel,'div',past.labels[history[i]],'your-line')
           add(panel,'div',past.reply)
         }
@@ -592,9 +593,9 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
         const camera = button(nav,following ? 'See the circle' : 'Follow speaker',() => {
           following = !following
           circle.lookAt(following ? speaker || '' : '')
-          camera.textContent = following ? 'See the circle' : 'Follow speaker'
+          camera.textContent = t(following ? 'See the circle' : 'Follow speaker')
         })
-      } else if (!solo && !separate) {
+      } else if (!solo && !separate && circle.pairVisible()) {
         for (const [name,angle] of [['Jo',-0.36],['Both',0],['Kit',0.36]]) button(nav,name,() => circle.look(angle))
       }
     }

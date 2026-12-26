@@ -13,6 +13,8 @@ const V = (...a) => new T.Vector3(...a),
   { sin, cos, min, max, PI } = Math,
   clamp = T.MathUtils.clamp,
   ease = (a, b, k) => a + (b - a) * k
+// Children of ten or eleven: the face is longer already, and the head no longer so large for the body.
+const grown = new Set(['Female_Child_01'])
 const sexOf = (face) => (face.includes('Female') ? 'female' : 'male')
 // Whoever sits keeps the seat's legs; whoever speaks lends the arms. So each clip is cut at the waist.
 // The thighs hang from Spine on this rig, so Spine belongs below.
@@ -114,10 +116,135 @@ export async function loadCast(faces) {
       if (!o.material?.map) return
       o.material.map.userData.face = face
       if (o.material.name.endsWith('head')) ivory(o.material.map)
+      if (face === 'Male_Adult_10' && o.material.name.endsWith('body')) stripes(o.material.map)
+      if (o.isSkinnedMesh && o.material.name.endsWith('body')) sleeves(o)
     })
-    if (/Child/.test(face)) youthen(scene)
+    if (/Child/.test(face)) youthen(scene, grown.has(face) ? 0.3 : 1)
     ready.set(face, scene)
   }))
+}
+/** His jacket was painted with a shaking hand: the stripes along the sleeves waver, and end in a hook. They are laid again,
+ *  even and straight, over the same cloth with the same folds. */
+function stripes(texture) {
+  const { width: w, height: h } = texture.image,
+    c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+    g = c.getContext('2d', { willReadFrequently: true }),
+    k = w / 1024
+  g.drawImage(texture.image, 0, 0)
+  for (const [x0, x1] of [[112, 196], [830, 922]]) {
+    const n = Math.round((x1 - x0) * k), top = Math.round(440 * k), m = Math.round(378 * k), left = Math.round(x0 * k),
+      px = g.getImageData(left, top, n, m), d = px.data, line = []
+    const pale = (i) => d[i + 3] > 9 && d[i] - (d[i + 1] + d[i + 2]) / 2 < 0.36 * d[i] && d[i] > 36
+    for (let y = 0; y < m; y++) {
+      let from = n, to = -1
+      for (let x = 0; x < n; x++) if (pale((y * n + x) * 4)) (from = min(from, x)), (to = max(to, x))
+      line.push(to < 0 || to - from > 36 * k ? null : [(from + to) / 2, to - from])
+    }
+    const found = line.filter(Boolean)
+    if (found.length < m / 2) continue
+    const half = found.map((l) => l[1]).sort((a, b) => a - b)[found.length >> 1] / 2,
+      first = line.findIndex(Boolean),
+      last = line.findLastIndex(Boolean) - 12 * k,
+      // The middle of the stripe: a slow curve through where it was.
+      middle = (y) => {
+        let sum = 0, all = 0
+        for (let j = -70 * k; j <= 70 * k; j += 5) {
+          const l = line[Math.round(y + j)]
+          if (l && y + j < last - 4 * k) (sum += l[0]), all++
+        }
+        return all ? sum / all : null
+      }
+    for (let y = 0; y < m; y++) {
+      const mid = middle(clamp(y, first, last)), was = line[y]
+      if (mid === null) continue
+      const reach = half + 9 * k, l = Math.round(clamp(mid - reach - 3 * k, 0, n - 1)), e = Math.round(clamp(mid + reach + 3 * k, 0, n - 1)),
+        a = (y * n + l) * 4, b = (y * n + e) * 4
+      if (!was && (y < first || y > last + 14 * k)) continue
+      for (let x = l; x <= e; x++) {
+        const i = (y * n + x) * 4, u = (x - l) / (e - l || 1), off = Math.abs(x - mid) / half,
+          cloth = [0, 1, 2].map((j) => ease(d[a + j], d[b + j], u)),
+          on = y >= first && y <= last ? clamp((1.02 - off) * half + 0.5, 0, 1) : 0,
+          grey = clamp((0.42 - off) * half + 0.5, 0, 1),
+          fold = clamp(cloth[0] / 132, 0.62, 1.2)
+        ;[[214, 92], [216, 98], [220, 106]].forEach(([white, dark], j) => (d[i + j] = ease(cloth[j], min(255, ease(white, dark, grey) * fold), on)))
+      }
+    }
+    g.putImageData(px, left, top)
+  }
+  texture.image = c
+  texture.needsUpdate = true
+}
+/** Sleeves of a few flat pieces show a corner at every elbow. Each piece of an arm is parted in four, twice, and what is new
+ *  lies on the round between its neighbours, and bends with both. */
+function sleeves(mesh) {
+  const g = mesh.geometry, arm = new Set(mesh.skeleton.bones.flatMap((b, i) => (/(UpperArm|Forearm|ForeTwist\w*|UpArmTwist\w*)$/.test(b.name) ? [i] : [])))
+  if (!g.index || !g.attributes.skinIndex || Object.keys(g.morphAttributes).length || g.userData.round) return
+  const names = Object.keys(g.attributes), data = Object.fromEntries(names.map((n) => {
+    const a = g.attributes[n], list = []
+    for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) list.push(a.getComponent(i, j))
+    return [n, list]
+  }))
+  const size = (n) => g.attributes[n].itemSize
+  let faces = Array.from(g.index.array)
+  const bends = (i) => { let sum = 0; for (let j = 0; j < 4; j++) if (arm.has(data.skinIndex[i * 4 + j])) sum += data.skinWeight[i * 4 + j]; return sum > 0.5 }
+  for (let turn = 0; turn < 2; turn++) {
+    const kept = [], parted = [], uses = new Map(), middle = new Map(), key = (a, b) => (a < b ? a + '_' + b : b + '_' + a)
+    for (let i = 0; i < faces.length; i += 3) {
+      const f = faces.slice(i, i + 3)
+      if (!f.every(bends)) { kept.push(...f); continue }
+      parted.push(f)
+      for (let j = 0; j < 3; j++) { const k = key(f[j], f[(j + 1) % 3]); uses.set(k, (uses.get(k) ?? 0) + 1) }
+    }
+    const half = (a, b) => {
+      const k = key(a, b)
+      if (middle.has(k)) return middle.get(k)
+      const at = data.position.length / 3
+      for (const n of names) {
+        const s = size(n), list = data[n]
+        if (n === 'skinIndex' || n === 'skinWeight') continue
+        for (let j = 0; j < s; j++) list.push((list[a * s + j] + list[b * s + j]) / 2)
+      }
+      const N = (i) => [0, 1, 2].map((j) => data.normal[i * 3 + j])
+      const n = N(at), long = Math.hypot(...n) || 1
+      for (let j = 0; j < 3; j++) data.normal[at * 3 + j] = n[j] / long
+      {
+        // Drawn out to the planes that touch the round at both ends.
+        const P = (i) => [0, 1, 2].map((j) => data.position[i * 3 + j]), m = P(at)
+        for (const i of [a, b]) {
+          const p = P(i), q = N(i), d = (m[0] - p[0]) * q[0] + (m[1] - p[1]) * q[1] + (m[2] - p[2]) * q[2]
+          for (let j = 0; j < 3; j++) data.position[at * 3 + j] -= 0.36 * d * q[j]
+        }
+      }
+      const sum = new Map()
+      for (const i of [a, b]) for (let j = 0; j < 4; j++) { const w = data.skinWeight[i * 4 + j]; if (w) sum.set(data.skinIndex[i * 4 + j], (sum.get(data.skinIndex[i * 4 + j]) ?? 0) + w) }
+      const best = [...sum].sort((x, y) => y[1] - x[1]).slice(0, 4), all = best.reduce((t, x) => t + x[1], 0)
+      for (let j = 0; j < 4; j++) data.skinIndex.push(best[j]?.[0] ?? 0), data.skinWeight.push((best[j]?.[1] ?? 0) / all)
+      middle.set(k, at)
+      return at
+    }
+    faces = kept
+    for (const [a, b, c] of parted) {
+      // An edge with nothing on its other side here, at the shoulder, the cuff or a seam, stays whole: a point in it would
+      // move apart from the cloth beside it.
+      const cut = [[a, b], [b, c], [c, a]].map(([i, j]) => uses.get(key(i, j)) > 1), first = cut.indexOf(true), many = cut.filter(Boolean).length
+      if (many === 3) {
+        const x = half(a, b), y = half(b, c), z = half(c, a)
+        faces.push(a, x, z, x, b, y, z, y, c, x, y, z)
+      } else if (many === 2) {
+        // Turned so that the whole edge comes last.
+        const at = (cut.indexOf(false) + 1) % 3, [i, j, k] = [0, 1, 2].map((n) => [a, b, c][(at + n) % 3]), x = half(i, j), y = half(j, k)
+        faces.push(x, j, y, i, x, y, i, y, k)
+      } else if (many === 1) {
+        const [i, j, k] = [0, 1, 2].map((n) => [a, b, c][(first + n) % 3]), x = half(i, j)
+        faces.push(i, x, k, x, j, k)
+      } else faces.push(a, b, c)
+    }
+  }
+  const round = new T.BufferGeometry()
+  for (const n of names) round.setAttribute(n, n === 'skinIndex' ? new T.Uint16BufferAttribute(data[n], 4) : new T.Float32BufferAttribute(data[n], size(n)))
+  round.setIndex(faces)
+  round.userData.round = true
+  mesh.geometry = round
 }
 /** The library draws a dark line round each tooth. At conversation distance those lines read as gaps, so they are filled
  *  with the colour of the teeth beside them: the widest brightness nearby, drawn back to the edge of the row. */
@@ -130,22 +257,27 @@ function ivory(texture) {
     px = g.getImageData(x0, y0, n, m),
     d = px.data,
     r = Math.round(w / 170)
-  // One direction at a time: a square brush is a row of brushes.
-  const sweep = (from, pick) => {
+  // One direction at a time: a square brush is a row of brushes. Each row is read in blocks as wide as the brush, once
+  // forward and once back; the best of any window is then one comparison, however wide the brush.
+  const wide = 2 * r + 1
+  const sweep = (from, pick, none) => {
     for (const [step, len, lines, next] of [[1, n, m, n], [n, m, n, 1]]) {
-      const to = new Uint8Array(from.length)
-      for (let l = 0; l < lines; l++)
-        for (let i = 0; i < len; i++) {
-          let v = from[l * next + i * step]
-          for (let k = max(0, i - r); k <= min(len - 1, i + r); k++) v = pick(v, from[l * next + k * step])
-          to[l * next + i * step] = v
-        }
+      const to = new Uint8Array(from.length),
+        row = new Uint8Array(len + 2 * r).fill(none),
+        on = new Uint8Array(row.length),
+        back = new Uint8Array(row.length)
+      for (let l = 0; l < lines; l++) {
+        for (let i = 0; i < len; i++) row[i + r] = from[l * next + i * step]
+        for (let i = 0; i < row.length; i++) on[i] = i % wide ? pick(on[i - 1], row[i]) : row[i]
+        for (let i = row.length - 1; i >= 0; i--) back[i] = i === row.length - 1 || i % wide === wide - 1 ? row[i] : pick(back[i + 1], row[i])
+        for (let i = 0; i < len; i++) to[l * next + i * step] = pick(back[i], on[i + 2 * r])
+      }
       from = to
     }
     return from
   }
   const was = Uint8Array.from({ length: n * m }, (_, i) => d[i * 4 + 1]),
-    full = sweep(sweep(was, max), min)
+    full = sweep(sweep(was, max, 0), min, 255)
   for (let i = 0; i < n * m; i++) {
     const v = full[i],
       k = 0.82 * T.MathUtils.smoothstep(v, 62, 100)
@@ -159,7 +291,7 @@ function ivory(texture) {
 /** The library's children are grown bodies made small: seven heads tall, with narrow eyes and a long jaw. Their faces are
  *  given a child's measure once, as they load: a higher brow, larger eyes set lower, a shorter jaw and a smaller nose.
  *  Head, shoulders and limbs follow in `figure`. */
-function youthen(scene) {
+function youthen(scene, much = 1) {
   scene.updateMatrixWorld(true)
   const at = (n) => scene.getObjectByName('Bip01_' + n).getWorldPosition(V()),
     eyes = [at('LEye'), at('REye')],
@@ -185,13 +317,13 @@ function youthen(scene) {
       for (const e of eyes) {
         const k = 0.13 * (1 - T.MathUtils.smoothstep(p.distanceTo(e), 0.017, 0.036))
         by.addScaledVector(V().subVectors(p, e), k)
-        wide[i] = max(wide[i], k)
+        wide[i] = max(wide[i], k * much)
       }
       const nose = Math.exp(-((p.x / 0.013) ** 2) - ((p.y - high + 0.032) / 0.015) ** 2) * T.MathUtils.smoothstep(p.z, front, front + 0.02)
       by.y += p.y > high ? (p.y - high) * 0.1 : (p.y - high) * -0.12 * chin
       by.x += -p.x * 0.09 * jaw
       by.z -= 0.007 * nose + 0.004 * jaw
-      p.add(by).applyMatrix4(back)
+      p.addScaledVector(by, much).applyMatrix4(back)
       pos.setXYZ(i, p.x, p.y, p.z)
     }
     g.setAttribute('position', pos)
@@ -221,21 +353,60 @@ const LAP = [0.12, 0.365, -0.24, 0.7]
 const OPEN = { 10: 0.44, 13: 0.5 }
 const BASE = { stand: 'idle', sit: 'sit_chair_idle', table: 'sit_table_idle', lie: 'idle' }
 /** How a line is meant, from its own marks: which way of speaking comes first, and which may follow. */
+// What a sentence does to a face. Small amounts: together they read as someone meaning what they say, never as a mask.
+// Brows: inner, outer (up), down. Mouth: smile, skew (more on one side), frown, press. Lids. Head: bow, roll.
+// `away`: how far the eyes sink in the middle of the sentence, before they come back to whoever listens.
+const MOODS = {
+  warm: { smile: 0.3, inner: 0.06, roll: 0.03 },
+  fond: { smile: 0.55, inner: 0.26, lids: 0.08, bow: 0.03, roll: 0.07, away: 0.25 },
+  glad: { smile: 0.75, inner: 0.35, outer: 0.35, wide: 0.15, bow: -0.05, roll: -0.05 },
+  ask: { smile: 0.14, inner: 0.45, outer: 0.32, bow: -0.02, roll: 0.09 },
+  tender: { smile: 0.24, inner: 0.6, lids: 0.06, bow: 0.05, roll: 0.12, away: 0.2 },
+  wry: { smile: 0.3, skew: 0.4, outer: 0.3, lids: 0.12, bow: 0.02, roll: -0.08, away: 0.2 },
+  shy: { smile: 0.1, press: 0.4, inner: 0.35, lids: 0.1, bow: 0.08, roll: -0.06, away: 0.7 },
+  sad: { inner: 0.85, down: 0.2, frown: 0.42, press: 0.16, lids: 0.16, bow: 0.11, roll: 0.07, away: 0.8 },
+  worry: { inner: 0.8, down: 0.25, frown: 0.2, wide: 0.2, bow: 0.02, roll: 0.03 },
+}
+const FELT = ['smile', 'skew', 'inner', 'outer', 'down', 'frown', 'press', 'lids', 'wide', 'bow', 'roll']
+/** The mood of each sentence of a line: the one named in manners.js, or what its punctuation says in any language. */
+function moods(text, says = []) {
+  const named = says.filter(([, kind]) => MOODS[kind]).map(([words, kind]) => [text.search(words), kind])
+  return [...text.matchAll(/\s*…?[^.!?…。！？]+[.!?…。！？]*/g)].map(({ 0: part, index: from }) => {
+    const to = from + part.length,
+      kind = named.find(([i]) => i >= from && i < to)?.[1] ?? (/[?？]/.test(part) ? 'ask' : /[!！]/.test(part) ? 'glad' : /…/.test(part) ? 'shy' : 'warm')
+    return { from: from / text.length, to: to / text.length, mood: MOODS[kind] }
+  })
+}
 const tone = (text) => (/!/.test(text) ? ['talk_lively', 'talk_open'] : /…/.test(text) ? ['talk_quiet', 'talk_warm'] : /\?/.test(text) ? ['talk_open', 'talk_warm'] : ['talk_warm', 'talk_open'])
 
-let glow, under, shade
+let glow, under, shade, sole, blot, dim, firm
 /** A soft shadow, deepest between the feet. */
 function footing() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const g = c.getContext('2d')
-  for (const [x, y, r, k] of [[64, 64, 62, 0.55], [51, 66, 26, 0.65], [77, 66, 26, 0.65]]) {
+  for (const [x, y, r, k] of [[64, 64, 62, 0.72], [49, 64, 27, 0.92], [79, 64, 27, 0.92]]) {
     const soft = g.createRadialGradient(x, y, 0, x, y, r)
     for (let i = 0; i <= 10; i++) soft.addColorStop(i / 10, `rgba(14,10,12,${(k * (0.5 + 0.5 * cos((PI * i) / 10))).toFixed(3)})`)
     g.fillStyle = soft
     g.fillRect(0, 0, 128, 128)
   }
-  return new T.CanvasTexture(c)
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace // read as plain numbers, near-black would be a purplish grey
+  return t
+}
+/** One soft round, for a single sole or the legs of a chair. */
+function round() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d'),
+    soft = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  for (let i = 0; i <= 10; i++) soft.addColorStop(i / 10, `rgba(10,7,9,${(0.5 + 0.5 * cos((PI * i) / 10)).toFixed(3)})`)
+  g.fillStyle = soft
+  g.fillRect(0, 0, 64, 64)
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace
+  return t
 }
 function halo() {
   if (glow) return glow
@@ -336,6 +507,10 @@ const HEAD = `
 `
 // A headscarf or a hood is cloth, and is left as it was made.
 const scarf = new Set(['Female_Child_02', 'Male_Adult_18'])
+// Hair that hangs in strips over the head: the strips have strands of their own, and loose hairs drawn over them would end
+// in a hard line where the head's own hair ends. Here they only soften the outline.
+const bobs = new Set(['Business_Female_02', 'Business_Female_03', 'Female_Adult_14', 'Female_Child_01', 'Male_Adult_02', 'Male_Adult_05', 'Male_Adult_08'])
+const bald = new Set(['Business_Male_04'])
 const curly = new Set(['Male_Adult_12', 'Male_Child_02', 'Business_Male_05'])
 // The light a guide carries falls from one side, so that a face keeps its shape and cloth its folds.
 const SIDE = 'smoothstep(-.35,1.,dot(normal,normalize(vec3(-.5,.55,.67))))'
@@ -343,33 +518,299 @@ const LANTERN = `(.22+1.15*${SIDE})`
 // Open sky lights a body evenly from everywhere, which flattens it. Around a guide it, too, comes more from that side;
 // a dark face loses less of it than a white coat.
 const FORM = `reflectedLight.indirectDiffuse*=mix(mix(.85,.45,smoothstep(.02,.4,dot(diffuseColor.rgb,vec3(.3,.59,.11)))),1.12,${SIDE});`
-function groom(m, texture, box, { id, shell = 0, spirit = false, calm }) {
-  const own = { calm, scalp: { value: scalp(texture).map }, crown: { value: new T.Vector4((box.min.x + box.max.x) / 2, box.max.y, ease(box.min.z, box.max.z, 0.45), 0.36 / (box.max.y - box.min.y)) }, shell: { value: shell } }
-  m.defines = { ...m.defines, CURLY: curly.has(id) ? '1.' : '0.', BARE: scarf.has(id) ? 0 : 1, LAYER: shell ? 1 : 0 }
+// Outdoors the sun is low and behind whoever waits for the entrant, so a face would be one even orange. There a guide is
+// lit as for a portrait: a warm key from one side, a cooler and dimmer fill from the other, both as strong as the open
+// sky of that hour. What the sun itself adds stays as a rim. No light is added to the place for it.
+const PORTRAIT = `
+ {
+  const vec3 seen=vec3(.3,.59,.11);
+  vec3 skin=max(diffuseColor.rgb,vec3(.004));
+  // At night the lantern a guide carries does what the sky does by day; a white coat needs no more.
+  float open=max(dot(reflectedLight.indirectDiffuse/skin,seen),.2*(1.-smoothstep(.3,.7,dot(skin,seen)))),key=smoothstep(-.15,.95,dot(normal,normalize(vec3(-.62,.42,.66))));
+  vec3 lit=open*mix(vec3(.48,.61,.86),vec3(1.8,1.86,1.96),key)*mix(1.,.66,smoothstep(.25,.7,dot(skin,seen)));
+  reflectedLight.indirectDiffuse=skin*lit;
+  reflectedLight.directDiffuse*=.4;
+ }`
+// What an even evening sky leaves out of a face: the hollow of the eye, the sides and the underside of the nose, the lips,
+// the edge of the cheekbone. Places on the sheet, in a 512 grid, are the same for every head; `q` is half a face.
+const FACE = `
+ if(!eye&&!mouth&&vMapUv.y<.5){
+  vec2 q=vec2(abs(vMapUv.x*512.-256.),vMapUv.y*512.);
+#define SPOT(U,V,W,H) exp(-(q.x-U)*(q.x-U)/(W*W)-(q.y-V)*(q.y-V)/(H*H))
+  float dim=.34*SPOT(20.,137.,8.,11.)+.2*SPOT(37.,136.,19.,6.)+.26*SPOT(14.,162.,5.,15.)+.38*SPOT(0.,185.,15.,4.)+.3*SPOT(0.,221.,17.,5.)+.22*SPOT(24.,196.,5.,14.)+.3*SPOT(70.,205.,17.,24.)+.2*SPOT(66.,125.,12.,26.),
+   lift=.2*SPOT(0.,156.,4.,20.)+.16*SPOT(47.,168.,17.,8.)+.12*SPOT(0.,104.,34.,13.)+.14*SPOT(0.,236.,12.,7.);
+  vec3 tone=mix(vec3(1.),vec3(1.05,.86,.83),.8*SPOT(45.,184.,18.,13.)+.5*SPOT(0.,176.,10.,8.))*mix(vec3(1.),vec3(.98,.7,.7),SPOT(0.,206.,22.,7.));
+  tone*=1.+.09*(grain(vMapUv*46.)-.5)+.1*(grain(vMapUv*170.)-.5);
+  reflectedLight.indirectDiffuse*=mix(tone*(1.-dim)*(1.+lift),vec3(1.),hair);
+ }`
+// Skin is never one colour. Blood shows in the cheeks, the nose, the ears and the chin; round the eyes and along the jaw it
+// is cooler; and everywhere it is a little uneven, down to the pores. The shifts go both ways, so that the whole keeps the
+// colour this person has. `EVEN`: one sheet was
+// photographed a stop brighter than all others, and lost its shape under a lamp. `old` (years) brings the paler and browner places of a skin that has seen many summers, and on a
+// bald head the shade of the hair that would grow there.
+const SKIN = `
+ if(!eye&&!mouth&&hair<.98){
+  vec2 q=vec2(abs(vMapUv.x*512.-256.),vMapUv.y*512.);
+#define PLACE(U,V,W,H) exp(-(q.x-U)*(q.x-U)/(W*W)-(q.y-V)*(q.y-V)/(H*H))
+  float face=step(vMapUv.y,.6),fresh=face*(.8*PLACE(44.,184.,20.,15.)+.75*PLACE(0.,176.,11.,10.)+.6*PLACE(104.,170.,16.,24.)+.35*PLACE(0.,232.,18.,9.)+.25*PLACE(30.,112.,22.,10.)),
+   cool=face*(.6*PLACE(34.,157.,18.,7.)+(BEARD>.5?.75:.3)*(PLACE(34.,222.,34.,18.)+.7*PLACE(0.,199.,20.,6.))),
+   a=grain(vMapUv*21.)-.5,b=grain(vMapUv*57.+7.)-.5,wide=max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*420.,
+   pore=(grain(vMapUv*420.)-.5)*(1.-smoothstep(.35,1.,wide)),blot=smoothstep(.6,.86,grain(vMapUv*34.+3.))*smoothstep(.35,.7,grain(vMapUv*9.));
+  vec3 tone=mix(vec3(1.),vec3(1.05,.86,.86),fresh)*mix(vec3(1.),vec3(.9,.955,1.02),cool);
+  tone*=1.+(vec3(.09,.2,.24)*a+vec3(.12,.18,.18)*b+.34*pore)*(.65+.35*min(1.,old));
+  tone*=EVEN;
+  tone*=mix(vec3(1.),vec3(.84,.74,.68),blot*min(1.,old)*.8);
+#if BALD
+  float ring=smoothstep(58.,112.,q.x)*(1.-smoothstep(200.,240.,q.y))*(1.-.9*PLACE(104.,172.,22.,34.)),bare=1.-smoothstep(96.,150.,q.y);
+  tone*=mix(vec3(1.),vec3(.7,.75,.82)*(.9+.5*(grain(vMapUv*300.)-.5)),ring);
+  tone*=1.+bare*(vec3(.16,.26,.28)*(grain(vMapUv*15.+4.)-.5)-vec3(.09,.15,.18)*smoothstep(.6,.86,grain(vMapUv*44.+9.))*min(1.,old));
+#endif
+  diffuseColor.rgb*=mix(tone,vec3(1.),hair);
+ }`
+// A lamp's own yellow is weaker on skin than on a wall: light goes in, and comes out again a little farther on, redder and
+// softer. So half of the lamp's colour is let go there, the brightness kept, and where the light ends the shade is warm;
+// and what turns away from whoever looks is a little deeper, or a face lit from all sides is a mask.
+const FLESH = (skin) => `{float flesh=${skin};if(flesh>0.){
+  const vec3 seen=vec3(.3,.59,.11);vec3 own=max(diffuseColor.rgb,vec3(.004)),e=reflectedLight.directDiffuse/own,i=reflectedLight.indirectDiffuse/own;
+  float l=dot(e,seen),k=dot(i,seen),dusk=smoothstep(.02,.22,l+k)*(1.-smoothstep(.25,.7,l+k));
+  reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,own*l,.55*flesh);
+  reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,own*k,.45*flesh);
+  float round1=1.-smoothstep(-.1,.85,dot(normal,normalize(vec3(-.35,.42,.84))));
+  vec3 warm=mix(vec3(1.),vec3(1.09,.965,.94),dusk*flesh)*mix(vec3(1.),vec3(.7,.6,.55),round1*flesh);
+  reflectedLight.directDiffuse*=warm;reflectedLight.indirectDiffuse*=warm;}}`
+// The same skin on the hands and at the neck of a shirt, found by its colour.
+const HANDS = 'smoothstep(1.7,2.3,diffuseColor.r/max(diffuseColor.b,.004))*smoothstep(1.2,1.5,diffuseColor.g/max(diffuseColor.b,.004))'
+// Seen against a lamp or a window, a face still has the light that comes back from the room. It only fills what is dark.
+const FILL = `{vec3 own=max(diffuseColor.rgb,vec3(.004));float had=dot((reflectedLight.indirectDiffuse+reflectedLight.directDiffuse)/own,vec3(.3,.59,.11));
+  reflectedLight.indirectDiffuse+=own*vec3(1.,.93,.85)*.55*max(0.,.42-had)*(1.-min(1.,calm*5.))*mix(.3,1.12,smoothstep(-.35,.95,dot(normal,normalize(vec3(-.45,.45,.77)))));}`
+// Dark hair takes the light along its strands: a broken band across the locks, brown where it is strongest, instead of one
+// even black. `streak` moves the band up and down from strand to strand.
+const SHINE = (hair, streak) => `if(${hair}>.02){
+  vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),along=normalize(up-normal*dot(up,normal)+normal*(${streak}-.5)*.9),half1=normalize(normalize(vec3(-.35,.75,.55))+normalize(vViewPosition));
+  float off=dot(along,half1),band=pow(max(0.,1.-off*off),14.),had=min(1.,dot((reflectedLight.indirectDiffuse+reflectedLight.directDiffuse)/max(diffuseColor.rgb,vec3(.004)),vec3(.3,.59,.11)));
+  float dark=1.-smoothstep(.04,.2,diffuseColor.g);
+  reflectedLight.directDiffuse+=${hair}*dark*had*(diffuseColor.rgb*.7+vec3(.017,.0125,.009))*band*(.25+1.1*${streak});
+ }`
+const LAMP = (from, much) => `{vec3 e=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.004));float from=${from},m=max(e.r,max(e.g,e.b))-from;if(m>0.)reflectedLight.directDiffuse*=(from+m/(1.+${much}*m))/(from+m);}`
+// Light that only grazes dark hair would shine as grey as a sheet of glass; it keeps to the tone of the hair.
+const GLOSS = (hair) => `{vec3 most=mix(vec3(9.),diffuseColor.rgb*.9+.012,${hair});reflectedLight.directSpecular=min(reflectedLight.directSpecular,most);reflectedLight.indirectSpecular=min(reflectedLight.indirectSpecular,most);}`
+// Someone at rest is seen in a pale, cool light. Skin keeps below white in it, whatever lamp hangs near, and keeps some of
+// its own warmth, which the picture as a whole gives up. `skin` is found by its colour, on the head and on the body alike.
+// Grey hair in the pale light of the first look back: soft and dull, a warm grey, its strands close to one another. Left to
+// the cool light alone it would shine like foil.
+const PALE = (hair) => `{float dull=${hair}*min(1.,calm*5.)*smoothstep(.05,.2,diffuseColor.g),shine=max(.002,dot(outgoingLight,vec3(.2126,.7152,.0722)));
+  // The picture is balanced toward blue in that room and nearly without colour, so a warm grey has to start much warmer.
+  shine=.2*pow(shine/.2,.62);shine/=1.+3.*max(0.,shine-.17);
+  outgoingLight=mix(outgoingLight,shine*mix(vec3(1.04,1.,.93),vec3(1.5,.97,.5),clamp(calm*10.-1.,0.,1.)),dull*.9);}
+`
+const REST = (hair) => `if(calm>0.){
+  float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),skin=smoothstep(1.55,2.1,diffuseColor.r/max(diffuseColor.b,.004))*smoothstep(.1,.22,diffuseColor.r)*(1.-${hair});
+  float cap=most>.2?(.2+(most-.2)/(1.+2.4*(most-.2)))/most:1.;
+  outgoingLight*=mix(most>.5?(.5+(most-.5)/(1.+2.*(most-.5)))/most:1.,cap,skin);
+  // The first look back is nearly without colour, so skin brings its own; once the walls go, colour returns by itself.
+  float pale=clamp(calm*10.-1.,0.,1.),grey=dot(outgoingLight,vec3(.2126,.7152,.0722));
+  outgoingLight=mix(outgoingLight,max(vec3(0.),mix(vec3(grey),outgoingLight,mix(.72,1.45,pale)))*mix(vec3(1.),vec3(1.07,1.,.94),pale),skin);
+ }
+ #include <opaque_fragment>`
+/** The same for hands, arms and clothes. */
+function resting(m, calm, coat = false) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.calm = calm
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float calm;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FLESH(HANDS)).replace('#include <opaque_fragment>', REST(coat ? '(1.-step(vMapUv.y,.27)*step(.33,abs(vMapUv.x-.5)))' : '0.')) // on the coat only the hands are skin
+  }
+  m.customProgramCacheKey = () => 'resting' + coat
+}
+/** Out of doors someone keeps their coat on: the clothes of another body of the library, hung on this one's bones, with
+ *  the coat dyed. Resolves to the mesh, or to nothing if the file is not there. */
+async function garment({ from, dye }, bones, calm) {
+  await loadCast([from])
+  let worn = null
+  ready.get(from)?.traverse((o) => { if (o.isSkinnedMesh && o.material.name.endsWith('body')) worn = o })
+  if (!worn) return null
+  const { width: w, height: h } = worn.material.map.image,
+    c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+    g = c.getContext('2d', { willReadFrequently: true })
+  g.drawImage(worn.material.map.image, 0, 0)
+  const sheet = g.getImageData(0, 0, w, h), d = sheet.data
+  for (let i = 0; i < d.length; i += 4) {
+    // A little at a time: somebody is still living in the room this is made beside.
+    if (i && i % (w * 4 * 96) === 0) await new Promise((on) => setTimeout(on, 24))
+    const most = max(d[i], d[i + 1], d[i + 2]), least = min(d[i], d[i + 1], d[i + 2])
+    if (most < 70 || most - least > 0.12 * most) continue // skin, shirt and shoes stay as they are
+    const nap = (most / 226) * (0.9 + 0.2 * ((Math.sin(i * 12.9898) * 43758.5453) % 1))
+    for (let k = 0; k < 3; k++) d[i + k] = dye[k] * nap
+  }
+  g.putImageData(sheet, 0, 0)
+  const map = worn.material.map.clone()
+  map.source = new T.TextureSource(c) // its own: a clone shares its picture, and the nurse keeps her uniform
+  map.needsUpdate = true
+  const m = worn.material.clone()
+  Object.assign(m, { name: 'coat', map, envMapIntensity: 0.6 })
+  resting(m, calm, true)
+  // Without the badge of whoever wore it at work: its corner of the sheet is left out.
+  const geometry = worn.geometry.clone(), uv = geometry.attributes.uv, all = geometry.index, kept = []
+  for (let i = 0; i < all.count; i += 3) {
+    const a = all.getX(i), b = all.getX(i + 1), e = all.getX(i + 2), x = (uv.getX(a) + uv.getX(b) + uv.getX(e)) / 3, y = (uv.getY(a) + uv.getY(b) + uv.getY(e)) / 3
+    if (!(x > 0.53 && x < 0.66 && y < 0.074)) kept.push(a, b, e)
+  }
+  geometry.setIndex(kept)
+  const o = new T.SkinnedMesh(geometry, m)
+  o.bind(new T.Skeleton(worn.skeleton.bones.map((b) => bones[b.name.replace(/^Bip01_?/, '')] ?? bones.Pelvis), worn.skeleton.boneInverses), worn.bindMatrix)
+  o.castShadow = o.receiveShadow = true
+  o.frustumCulled = false
+  o.userData.hung = true
+  return o
+}
+/** A skirt is moved by both thighs, and between them its hem is drawn up into points. Let it hang to one line again: find
+ *  the crease below the knees where the cloth turns under, all round both legs, and give it one length along them. */
+function hang(o, bones) {
+  const at = o.geometry.attributes.position, joint = o.geometry.attributes.skinIndex, weight = o.geometry.attributes.skinWeight, index = o.geometry.index
+  if (!index || !joint) return
+  const v = new T.Vector3(), w = new T.Vector3(), same = new Map(), own = new Int32Array(at.count), twins = []
+  o.geometry.computeBoundingBox()
+  const fine = 1e5 / o.geometry.boundingBox.getSize(v).length()
+  for (let i = 0; i < at.count; i++) {
+    v.fromBufferAttribute(at, i)
+    const key = Math.round(v.x * fine) + ',' + Math.round(v.y * fine) + ',' + Math.round(v.z * fine)
+    if (!same.has(key)) same.set(key, twins.push([]) - 1)
+    twins[(own[i] = same.get(key))].push(i)
+  }
+  const edges = new Map(), n = twins.length, corner = [0, 1, 2].map(() => new T.Vector3())
+  for (let i = 0; i < index.count; i += 3) {
+    corner.forEach((c, k) => c.fromBufferAttribute(at, index.getX(i + k)))
+    const lie = v.subVectors(corner[1], corner[0]).cross(w.subVectors(corner[2], corner[0])).normalize().y
+    for (let k = 0; k < 3; k++) {
+      const a = own[index.getX(i + k)], b = own[index.getX(i + ((k + 1) % 3))], key = min(a, b) * n + max(a, b)
+      if (a !== b) edges.set(key, [...(edges.get(key) ?? []), lie])
+    }
+  }
+  const up = new Map(), top = (x) => { while (up.get(x) !== x) x = up.get(x); return x }
+  for (const [key, lies] of edges) {
+    if (lies.length !== 2 || min(...lies) > -0.6 || max(...lies) < -0.45) continue
+    const a = Math.floor(key / n), b = key % n
+    for (const x of [a, b]) if (!up.has(x)) up.set(x, x)
+    up.set(top(a), top(b))
+  }
+  const loops = new Map()
+  for (const x of up.keys()) loops.set(top(x), [...(loops.get(top(x)) ?? []), x])
+  const leg = (i) => {
+    let best = 0
+    for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, best)) best = k
+    return o.skeleton.bones[joint.getComponent(i, best)]?.name ?? ''
+  }
+  const fresh = new Float32Array(at.count * 3)
+  for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).toArray(fresh, i * 3)
+  let done = false
+  for (const loop of loops.values()) {
+    if (loop.length < 12) continue
+    const names = loop.map((x) => leg(twins[x][0]))
+    if (!names.every((name) => /Thigh|Calf/.test(name)) || !names.some((name) => /Calf/.test(name)) || !names.some((name) => /\bL|_L_/.test(name)) || !names.some((name) => /\bR|_R_/.test(name))) continue
+    o.updateWorldMatrix(true, false)
+    const mid = (name) => bones['L_' + name].getWorldPosition(new T.Vector3()).add(bones['R_' + name].getWorldPosition(w)).multiplyScalar(0.5),
+      hip = o.worldToLocal(mid('Thigh')), along = o.worldToLocal(mid('Calf')).sub(hip).normalize(),
+      // `getVertexPosition` and `applyBoneTransform` both speak the mesh's own space.
+      reach = loop.map((x) => o.applyBoneTransform(twins[x][0], v.fromBufferAttribute(at, twins[x][0])).sub(hip).dot(along)),
+      line = [...reach].sort((a, b) => a - b)[Math.floor(reach.length * 0.8)]
+    loop.forEach((x, k) => {
+      const i = twins[x][0], from = v.fromBufferAttribute(at, i).clone(), zero = o.applyBoneTransform(i, from.clone()), turn = new T.Matrix4()
+      const [a, b, c] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => o.applyBoneTransform(i, from.clone().add(w.fromArray(e))).sub(zero))
+      turn.makeBasis(a, b, c).invert()
+      from.add(w.copy(along).multiplyScalar(line - reach[k]).applyMatrix4(turn))
+      for (const twin of twins[x]) from.toArray(fresh, twin * 3)
+    })
+    done = true
+  }
+  if (!done) return
+  o.geometry = o.geometry.clone()
+  o.geometry.setAttribute('position', new T.BufferAttribute(fresh, 3))
+  o.userData.hung = true
+}
+/** Locks drawn on cards: as dark as the hair they belong to, without the gloss of a flat sheet, and closed where they
+ *  are thick, so that a fringe does not look like grey gauze over the brow. */
+function lock(m, ball, calm, id) {
+  m.defines = { ...m.defines, LONG: sexOf(id) === 'female' ? 1 : 0 }
+  m.roughness = 0.85
+  m.envMapIntensity = 0.45
+  m.onBeforeCompile = (s) => {
+    // Light falls on the cards as on the round of the head, not on each flat card by itself, and their shadow is looked up
+    // a little farther out. Otherwise every card shows as a slab of its own.
+    s.uniforms.ball = { value: ball }
+    s.uniforms.calm = calm
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 ball;')
+      // A quiff made of strips stands off this head by a finger's breadth; drawn in, it grows from the scalp.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (id === 'Male_Adult_08' ? '\n transformed=mix(transformed,ball,.055);' : ''))
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal=normalize(mix(normalize(objectNormal),normalize(position-ball),.9));')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n worldPosition.xyz+=inverseTransformDirection(transformedNormal,viewMatrix)*.06;\n#endif')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float calm;')
+      // The same quiet light as on the resting head; without it each card is a dark slab on bright hair.
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*calm*(.35+.65*${LANTERN});`)
+      .replace('#include <normal_fragment_maps>', 'normal=normalize(vNormal);')
+      // Where the round of long hair turns away from the eye, single strands end sooner or later: an outline of hair, not of
+      // a shell. Short hair stands up from the head there, and keeps its length. Long hair at rest shows its locks.
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+ diffuseColor.a*=smoothstep(.05,.5,diffuseColor.a);
+ #if LONG
+ {float side=abs(dot(normalize(vNormal),normalize(vViewPosition))),row=vMapUv.x*420.,much=.42*mix(fract(sin(floor(row)*12.9898)*43758.5453),.5,smoothstep(.4,1.2,fwidth(row)));diffuseColor.a*=smoothstep(much-.12,much+.16,side);
+  float a=vMapUv.x*64.,b=floor(a),f=fract(a);f=f*f*(3.-2.*f);float wisp=mix(fract(sin(b*12.9898)*43758.5453),fract(sin((b+1.)*12.9898)*43758.5453),f);
+  diffuseColor.rgb*=mix(1.,.45+1.05*wisp,min(1.,calm*5.)*mix(.8,.3,smoothstep(.12,.4,diffuseColor.g)));}
+ #endif`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+ ${LAMP('.55', '2.4')}
+ {float thread=fract(sin(floor(vMapUv.x*300.)*12.9898)*43758.5453);${SHINE('1.', 'thread')}}
+ ${GLOSS('1.')}
+ reflectedLight.directSpecular*=.2;reflectedLight.indirectSpecular*=.35;`)
+      .replace('#include <opaque_fragment>', PALE('1.') + '#include <opaque_fragment>')
+  }
+  m.customProgramCacheKey = () => 'lock' + (id === 'Male_Adult_08')
+}
+/** The middle of the skull, in the space the head was made in. */
+function roundOf(model) {
+  let head = null
+  model.traverse((o) => { if (o.isMesh && o.material.name.endsWith('_head')) head ??= o })
+  head.geometry.computeBoundingBox()
+  const { min, max } = head.geometry.boundingBox
+  return new T.Vector3((min.x + max.x) / 2, max.y - 0.3 * (max.y - min.y), ease(min.z, max.z, 0.45))
+}
+function groom(m, texture, box, { id, shell = 0, spirit = false, evening = false, calm, years = 0 }) {
+  const own = { calm, old: { value: years }, scalp: { value: scalp(texture).map }, crown: { value: new T.Vector4((box.min.x + box.max.x) / 2, box.max.y, ease(box.min.z, box.max.z, 0.45), 0.36 / (box.max.y - box.min.y)) }, shell: { value: shell } }
+  m.defines = { ...m.defines, CURLY: curly.has(id) ? '1.' : '0.', BARE: scarf.has(id) ? 0 : 1, LAYER: shell ? 1 : 0, OVER: bobs.has(id) ? 1 : 0, BALD: bald.has(id) ? 1 : 0, DARK: id === 'Male_Adult_10' ? 1 : 0, EVEN: id === 'Male_Adult_10' ? '.93' : '1.', BEARD: sexOf(id) === 'male' && !/Child/.test(id) ? '1.' : '0.' }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec4 crown;uniform float shell;varying vec3 vHair;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vHair=(position-crown.xyz)*crown.w;transformed+=objectNormal*shell/crown.w;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float shell,calm;' + NOISE)
+      .replace('#include <common>', '#include <common>\nuniform float shell,calm,old;' + NOISE)
       .replace(
         '#include <map_fragment>',
         '#include <map_fragment>' + HEAD + `
  diffuseColor.rgb*=mix(1.,.55+.95*streak,hair*.85);
+ // In the pale light of rest hair would be one smooth sheet: its locks are drawn deeper.
+ diffuseColor.rgb*=mix(1.,.4+1.2*strand(lie,24.),hair*min(1.,calm*5.)*mix(.8,.22,smoothstep(.12,.4,diffuseColor.g)));
  if(eye)diffuseColor.rgb*=.74;
+ ${evening || shell ? '' : SKIN}
+#if DARK
+ // Black hair is brown where light passes through it: lock by lock.
+ diffuseColor.rgb+=hair*vec3(.034,.022,.014)*smoothstep(.35,.95,streak)*(.35+.65*strand(lie,30.));
+#endif
 #if LAYER
- diffuseColor.a*=smoothstep(.86,1.,hair)*mix(smoothstep(.42+shell*48.,.62+shell*48.,tuft(lie+shell*9.,95.,fine*.86)),
+ diffuseColor.a*=smoothstep(.86,1.,hair)*mix(smoothstep(.42+min(.22,shell*48.),.62+min(.22,shell*48.),tuft(lie+shell*9.,95.,fine*.86)),
   // From there on it is only softness, and none at the very edge, where three thin layers would draw three outlines.
-  (.4-shell*60.)*smoothstep(.12,.6,abs(dot(normalize(vNormal),normalize(vViewPosition)))),smoothstep(4.,9.,fine*.86))*.85;
+  max(.1,.4-shell*60.)*smoothstep(.12,.6,abs(dot(normalize(vNormal),normalize(vViewPosition)))),smoothstep(4.,9.,fine*.86))*.85;
+ if(OVER>0)diffuseColor.a*=1.-smoothstep(.2,.55,abs(dot(normalize(vNormal),normalize(vViewPosition))));
  if(diffuseColor.a<.02)discard;
 #endif`,
       )
       // A lamp close overhead bleaches a head long before it bleaches a room: past a point, more light adds less.
+      // Hair least of all: under a lamp a crown would turn white above dark lengths.
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
- {float most=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b));if(!eye)reflectedLight.directSpecular*=.6-.15*hair;reflectedLight.directDiffuse*=most>.45?(.45+(most-.45)/(1.+1.6*(most-.45)))/most:1.;}
- ${spirit ? FORM : ''}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=eye?.1:mix(roughnessFactor,(CURLY>.5?.78:.5)+.2*thread,hair);')
+ ${LAMP('mix(.95,.55,hair)', 'mix(1.4,2.4,hair)')}
+ {float most=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b));if(!eye)reflectedLight.directSpecular*=.45-.2*hair;reflectedLight.indirectSpecular*=1.-.65*hair;${GLOSS('hair')}reflectedLight.directDiffuse*=most>.45?(.45+(most-.45)/(1.+1.6*(most-.45)))/most:1.;}
+ ${evening ? PORTRAIT + FACE : spirit ? FORM : FILL + FACE + FLESH('eye||mouth?0.:1.-hair') + SHINE('hair', 'streak')}`)
+      .replace('#include <opaque_fragment>', REST('hair').replace('#include <opaque_fragment>', PALE('hair') + '#include <opaque_fragment>'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=eye?.1:mix(clamp(roughnessFactor+.1+.3*(grain(vMapUv*90.)-.5),0.,1.),(CURLY>.5?.78:.5)+.2*thread,hair);')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -386,14 +827,14 @@ function groom(m, texture, box, { id, shell = 0, spirit = false, calm }) {
  {
   vec3 to=normalize(vViewPosition);
   // A window's worth of light in each eye.
-  if(eye)totalEmissiveRadiance+=vec3(.5)*pow(max(0.,dot(reflect(-to,normalize(vNormal)),normalize(vec3(-.32,.5,.8)))),260.);
-  ${spirit ? `totalEmissiveRadiance+=diffuseColor.rgb*mix(.62,.16,smoothstep(.02,.4,dot(diffuseColor.rgb,vec3(.3,.59,.11))))*${LANTERN};` : ''}
+  if(eye)totalEmissiveRadiance+=vec3(.5)*pow(max(0.,dot(reflect(-to,normalize(vNormal)),normalize(vec3(${evening ? '-.3,.27,.9' : '-.32,.5,.8'})))),${evening ? '300.)*4.5' : '260.)'};
+  ${spirit ? `totalEmissiveRadiance+=diffuseColor.rgb*mix(.62,.16,smoothstep(.02,.4,dot(diffuseColor.rgb,vec3(.3,.59,.11))))*${LANTERN}${evening ? '*.35' : ''};` : ''}
   // Rest is seen, whatever lamp it lies under.
   totalEmissiveRadiance+=diffuseColor.rgb*calm*(.35+.65*${LANTERN});
  }`,
       )
   }
-  m.customProgramCacheKey = () => 'groomed' + spirit
+  m.customProgramCacheKey = () => 'groomed' + spirit + evening
 }
 
 // Age, painted on. The library has no clearly old faces, and all its heads share one texture layout, so grey hair
@@ -412,9 +853,10 @@ function unwear(t) {
 export function sweep() {
   for (const [key, t] of aged) if (!worn.has(t)) aged.delete(key), t.dispose()
 }
+// `dye`: another natural hair colour, for someone whose own hair the library made too pale to read as hair.
 const ageTexture = (...a) => finishNow(paintAge(...a))
-function* paintAge(texture, kind, silver, years) {
-  const key = texture.uuid + kind + silver + years
+function* paintAge(texture, kind, silver, years, dye) {
+  const key = texture.uuid + kind + silver + years + dye
   if (aged.has(key)) return aged.get(key)
   const n = 1024,
     canvas = (w = n) => Object.assign(document.createElement('canvas'), { width: w, height: w })
@@ -422,7 +864,7 @@ function* paintAge(texture, kind, silver, years) {
     g = c.getContext('2d', { willReadFrequently: true })
   g.drawImage(texture.image, 0, 0, n, n)
   yield 'age'
-  if (silver) {
+  if (silver || dye) {
     const own = kind === 'head' ? scalp(texture) : null
     yield 'age'
     const px = g.getImageData(0, 0, n, n),
@@ -443,15 +885,50 @@ function* paintAge(texture, kind, silver, years) {
     const lum = (i) => d[i] * 0.33 + d[i + 1] * 0.55 + d[i + 2] * 0.12
     for (let i = 0; i < d.length; i += 64) if (hair(i / 4) > 0.8 && d[i + 3] > 128 && lum(i) > 9) (sum += lum(i)), count++
     const mean = sum / (count || 1),
-      gain = clamp(70 / (mean + 20), 0.8, 2.2)
+      // Grey over dark hair must not carry all its darkness: strong light and dark side by side look like foil.
+      gain = clamp(40 / (mean + 20), 0.45, 0.95),
+      // The head and the strips that lie on it have a sheet each, one darker than the other. Greying starts from one brown,
+      // and the strips, which take less light, are painted as much lighter.
+      base = clamp(48 / (mean + 1), 0.4, 2.5),
+      part = kind === 'opacity' ? 1.17 : 1
+    // From strip to strip a sheet is lighter and darker: on grey hair these would lie on the head like slabs. Each strand
+    // keeps its own light, and what is around it is brought to one measure.
+    const cells = kind === 'opacity' && !dye ? new Float32Array(33 * 33) : null
+    if (cells) {
+      const much = new Float32Array(33 * 33)
+      for (let y = 0; y < n; y += 3)
+        for (let x = 0; x < n; x += 3) {
+          const i = (y * n + x) * 4
+          if (d[i + 3] < 90) continue
+          const at = Math.round(y / 32) * 33 + Math.round(x / 32)
+          cells[at] += lum(i)
+          much[at]++
+        }
+      for (let i = 0; i < cells.length; i++) cells[i] = much[i] > 3 ? cells[i] / much[i] : mean
+      yield 'age'
+    }
+    const even = (p) => {
+      const x = (p % n) / 32, y = (p / n | 0) / 32, a = (y | 0) * 33 + (x | 0), u = x % 1, v = y % 1
+      return clamp((mean + 8) / (ease(ease(cells[a], cells[a + 1], u), ease(cells[a + 33], cells[a + 34], u), v) + 8), 0.4, 2.6)
+    }
     for (let i = 0; i < d.length; i += 4) {
       if ((i & 0x1ffff) === 0) yield 'age'
-      const a = hair(i / 4) * silver
+      if (cells && d[i + 3] > 8) {
+        const k = even(i / 4)
+        for (let j = 0; j < 3; j++) d[i + j] = min(255, d[i + j] * k)
+      }
+      const a = hair(i / 4) * (dye ? 0.92 : silver)
       if (a < 0.01) continue
-      const v = clamp(158 + (lum(i) - mean) * gain, 40, 235)
-      d[i] = ease(d[i], v * 1.01, a)
-      d[i + 1] = ease(d[i + 1], v, a)
-      d[i + 2] = ease(d[i + 2], v * 0.98, a)
+      if (dye) {
+        const v = clamp(lum(i) / (mean + 1), 0.25, 1.7)
+        for (let j = 0; j < 3; j++) d[i + j] = ease(d[i + j], min(255, dye[j] * v), a)
+        continue
+      }
+      const from = own ? ease(1, base, a / silver) : base,
+        v = clamp(158 + (lum(i) - mean) * gain, 40, 235)
+      d[i] = min(255, ease(d[i] * from, v * 1.015, a) * part)
+      d[i + 1] = min(255, ease(d[i + 1] * from, v, a) * part)
+      d[i + 2] = min(255, ease(d[i + 2] * from, v * 0.925, a) * part)
     }
     g.putImageData(px, 0, 0)
     yield 'age'
@@ -477,8 +954,8 @@ function* paintAge(texture, kind, silver, years) {
       const x = (v) => 256 + s * v
       line(3.2, 0.4, 2, x(15), 180, x(27), 193, x(26), 209) // beside the mouth
       line(3, 0.16, 2, x(22), 214, x(24), 221, x(21), 228)
-      line(2.2, 0.6, 1.3, x(20), 156, x(34), 164, x(49), 155) // under the eyes
-      line(4.5, 0.32, 2.6, x(20), 159, x(35), 170, x(50), 158)
+      line(2.2, 0.6 / max(1, years * 1.5), 1.3, x(20), 156, x(34), 164, x(49), 155) // under the eyes
+      line(4.5, 0.32 / max(1, years * 1.5), 2.6, x(20), 159, x(35), 170, x(50), 158)
       for (const [a, b] of [[-7, -13], [0, 0], [6, 12]]) line(1.2, 0.34, 1, x(53), 146 + a * 0.6, x(60), 146 + a * 0.8, x(68), 147 + b * 0.8)
       line(1.5, 0.34, 1.1, x(5), 128, x(6), 135, x(4), 141)
       line(7, 0.2, 5, x(40), 176, x(48), 198, x(38), 222) // softer cheeks
@@ -507,14 +984,14 @@ function* paintAge(texture, kind, silver, years) {
 }
 
 /** Paint a person's age before they are needed, a little at a time. */
-export function* paintAhead({ face, silver = 0, years = 0 } = {}) {
-  if (!silver && !years) return
+export function* paintAhead({ face, silver = 0, years = 0, dye } = {}) {
+  if (!silver && !years && !dye) return
   const maps = []
   ready.get(face)?.traverse((o) => {
     const kind = o.material?.name.split('_').pop()
     if (o.isMesh && o.material.map && (kind === 'head' || kind === 'opacity')) maps.push([o.material.map, kind])
   })
-  for (const [map, kind] of maps) yield* paintAge(map, kind, silver, years)
+  for (const [map, kind] of maps) yield* paintAge(map, kind, silver, years, dye)
 }
 
 // The few triangles of a mesh that lie within `around`: a whole garden may be one mesh, and only the bench is asked about.
@@ -542,7 +1019,7 @@ function nearby(mesh, around) {
   only.matrixWorld.copy(mesh.matrixWorld)
   return only
 }
-export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0, years = 0, height, spirit = false, turns = false, manner = {} } = {}) {
+export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', tint, silver = 0, years = 0, dye, height, spirit = false, evening = false, floor = 0, turns = false, manner = {} } = {}) {
   const id = ready.has(face) ? face : faceFor(skin, style),
     source = ready.get(id) ?? ready.values().next().value,
     set = clips[sexOf(id)] ?? Object.values(clips)[0]
@@ -574,17 +1051,29 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       m.alphaTest = 0.02
       m.depthWrite = false
       o.renderOrder = 2
+      if (!spirit) lock(m, roundOf(model), calm, id)
+      // The head itself casts. The cards would lay their own straight edges, as hard patches, over the hair and the brow.
+      o.castShadow = false
+      o.userData.card = true
     } else if (tint && kind !== 'glasses') m.color.set(tint)
-    if ((silver || years) && m.map && (kind === 'head' || kind === 'opacity')) {
-      m.map = ageTexture(m.map, kind, silver, years)
+    if (kind === 'body' && !spirit) resting(m, calm)
+    if ((silver || years || dye) && m.map && (kind === 'head' || kind === 'opacity')) {
+      m.map = ageTexture(m.map, kind, silver, years, dye)
       worn.set(m.map, (worn.get(m.map) ?? 0) + 1)
       painted.push(m.map)
     }
     if (spirit) {
       // A faint warmth from within; the outline is left to the light around it.
       if (kind !== 'head') {
-        m.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FORM).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);totalEmissiveRadiance+=diffuseColor.rgb*(.15*' + LANTERN + '+rim*vec3(.13,.09,.05));'))
-        m.customProgramCacheKey = () => 'spirit'
+        m.onBeforeCompile = (s) => {
+          // Near the ground there is less sky to be lit by: white shoes on dark stone take some of its tone.
+          if (evening) {
+            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAbove;').replace('#include <project_vertex>', `#include <project_vertex>\n vAbove=(modelMatrix*vec4(transformed,1.)).y-${floor.toFixed(2)};`)
+            s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAbove;').replace('#include <opaque_fragment>', 'outgoingLight*=mix(.3,1.,smoothstep(-.02,.42,vAbove));\n#include <opaque_fragment>')
+          }
+          s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (evening ? PORTRAIT : FORM)).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);totalEmissiveRadiance+=diffuseColor.rgb*(.15*' + LANTERN + '+rim*vec3(.13,.09,.05));')
+        }
+        m.customProgramCacheKey = () => 'spirit' + evening
       }
       o.castShadow = false
     }
@@ -592,14 +1081,14 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       const sheet = o.material === m ? sheets.get(m) : null
       o.geometry.computeBoundingBox()
       const box = o.geometry.boundingBox
-      groom(m, sheet, box, { id, spirit, calm })
+      groom(m, sheet, box, { id, spirit, evening, calm, years })
       // Loose hairs stand off the head in three thin layers, so its outline is hair and not a shell.
       for (const far of scarf.has(id) ? [] : curly.has(id) ? [0.0015, 0.003, 0.005] : [0.0014, 0.0028, 0.0045]) {
         const fluff = new T.SkinnedMesh(o.geometry, m.clone())
         fluff.material.name = 'fluff_opacity'
         fluff.material.transparent = true
         fluff.material.depthWrite = false
-        groom(fluff.material, sheet, box, { id, spirit, calm, shell: far })
+        groom(fluff.material, sheet, box, { id, spirit, evening, calm, shell: far })
         fluff.bind(o.skeleton, o.bindMatrix)
         fluff.morphTargetInfluences = o.morphTargetInfluences
         fluff.morphTargetDictionary = o.morphTargetDictionary
@@ -618,18 +1107,19 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
   }
   // Five to six heads tall, by age, with narrow shoulders and short limbs. Bones carry no scale in any clip.
   const young = /Child/.test(id) ? T.MathUtils.mapLinear(height ?? 1.34, 1.16, 1.34, 1, 0) : -1,
-    crown = young < 0 ? 1 : 1.2 + 0.07 * young
+    half = grown.has(id),
+    crown = young < 0 ? 1 : half ? 1.06 : 1.2 + 0.07 * young
   if (young >= 0) {
     bones.Head.scale.setScalar(crown)
     for (const s of ['L_', 'R_']) {
-      bones[s + 'Clavicle'].scale.setScalar(0.93 - 0.03 * young)
-      bones[s + 'Thigh'].scale.setScalar(0.94 - 0.04 * young)
+      bones[s + 'Clavicle'].scale.setScalar(half ? 0.97 : 0.93 - 0.03 * young)
+      bones[s + 'Thigh'].scale.setScalar(half ? 0.98 : 0.94 - 0.04 * young)
     }
   }
   model.updateMatrixWorld(true)
   if (height) {
     // Shorter legs bring the hips down once the clips play, so what they lose is counted here.
-    const short = young < 0 ? 0 : (0.06 + 0.04 * young) * 0.72,
+    const short = young < 0 ? 0 : (half ? 0.02 : 0.06 + 0.04 * young) * 0.72,
       top = bones.Head.getWorldPosition(V()).y + 0.17 * crown - short
     root.scale.setScalar(height / top)
   }
@@ -676,18 +1166,58 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     // It glows behind the person: halfway through the body it would lie as a veil over the face and one leg.
     aura.material.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position=projectionMatrix*mvPosition;vec4 behind=projectionMatrix*(mvPosition-vec4(0.,0.,.7,0.));gl_Position.z=behind.z/behind.w*gl_Position.w;'))
     aura.position.y = 1.15
-    aura.scale.set(2.3, 2.9, 1)
+    aura.scale.set(2.3, 2.25, 1) // it ends above the floor, which would cut it off in a line
     root.add(aura)
     // Where the feet meet the ground, the light is less. Without it a person seems cut out and laid on the picture.
     ground = new T.Mesh((under ??= new T.PlaneGeometry(1, 1).rotateX(-PI / 2)), (shade ??= new T.MeshBasicMaterial({ map: footing(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })))
     ground.scale.set(0.95, 1, 0.8)
-    ground.position.y = 0.012
+    ground.position.set(0, 0.012, 0.07) // under the whole foot, from the heel to the toes
     ground.renderOrder = 1
     root.add(ground)
+  } else if (!afloat) {
+    // Indoors the lamps draw the shadow; this is only the dark under the soles, closest to them.
+    ground = new T.Mesh((under ??= new T.PlaneGeometry(1, 1).rotateX(-PI / 2)), (sole ??= new T.MeshBasicMaterial({ map: footing(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })))
+    ground.scale.set(0.62, 1, 0.52)
+    ground.position.set(0, 0.012, 0.06)
+    ground.renderOrder = 1
+    ground.raycast = () => {}
+    ground.visible = false
+    body.add(ground)
   }
-  const state = { pose: 'stand', gesture: 'rest', nod: 0, beat: 0, smile: spirit ? 0.35 : 0, worry: 0, lids: 0, asleep: false, still: false, phase: (id.length * 7.3 + (tint ?? 0) * 1e-6) % 6, blink: 2, look: [0, 0], speech: null, walking: false, arm: 0, twist: 0, ways: null, way: 0, turning: false, last: 0, acts: [], kept: false, sway: 1 }
+  // Someone seated has a dark patch under each sole, and a wider one where the chair stands.
+  const patches = spirit ? [] : [0, 1, 2].map((i) => {
+    const flat = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }
+    blot ??= new T.MeshBasicMaterial({ map: round(), opacity: 0.9, ...flat })
+    dim ??= new T.MeshBasicMaterial({ map: blot.map, opacity: 0.55, ...flat })
+    firm ??= new T.MeshBasicMaterial({ map: blot.map, opacity: 1, ...flat })
+    const patch = new T.Mesh((under ??= new T.PlaneGeometry(1, 1).rotateX(-PI / 2)), i < 2 ? blot : dim)
+    if (i < 2) patch.scale.set(0.34, 1, 0.54)
+    else patch.scale.set(0.8, 1, 0.8)
+    patch.renderOrder = 1
+    patch.raycast = () => {}
+    patch.visible = false
+    root.add(patch)
+    return patch
+  })
+  /** Where the soles are now, a finger's breadth over the floor or less; a foot that hangs free leaves no mark. */
+  function settle2() {
+    const sat = !state.faded && sitting()
+    patches.forEach((patch, i) => {
+      patch.visible = sat
+      if (!sat) return
+      // In the pale light of the first look back nothing else says that the chair stands on the floor.
+      if (state.still) patch.material = i < 2 ? blot : firm, patch.scale.set(...(i < 2 ? [0.4, 1, 0.6] : [1.3, 1, 1.3]))
+      if (i === 2) return void root.worldToLocal(spot2(bones.Pelvis, patch.position)).setY(0.01)
+      const n = i ? 'R_' : 'L_', heel = root.worldToLocal(spot2(bones[n + 'Foot'], f1)), toe = root.worldToLocal(spot2(bones[n + 'Toe0'], f2))
+      if (toe.y > 0.12) return void (patch.visible = false)
+      patch.rotation.y = Math.atan2(toe.x - heel.x, toe.z - heel.z)
+      patch.position.lerpVectors(heel, toe, 0.55).setY(0.012)
+    })
+  }
+  const state = { pose: 'stand', gesture: 'rest', nod: 0, beat: 0, smile: spirit ? 0.35 : 0, worry: 0, lids: 0, asleep: false, still: false, phase: (id.length * 7.3 + (tint ?? 0) * 1e-6) % 6, blink: 2, look: [0, 0], speech: null, walking: false, arm: 0, twist: 0, ways: null, way: 0, eye: V(0, 1.6, 1), now2: 0, turning: false, last: 0, acts: [], kept: false, sway: 1 }
+  const felt = Object.fromEntries([...FELT, 'away'].map((n) => [n, 0]))
   // Everything moved here by hand is put back before the clips move on.
-  const clean = new Map(['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...['L_', 'R_'].flatMap((s) => ['Thigh', 'Calf', 'Foot', 'Clavicle', 'UpperArm', 'Forearm', 'Hand'].map((n) => s + n))].map((n) => bones[n]).filter(Boolean).map((b) => [b, b.quaternion.clone()])),
+  const clean = new Map(['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...(spirit ? ['0', '01', '02', ...[1, 2, 3, 4].flatMap((n) => [n, n + '1', n + '2'])].map((n) => 'L_Finger' + n) : []), ...['L_', 'R_'].flatMap((s) => ['Thigh', 'Calf', 'Foot', 'Clavicle', 'UpperArm', 'Forearm', 'Hand'].map((n) => s + n))].map((n) => bones[n]).filter(Boolean).map((b) => [b, b.quaternion.clone()])),
     hips = bones.Pelvis.position.clone()
   // Which way the face points, in the head bone's own axes, measured before anything moves.
   const ahead = V(0, 0, 1).applyQuaternion(bones.Head.getWorldQuaternion(new T.Quaternion()).invert())
@@ -751,15 +1281,57 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     full.setFromRotationMatrix(shall).multiply(held)
     swing(hand, held.copy(ONE).slerp(full, k))
   }
+  // The line through the shoulders and the way the chest faces, wherever the back has turned. `f1` is this shoulder.
+  const across = V(), fore2 = V()
+  function between() {
+    across.copy(bones.L_UpperArm.getWorldPosition(f3)).sub(bones.R_UpperArm.getWorldPosition(g1)).setY(0).normalize()
+    fore2.crossVectors(across, UP).normalize()
+    f2.copy(f3.distanceToSquared(f1) < 1e-6 ? g1 : f3)
+  }
+  let crust = null
   const hands = { L: { kind: null, w: 0, place: null }, R: { kind: null, w: 0, place: null } }
   /** What each hand is asked to do at this moment of the line, if anything. */
+  /** Which movements belong to which words of `text`. Returns the way of talking they ask for, if any. */
+  function rehearse(text) {
+    state.cues = []
+    state.moods = moods(text, manner.says)
+    state.leg = -(state.leg ?? 1)
+    state.last = 0
+    state.acts = []
+    state.kept = false
+    let way = null
+    for (const [words, kind, place, chosen] of manner.says ?? []) {
+      const i = text.search(words)
+      if (i < 0) continue
+      if (MOODS[kind]) continue
+      const end = text.slice(i).search(/[.!?…](\s|$)/),
+        to = max(i / text.length + 0.22, end < 0 ? 1 : (i + end) / text.length + 0.04)
+      if (['nod', 'turn', 'sigh', 'lean', 'back', 'down', 'stand', 'sit'].includes(kind)) {
+        state.cues.push({ kind, place, from: i / text.length, to })
+        continue
+      }
+      if (kind === 'still') way = ['idle']
+      else if (kind === 'quiet') way = ['talk_quiet']
+      else {
+        // The hand nearer to the place or to the listener, unless one is named; never the one that is holding something.
+        const taken = state.acts.find((a) => a.keep)?.side,
+          near = root.worldToLocal(place && kind !== 'count' ? f1.set(...place) : f1.copy(state.eye)).applyAxisAngle(UP, -body.rotation.y).x > 0 ? 'L' : 'R',
+          side = chosen ?? (kind === 'heart' || kind === 'neck' ? 'R' : near)
+        // From the words that ask for it to the end of their sentence, and long enough to be seen.
+        const act = { kind, keep: kind === 'hold', many: kind === 'count' && place, place: Array.isArray(place) && V(...place), from: max(0, i / text.length - 0.05), to }
+        for (const one of kind === 'clasp' || kind === 'shape' || chosen === 'both' ? ['L', 'R'] : [taken === side && !place ? (side === 'L' ? 'R' : 'L') : side]) state.acts.push({ ...act, side: one })
+      }
+    }
+    return way
+  }
+  const CARRY = { kind: 'carry', side: 'L' }
   function asked(side) {
     if (state.near2 && state.gesture === 'reach' && side === 'R') return state.near2
-    const said = state.speech?.at() ?? -1
+    const said = (state.speech ?? state.told)?.at() ?? -1
     let found = null
     for (const a of state.acts) if (a.side === side && ((said >= a.from && said < a.to) || (a.keep && (state.kept || said >= a.from)))) found = a
     if (found?.keep) state.kept = true
-    return found
+    return found ?? state.open?.[side] ?? (side === 'L' && state.grips && state.gesture !== 'wave' ? CARRY : null)
   }
   function gesture2(dt) {
     root.getWorldQuaternion(rq).multiply(yq.setFromAxisAngle(UP, body.rotation.y))
@@ -781,6 +1353,73 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
         goal.copy(f1).lerp(f2, 0.4).addScaledVector(ahead2, 0.155 * s).addScaledVector(UP, -0.13 * s)
         toward.copy(aside).multiplyScalar(-way).addScaledVector(UP, 0.5).addScaledVector(ahead2, 0.12)
         palm.copy(ahead2).negate()
+      } else if (h.act.kind === 'clasp') {
+        // Both hands before the waist, one over the other, and a thumb that goes along the seam.
+        between()
+        goal.copy(f1).lerp(f2, 0.5).addScaledVector(fore2, (side === 'L' ? 0.3 : 0.335) * s).addScaledVector(across, way * (0.045 + (side === 'R' ? 0.014 * sin(state.now2 * 4.2) : 0)) * s).addScaledVector(UP, -0.36 * s)
+        if (seat?.board) goal.y = max(goal.y, root.localToWorld(f3.set(0, seat.board.y + 0.07, 0)).y)
+        toward.copy(across).multiplyScalar(-way).addScaledVector(fore2, 0.45).addScaledVector(UP, -0.12)
+        palm.copy(fore2).negate().addScaledVector(UP, -0.35)
+      } else if (h.act.kind === 'neck') {
+        // A hand goes up to the side of the neck, and stays there a moment.
+        between()
+        bones.Neck.getWorldPosition(goal).addScaledVector(across, way * 0.115 * s).addScaledVector(fore2, 0.03 * s).addScaledVector(UP, (0.035 + 0.012 * sin(state.now2 * 3.1)) * s)
+        toward.copy(UP).multiplyScalar(0.55).addScaledVector(fore2, -0.75).addScaledVector(across, -way * 0.3)
+        palm.copy(across).multiplyScalar(-way)
+      } else if (h.act.kind === 'carry') {
+        // An arm that lets something hang from the fingers, clear of the leg.
+        between()
+        goal.copy(f1).addScaledVector(fore2, 0.15 * s).addScaledVector(across, way * 0.1 * s).addScaledVector(UP, -0.45 * s)
+        toward.copy(UP).negate().addScaledVector(fore2, 0.3)
+        palm.copy(across).multiplyScalar(-way)
+      } else if (h.act.kind === 'before') {
+        // The same before the body, at the waist.
+        between()
+        goal.copy(f1).lerp(f2, 0.36).addScaledVector(fore2, 0.29 * s).addScaledVector(UP, -0.33 * s)
+        toward.copy(across).multiplyScalar(-way * 0.4).addScaledVector(UP, -0.95).addScaledVector(fore2, 0.12)
+        palm.copy(fore2).negate()
+      } else if (h.act.kind === 'over') {
+        // And the other hand laid over that wrist.
+        between()
+        const other = side === 'L' ? 'R' : 'L'
+        bones[other + '_Hand'].getWorldPosition(goal).lerp(bones[other + '_Forearm'].getWorldPosition(f3), 0.22).addScaledVector(across, way * 0.075 * s).addScaledVector(fore2, 0.055 * s).addScaledVector(UP, 0.03 * s)
+        toward.copy(across).multiplyScalar(-way).addScaledVector(UP, -0.1).addScaledVector(fore2, 0.1)
+        palm.copy(fore2).negate().addScaledVector(UP, -0.5)
+      } else if (h.act.kind === 'face') {
+        // The fingers go to the cheek, as when someone laughs and finds that it is wet.
+        between()
+        bones.Head.getWorldPosition(goal).addScaledVector(across, way * 0.125 * s).addScaledVector(fore2, 0.115 * s).addScaledVector(UP, (-0.085 + 0.008 * sin(state.now2 * 3.3)) * s)
+        toward.copy(UP).addScaledVector(across, -way * 0.2).addScaledVector(fore2, -0.15)
+        palm.copy(across).multiplyScalar(-way).addScaledVector(fore2, -0.8)
+      } else if (h.act.kind === 'lift') {
+        // A piece of bread between finger and thumb, held up before the mouth.
+        between()
+        bones.Head.getWorldPosition(goal).addScaledVector(across, way * 0.12 * s).addScaledVector(fore2, 0.25 * s).addScaledVector(UP, -0.17 * s)
+        toward.copy(UP).multiplyScalar(0.55).addScaledVector(across, -way * 0.75).addScaledVector(fore2, -0.1)
+        palm.copy(fore2).negate()
+      } else if (h.act.kind === 'give') {
+        // An open hand, low, toward whoever is listening.
+        between()
+        toward.copy(state.eye).sub(f1).setY(0).normalize()
+        toward.addScaledVector(fore2, max(0, 0.55 - toward.dot(fore2))).normalize()
+        goal.copy(f1).addScaledVector(toward, 0.35 * s).addScaledVector(across, way * 0.05 * s).addScaledVector(UP, (-0.235 + 0.02 * sin(state.now2 * 2.3)) * s)
+        if (seat?.board) goal.y = max(goal.y, root.localToWorld(f3.set(0, seat.board.y + 0.08, 0)).y)
+        toward.addScaledVector(UP, 0.12)
+        palm.copy(UP).addScaledVector(across, -way * 0.45)
+      } else if (h.act.kind === 'shape') {
+        // Something of this size, held between two hands that are telling of it.
+        between()
+        goal.copy(f1).lerp(f2, 0.5).addScaledVector(fore2, 0.37 * s).addScaledVector(across, way * (0.1 + 0.02 * sin(state.now2 * 2.6)) * s).addScaledVector(UP, (-0.24 + 0.014 * sin(state.now2 * 1.7)) * s)
+        if (seat?.board) goal.y = max(goal.y, root.localToWorld(f3.set(0, seat.board.y + 0.1, 0)).y)
+        toward.copy(fore2).addScaledVector(UP, 0.35).addScaledVector(across, -way * 0.22)
+        palm.copy(across).multiplyScalar(-way)
+      } else if (h.act.kind === 'count' || h.act.kind === 'up') {
+        // Fingers held up beside the shoulder, to count with; or a hand up, as in school.
+        between()
+        const high = h.act.kind === 'up' ? 0.3 : 0.02
+        goal.copy(f1).addScaledVector(fore2, (high > 0.1 ? 0.14 : 0.27) * s).addScaledVector(across, way * 0.07 * s).addScaledVector(UP, (high + 0.012 * sin(state.now2 * 3.7)) * s)
+        toward.copy(UP).addScaledVector(across, way * 0.1).addScaledVector(fore2, 0.1)
+        palm.copy(fore2)
       } else if (h.act.kind === 'hold') {
         toward.copy(h.act.place).sub(f1).setY(0).normalize()
         goal.copy(h.act.place).addScaledVector(toward, -0.08).addScaledVector(UP, 0.045 + 0.05 * (1 - k))
@@ -796,24 +1435,61 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       }
       hand.getWorldPosition(f3)
       goal.lerpVectors(f3, goal, k)
-      if (h.act.kind === 'heart') goal.addScaledVector(ahead2, 0.09 * s * sin(PI * k)) // round the body, not through it
+      if (['heart', 'neck', 'face', 'lift', 'count', 'up'].includes(h.act.kind)) goal.addScaledVector(ahead2, (h.act.kind === 'neck' ? 0.17 : 0.09) * s * sin(PI * k)) // round the body, not through it
       reach(arm, fore, hand, goal, aside)
+      if (['clasp', 'heart', 'before', 'over'].includes(h.act.kind)) {
+        // The elbows stand off to the sides, so that no sleeve goes through the belly or the chest.
+        between()
+        const from = arm.getWorldPosition(g1), line = hand.getWorldPosition(g2).sub(from).normalize(), elbow = fore.getWorldPosition(g3).sub(from).addScaledVector(line, -g3.dot(line)),
+          out = f3.copy(across).multiplyScalar(way).addScaledVector(UP, -0.35)
+        out.addScaledVector(line, -out.dot(line))
+        const by = Math.atan2(V().crossVectors(elbow, out).dot(line), elbow.dot(out))
+        swing(arm, new T.Quaternion().setFromAxisAngle(line, by * k))
+      }
       lay(side, toward, palm, k)
+      if (h.act.many) fold(side, h.act.many, k)
+      if (h.act.kind === 'lift') {
+        if (!crust) root.add((crust = new T.Mesh(new T.DodecahedronGeometry(1, 1), new T.MeshStandardMaterial({ color: 0xd9b98a, roughness: 1 })))), crust.scale.set(0.026, 0.015, 0.02)
+        crust.position.copy(root.worldToLocal(spot(bones[side + '_Finger12']).lerp(spot(bones[side + '_Finger02']), 0.5).addScaledVector(toward.normalize(), 0.022 * s).addScaledVector(palm.normalize(), 0.008 * s)))
+        crust.visible = k > 0.15
+      }
     }
+  }
+  /** So many fingers stay up, and the others fold into the palm. */
+  function fold(side, many, k) {
+    const out = bones[side + '_Finger2'].getWorldPosition(V()).sub(bones[side + '_Hand'].getWorldPosition(g2)).normalize(),
+      bend = V().crossVectors(out, palm).normalize()
+    for (const n of [1, 2, 3, 4]) if (n > many) [['', 1.35], ['1', 1.5], ['2', 0.8]].forEach(([j, a]) => { const b = bones[side + '_Finger' + n + j]; if (b) swing(b, full.setFromAxisAngle(bend, a * k)) })
+    const thumb = bones[side + '_Finger0']
+    if (thumb) swing(thumb, full.setFromAxisAngle(bend, 0.5 * k))
+  }
+  /** The fingers of the left hand close round the ring of whatever hangs from them. `grasp` says where, and which way it lies. */
+  const grasp = { at: V(), along: V() }
+  function grip() {
+    const from = bones.L_Finger1.getWorldPosition(g1).add(bones.L_Finger4.getWorldPosition(g2)).multiplyScalar(0.5).clone(),
+      along = bones.L_Finger1.getWorldPosition(V()).sub(bones.L_Finger4.getWorldPosition(g2)).normalize(),
+      out = bones.L_Finger2.getWorldPosition(V()).sub(bones.L_Hand.getWorldPosition(g2)).normalize(),
+      inside = V().crossVectors(along, out).negate().normalize()
+    const bend = V().crossVectors(out, inside).normalize()
+    for (const n of [1, 2, 3, 4]) [['', 0.75], ['1', 1.25], ['2', 0.75]].forEach(([j, a]) => { const b = bones['L_Finger' + n + j]; if (b) swing(b, full.setFromAxisAngle(bend, a)) })
+    if (bones.L_Finger0) swing(bones.L_Finger0, full.setFromAxisAngle(bend, 0.45))
+    grasp.along.copy(along)
+    grasp.at.copy(from).addScaledVector(out, 0.02 * root.scale.y).addScaledVector(inside, 0.024 * root.scale.y)
   }
   // ---------- rising from a seat, and sitting down again ----------
   // The feet stay where they are, the back bends over them, and the hips follow.
   let chair = null
   const soles = { L: V(), R: V() }
   function risen(dt, far) {
-    const said = state.speech?.at() ?? (state.heard ? 1 : 0)
     if (!chair) {
-      if (!(state.pose === 'sit' && seat && far > 0.75 && far < 2.4) || (manner.rise === 'end' ? said < 0.6 : !state.speech && far > 1.9)) return
+      if (!(sitting() && seat && far > 0.75 && far < 2.6) || !(state.rises ?? (manner.rise === 'meet' && (state.speech || far <= 1.9)))) return
       root.updateMatrixWorld(true)
-      chair = { seat, at: body.position.clone(), up: 0 }
+      chair = { seat, at: body.position.clone(), up: 0, pose: state.pose }
       let z = 0
       for (const n of ['L', 'R']) (z += root.worldToLocal(spot(bones[n + '_Foot'])).z / 2), spot2(bones[n + '_Foot'], soles[n])
-      chair.out = z + 0.015
+      // At a table there is only so much room between its edge and the chair: one stands close to it.
+      chair.out = seat.board ? min(z + 0.015, seat.board.z - 0.17) : max(z + 0.015, seat.front ? seat.front + 0.17 : 0)
+      chair.back = seat.board ? clamp(seat.front + 0.2 - chair.out, 0, seat.room) : 0
       chair.wanted = true
       seat = null
       state.pose = 'stand'
@@ -822,19 +1498,22 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       else play('up', upper('idle'), 1.5, state.phase)
     }
     // Whoever stood up to greet someone sits down again once they have gone their way.
-    if (chair.wanted && chair.up === 1 && far > 3.1 && !state.speech) chair.wanted = false
+    if (chair.wanted && chair.up === 1 && (state.rises === false || (far > 3.1 && !state.speech))) (chair.wanted = false), (state.rises = manner.rise ? null : false)
     if (!chair.wanted && !chair.down && chair.up === 1 && Math.abs(body.rotation.y) < 0.09) {
       chair.down = true
       state.turning = false
-      play('low', legs[BASE.sit], 1.6, state.phase)
-      play('up', set.sit.rest, 1.6, state.phase)
+      play('low', legs[BASE[chair.pose]], 1.6, state.phase)
+      play('up', set[chair.pose].rest, 1.6, state.phase)
     }
-    chair.up = clamp(chair.up + (chair.down ? -dt / 1.6 : dt / 1.5), 0, 1)
+    chair.up = clamp(chair.up + (chair.down ? -dt / (chair.back ? 2 : 1.6) : dt / (chair.back ? 1.8 : 1.5)), 0, 1)
     if (chair.down) body.rotation.y *= max(0, 1 - dt * 5)
-    const u = chair.up
-    body.position.set(chair.at.x * (1 - u), chair.at.y * (1 - T.MathUtils.smoothstep(u, 0.1, 0.8)), ease(chair.at.z, chair.out, T.MathUtils.smoothstep(u, 0, 0.82)))
+    const u = chair.up,
+      back = chair.back * T.MathUtils.smoothstep(u, 0, 0.4)
+    for (const [o, home] of chair.back ? moved : []) o.position.copy(home).addScaledVector(ahead2.set(0, 0, 1).transformDirection(root.matrixWorld), -back * root.scale.y)
+    const go = chair.back ? T.MathUtils.smoothstep(u, 0.3, 0.9) : T.MathUtils.smoothstep(u, 0, 0.82)
+    body.position.set(chair.at.x * (1 - u), chair.at.y * (1 - (chair.back ? T.MathUtils.smoothstep(u, 0.34, 0.9) : T.MathUtils.smoothstep(u, 0.1, 0.8))), ease(chair.at.z - back, chair.out, go))
     if (chair.down && u === 0) {
-      state.pose = 'sit'
+      state.pose = chair.pose
       seat = chair.seat
       body.position.copy(chair.at)
       body.rotation.y = 0
@@ -848,6 +1527,16 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     root.updateMatrixWorld(true)
     const settle = T.MathUtils.smoothstep(u, 0.7, 1)
     for (const n of ['L', 'R']) reach(bones[n + '_Thigh'], bones[n + '_Calf'], bones[n + '_Foot'], goal.copy(soles[n]).lerp(spot2(bones[n + '_Foot'], f1), settle), V(1, 0, 0).transformDirection(root.matrixWorld))
+    // At a table both hands go to its edge, and help.
+    const { board } = chair.seat, on = T.MathUtils.smoothstep(u, 0, chair.down ? 0.05 : 0.16) * (1 - T.MathUtils.smoothstep(u, 0.45, 0.78))
+    if (board && on > 0.01)
+      for (const [n, way] of [['L', 1], ['R', -1]]) {
+        // The hand with no table under it helps from the knee.
+        const hand = bones[n + '_Hand'], knee = !board.under[n] && root.worldToLocal(spot(bones[n + '_Thigh']).lerp(spot(bones[n + '_Calf']), 0.72)),
+          to = knee ? root.localToWorld(knee.add(f1.set(0, 0.075, 0.02))) : root.localToWorld(V(way * 0.24, board.y + 0.032, board.z + 0.05))
+        reach(bones[n + '_UpperArm'], bones[n + '_Forearm'], hand, spot(hand).lerp(to, on), V(1, 0, 0).transformDirection(root.matrixWorld))
+        lay(n, V(way * -0.15, -0.05, 1).transformDirection(root.matrixWorld), V(0, -1, 0).transformDirection(root.matrixWorld), on)
+      }
   }
   const sitting = () => state.pose === 'sit' || state.pose === 'table'
   const upper = (name) => (state.pose === 'sit' ? set.sit[name] ?? set.sit.rest : state.pose === 'table' ? set.table[name] ?? set.table.rest : set.up[name] ?? set.up.idle)
@@ -874,10 +1563,11 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     bones.Pelvis.position.copy(hips)
   }
   // ---------- the seat, the floor and the table, as they are in this room ----------
-  let seat = null
+  let seat = null, moved = []
   const ray = new T.Raycaster()
-  /** Sit on what is really there. `place` is the scene; call it once the person and the furniture are both in it. */
-  function fit(place) {
+  /** Sit on what is really there. `place` is the scene; call it once the person and the furniture are both in it.
+   *  `arms`: both forearms lie on the arms of the chair, if it has them. */
+  function fit(place, arms = false) {
     if (!sitting()) return api
     root.updateMatrixWorld(true)
     const near = [],
@@ -902,6 +1592,8 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     // The seat: what a hand would find going down from the hips.
     const downs = [0, 0.08, 0.16].map((z) => cast(0, 0.72, z, 0, -1, 0, 0.62)).filter((d) => d !== undefined).map((d) => 0.72 - d)
     if (!downs.length) return api
+    // What one sits on: whoever gets up from a table pushes it back first.
+    moved = place.children.filter((o) => !o.userData.person && !o.userData.keepsake && !o.isLight && (o.isGroup || o.isMesh) && !o.material?.transparent && Math.hypot(o.position.x - me.x, o.position.z - me.z) < 0.12 && new T.Box3().setFromObject(o).getSize(V()).setY(0).length() < 1.2).map((o) => [o, o.position.clone()])
     const high = max(...downs)
     // The back of the chair, if it has one, stands behind the back that leans on it.
     const back = cast(0, high + 0.28, 0.12, 0, 0, -1, 0.6)
@@ -925,6 +1617,25 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
         const d = cast(0, 1.02, z, 0, -1, 0, 0.45)
         if (d !== undefined && 1.02 - d > high + 0.12) board = { y: 1.02 - d, z: z - 0.03 }
       }
+    // Or the side of a bed, a hand's breadth higher than the chair: the knees stay before it, chair and all.
+    let ledge = null
+    if (!board) {
+      const over = Math.max(...['L_', 'R_'].flatMap((n) => {
+        const k = root.worldToLocal(spot(bones[n + 'Calf']))
+        return [0, 0.05].map((up) => { const d = cast(k.x, k.y + up, k.z - 0.3, 0, 0, 1, 0.42); return d === undefined ? 0 : 0.09 - (d - 0.3) })
+      }))
+      const by = moved.length ? clamp(over, 0, 0.16) : 0
+      if (by > 0.005) {
+        const back = V(0, 0, -by * root.scale.y).transformDirection(root.matrixWorld).multiplyScalar(by)
+        root.position.add(back)
+        for (const m of moved) m[0].position.add(back), m[1].add(back)
+        root.updateMatrixWorld(true)
+      }
+      for (let z = 0.3; z < 0.8 && !ledge; z += 0.04) {
+        const d = cast(0, 0.9, z, 0, -1, 0, 0.5)
+        if (d !== undefined && 0.9 - d > high + 0.03) ledge = { y: (0.9 - d) / root.scale.y, z: (z - 0.03) / root.scale.y }
+      }
+    }
     // What sits on the seat is the clothed body, so that is what is measured.
     root.updateMatrixWorld(true)
     const p = root.worldToLocal(spot(bones.Pelvis)),
@@ -941,8 +1652,29 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     })
     if (low === Infinity) return api
     const s = root.scale.y
-    seat = { up: clamp(high / s - low - 0.012, -0.25, 0.3), board: board && { y: board.y / s, z: board.z / s } }
+    seat = { up: clamp(high / s - low - 0.012, -0.25, 0.3), board: board && { y: board.y / s, z: board.z / s,
+        // Someone at a corner has the table under one hand only.
+        under: Object.fromEntries([['L', 1], ['R', -1]].map(([n, way]) => [n, [0.2, 0.34].every((x) => Math.abs((cast(way * x, board.y + 0.12, board.z + 0.07, 0, -1, 0, 0.3) ?? 9) - 0.12) < 0.03)])) },
+      // How far the chair can go back, and how far it has to for someone to stand before it.
+      room: moved.length ? clamp((cast(0, high + 0.2, -0.36, 0, 0, -1, 0.8) ?? 0.8) - 0.05, 0, 0.4) : 0, front: max(front, 0.2), high: high / s,
+      wall: behind === undefined ? null : (0.12 - behind) / s, ledge }
     body.position.y = seat.up
+    if (arms) {
+      const top = (x, z) => {
+        const d = cast(x, high + 0.5, z, 0, -1, 0, 0.45)
+        return d === undefined ? 0 : high + 0.5 - d
+      }
+      for (const way of [1, -1]) {
+        // The arm's middle line, two thirds of the way along it.
+        const found = []
+        for (let x = 0.2; x < 0.5; x += 0.02) for (const z of [0.14, 0.2, 0.26]) if (top(way * x, z) > high + 0.09) found.push([x, z, top(way * x, z)])
+        if (!found.length) continue
+        const far = max(...found.map((f) => f[1])),
+          line = found.filter((f) => f[1] === far),
+          x = (line[0][0] + line.at(-1)[0]) / 2
+        ;(seat.rests ??= {})[way > 0 ? 'L_' : 'R_'] = V(way * x, max(...line.map((f) => f[2])) / s, far)
+      }
+    }
     return api
   }
   const TIPS = ['Finger02', 'Finger12', 'Finger22', 'Finger32', 'Finger42', 'Hand']
@@ -960,6 +1692,13 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       const upperArm = bones[side + 'UpperArm'], fore = bones[side + 'Forearm'], hand = bones[side + 'Hand'],
         wrist = root.worldToLocal(spot(hand)),
         elbow = root.worldToLocal(spot(fore))
+      const rest = seat.rests?.[side]
+      if (rest) {
+        // The hand lies on the arm of the chair, its palm down and the fingers over the front of it.
+        reach(upperArm, fore, hand, root.localToWorld(f1.set(rest.x, rest.y + 0.045, rest.z - 0.09)), V(1, 0, 0).transformDirection(root.matrixWorld))
+        lay(side[0], V(side === 'L_' ? -0.12 : 0.12, -0.1, 1).transformDirection(root.matrixWorld), V(0, -1, -0.1).transformDirection(root.matrixWorld), 1)
+        continue
+      }
       let lift = 0
       if (seat.board) {
         const { y, z } = seat.board
@@ -980,6 +1719,15 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
           if (under > 0) lift = max(lift, min(0.3, under / max(0.35, k)))
         }
       }
+      // Beside the thigh: on the seat, never in it.
+      if (seat.high)
+        for (const n of TIPS) {
+          const b = bones[side + n]
+          if (!b) continue
+          const t = root.worldToLocal(spot(b))
+          if (n !== 'Hand') t.lerp(root.worldToLocal(spot(b.parent)), -0.8)
+          if (t.z < seat.front + 0.02 && Math.abs(t.x) < 0.25 && t.y > seat.high - 0.16) lift = max(lift, seat.high + 0.018 - t.y)
+        }
       // On the lap: above the thigh, never in it.
       const hip = root.worldToLocal(spot(thigh)), knee = root.worldToLocal(spot(calf))
       for (const n of TIPS) {
@@ -988,7 +1736,7 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
         const t = root.worldToLocal(spot(b)),
           k = (t.z - hip.z) / (knee.z - hip.z || 1)
         if (k < 0.1 || k > 1.05 || Math.abs(t.x - ease(hip.x, knee.x, k)) > 0.075) continue
-        const top = ease(hip.y, knee.y, k) + ease(0.088, 0.062, k)
+        const top = ease(hip.y, knee.y, k) + ease(0.088, 0.062, k) + (state.coat ?? manner.coat ?? 0)
         if (t.y < top && t.y > top - 0.2) lift = max(lift, top - t.y)
       }
       state[side] = ease(state[side] ?? lift, lift, state.dt * 14)
@@ -1012,10 +1760,60 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       if (turned) hand.quaternion.copy(hand.parent.getWorldQuaternion(pq).invert().multiply(own))
     }
   }
+  /** An elbow does not go into the back of the chair: the arm turns round the line from shoulder to wrist until it is before it. */
+  function tuck() {
+    const on = seat ?? (moving() ? chair.seat : null)
+    if (on?.wall == null) return
+    root.updateMatrixWorld(true)
+    const wall = on.wall - (chair?.back ?? 0) * (chair ? T.MathUtils.smoothstep(chair.up, 0, 0.4) : 0) + 0.06
+    for (const side of ['L_', 'R_']) {
+      const upperArm = bones[side + 'UpperArm'], fore = bones[side + 'Forearm'], hand = bones[side + 'Hand'],
+        at = () => root.worldToLocal(spot(fore)), first = at()
+      if (first.z > wall) continue
+      const from = spot(upperArm), aim = spot(hand).sub(from).normalize(), own = hand.getWorldQuaternion(new T.Quaternion())
+      let way = side === 'L_' ? 0.12 : -0.12
+      swing(upperArm, new T.Quaternion().setFromAxisAngle(aim, way))
+      if (at().z < first.z) swing(upperArm, new T.Quaternion().setFromAxisAngle(aim, -2 * way)), (way = -way)
+      for (let i = 0, z = at().z; i < 12 && z < wall; i++) {
+        swing(upperArm, new T.Quaternion().setFromAxisAngle(aim, way))
+        const now = at().z
+        if (now < z) break
+        z = now
+      }
+      hand.quaternion.copy(hand.parent.getWorldQuaternion(pq).invert().multiply(own))
+    }
+  }
+  /** Beside a table, seated or just risen from it, no hand goes through it: it stays before the edge, or comes above the top. */
+  function clear() {
+    const on = seat ?? chair?.seat, top = on?.board ?? on?.ledge
+    if (!top) return
+    const { y, z } = top, side3 = V(1, 0, 0).transformDirection(root.matrixWorld)
+    root.updateMatrixWorld(true)
+    for (const side of ['L_', 'R_']) {
+      const hand = bones[side + 'Hand'], wrist = root.worldToLocal(spot(hand))
+      let up = 0, off = 0
+      for (const n of [...TIPS, 'Forearm']) {
+        const b = bones[side + n]
+        if (!b) continue
+        const t = root.worldToLocal(spot(b))
+        if (n.startsWith('Finger')) t.lerp(root.worldToLocal(spot(b.parent)), -0.8)
+        if (t.z < z - 0.05 || t.y > y + 0.022 || t.y < y - 0.3) continue
+        up = max(up, y + 0.022 - t.y)
+        off = max(off, t.z - z + 0.05)
+      }
+      const [a, b] = up && up < off ? [up, 0] : [0, off]
+      state[side + 'up'] = ease(state[side + 'up'] ?? 0, a, state.dt * 16)
+      state[side + 'off'] = ease(state[side + 'off'] ?? 0, b, state.dt * 16)
+      wrist.y += max(a, state[side + 'up'])
+      wrist.z -= max(b, state[side + 'off'])
+      if (a + b + state[side + 'up'] + state[side + 'off'] > 0.004) reach(bones[side + 'UpperArm'], bones[side + 'Forearm'], hand, root.localToWorld(wrist), side3)
+    }
+  }
   // Standing is never still: the weight goes from one foot to the other, and the feet stay where they are.
   function stand(t) {
     const go = sin(t * 0.43) + 0.35 * sin(t * 0.97 + 1),
-      s = clamp(go * 1.3, -1, 1) * (spirit ? 0.6 : 1) * state.sway
+      own = (state.rested = ease(state.rested ?? 0, state.lean || state.shift || 0, min(1, state.dt * 1.6))),
+      s = clamp(go * 1.3 * (1 - Math.abs(own)) + own * 1.5, -1.5, 1.5) * (spirit ? 0.6 : 1) * state.sway
     root.updateMatrixWorld(true)
     const feet = ['L_', 'R_'].map((n) => spot(bones[n + 'Foot'])),
       p = bones.Pelvis,
@@ -1030,6 +1828,8 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
   }
   function pose(name) {
     state.pose = name
+    // Nobody wears shoes in bed: under the cover the legs end at the ankle, and nothing comes through.
+    for (const n of ['L_Foot', 'R_Foot']) bones[n].scale.setScalar(name === 'lie' ? 0.01 : 1)
     seat = null
     body.position.set(0, 0, 0)
     body.rotation.set(0, 0, 0)
@@ -1055,14 +1855,56 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
   }
   const talking = (ways) => ((state.ways = ways), (state.way = 0), (state.now = null), speakOn())
   const hush = (name) => ((state.ways = null), play('up', upper(name), 0.7, state.phase))
+  /** The face goes along with the sentence, and half of the last one stays when the words are over. */
+  function feel(dt) {
+    const p = (state.speech ?? state.told)?.at(),
+      now = p == null ? null : state.moods.find((m) => p < m.to),
+      quiet = state.asleep || state.still
+    if (crust) crust.visible = false
+    for (const c of state.cues ?? []) if (c.kind === 'nod' && p >= c.from && !c.done) (c.done = true), (state.nod = 1)
+    // Relief: a breath in, and the shoulders come down farther than they were.
+    for (const c of state.cues ?? []) if (c.kind === 'sigh' && p >= c.from && !c.done) (c.done = true), (state.sigh = 0)
+    // Coming nearer with what is said, or drawing back from it; and getting up, or sitting down again, at these very words.
+    let near = 0, low = 0
+    for (const c of state.cues ?? []) {
+      if ((c.kind === 'lean' || c.kind === 'back') && p >= c.from && p < c.to) near = c.kind === 'lean' ? 1 : -0.45
+      if (c.kind === 'down' && p >= c.from && p < c.to) low = 1
+      if ((c.kind === 'stand' || c.kind === 'sit') && p >= c.from && !c.done) (c.done = true), (state.rises = c.kind === 'stand')
+    }
+    state.bend = ease(state.bend ?? 0, quiet ? 0 : near, min(1, dt * 2.6))
+    state.low = ease(state.low ?? 0, quiet ? 0 : low, min(1, dt * 3.5))
+    if (state.sigh != null) state.sigh = state.sigh > 2.8 ? null : state.sigh + dt
+    const way = p == null ? null : state.cues.find((c) => c.kind === 'turn' && p >= c.from - 0.06)
+    if (way && !way.done) (way.done = true), (state.peek = 1.1)
+    state.peek = max(0, (state.peek ?? 0) - dt)
+    // Having turned to go, one stays so a moment after the last word.
+    state.leaves = way ? 4 : max(0, (state.leaves ?? 0) - dt)
+    state.off = ease(state.off ?? 0, state.leaves ? 1 : 0, min(1, dt * 3))
+    if (way) state.goes = way.place
+    if (now) {
+      state.mood = now.mood
+      // The weight goes over to the other foot once, on the way into what comes last.
+      state.shift = state.leg * (p < 0.45 ? 0.45 : -0.75)
+    }
+    const part = now ? (p - now.from) / (now.to - now.from) : 1,
+      much = quiet ? 0 : (now ? 1 : 0.5) * (spirit ? 0.7 : manner.clear ?? 1),
+      soon = min(1, dt * 4.5)
+    for (const n of FELT) felt[n] = ease(felt[n], (state.mood?.[n] ?? 0) * much, soon)
+    felt.away = ease(felt.away, now && part > 0.22 && part < 0.68 ? (now.mood.away ?? 0) : 0, min(1, dt * 8))
+  }
   function update(time, eye, dt = 0.016) {
+    state.now0 = time
     const t = time + state.phase,
       k = min(1, dt * 5)
     state.dt = dt
+    state.now2 = t
+    if (eye) state.eye.copy(eye)
     restore()
+    feel(dt)
+    if (ground && !spirit) ground.visible = state.pose === 'stand' && !state.faded
     root.getWorldPosition(f1)
     const away = eye ? Math.hypot(eye.x - f1.x, eye.z - f1.z) : 9
-    if (manner.rise && !state.still) risen(dt, away)
+    if (state.pose !== 'lie' && !state.still) risen(dt, away)
     if (!state.still) {
       speakOn()
       blend(dt)
@@ -1079,7 +1921,7 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     // Until someone comes near, the eyes are on what this person was doing.
     const busy = manner.busy && !state.speech && away > (state.noticed ? 3.2 : 2.5)
     state.noticed = !busy
-    const sight = busy ? (state.task ??= V(...manner.busy)) : eye
+    const sight = busy ? (state.task ??= V(...manner.busy)) : state.peek > 0 && state.goes ? V(...state.goes) : eye
     if (sight && !state.asleep && !state.walking && state.pose !== 'lie') {
       const local = root.worldToLocal(sight.clone()),
         head = root.worldToLocal(bones.Head.getWorldPosition(V()))
@@ -1087,13 +1929,18 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
         far = Math.hypot(local.x - head.x, local.z - head.z)
       if (turns && upright && !busy && !(chair && !chair.wanted) && far < 3.4 && far > 0.3) home = a
       const left = wrap(a - body.rotation.y)
-      if (Math.abs(left) < (turns ? 2.4 : 1.75) && far < 6) {
-        yaw = clamp(left, -1.15, 1.15)
-        pitch = clamp(-Math.atan2(local.y - head.y - 0.06, far), -0.5, 0.5)
+      // Whoever speaks to someone turns to them wherever they stand: from a chair, with the shoulders as well.
+      const wide = state.speech ? 1.6 : 1.15
+      if (Math.abs(left) < (state.speech ? 2.8 : turns ? 2.4 : 1.75) && far < (evening ? 10 : 6)) {
+        yaw = clamp(left, -wide, wide)
+        pitch = clamp(-Math.atan2(local.y - head.y - 0.06, far), -0.5 * wide, 0.5)
         met = true
-        // Nobody holds another's eyes through a whole thought.
-        if (state.speech && sin(t * 0.9) + sin(t * 0.53 + 2) > 1.35) (yaw += 0.26), (pitch += 0.1)
       }
+    }
+    if (upright && turns && state.goes && state.off > 0.05) {
+      // Whoever is about to go somewhere has half turned to it, and still looks back at whoever they speak to.
+      const to = root.worldToLocal(V(...state.goes))
+      home += clamp(wrap(Math.atan2(to.x, to.z) - home), -1.35, 1.35) * state.off
     }
     if (upright && turns) {
       const left = wrap(home - body.rotation.y)
@@ -1103,16 +1950,22 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       play('low', legs[state.turning ? 'walk' : 'idle'], 0.35)
     }
     if (!state.still && state.pose !== 'lie') {
-      state.twist = ease(state.twist, clamp(yaw * 0.3, -0.3, 0.3), k * 0.35)
-      const air = sin(t * (state.speech ? 2.1 : 1.5))
-      turn(bones.Spine1, state.twist * 0.5, 0)
-      turn(bones.Spine2, state.twist * 0.5, -0.014 * air)
-      turn(bones.L_Clavicle, 0, 0, 0.016 * air)
-      turn(bones.R_Clavicle, 0, 0, -0.016 * air)
+      // A hand at the neck goes with a quarter turn away, while the eyes stay.
+      const shy = hands.L.act?.kind === 'neck' ? hands.L.w : hands.R.act?.kind === 'neck' ? -hands.R.w : 0,
+        sat = state.speech && sitting()
+      state.twist = ease(state.twist, (sat ? clamp(yaw * 0.55, -0.75, 0.75) : clamp(yaw * 0.3, -0.3, 0.3)) + 0.2 * shy, k * (state.speech ? 0.8 : 0.35))
+      const air = sin(t * (state.speech ? 2.1 : 1.5)),
+        sigh = state.sigh == null ? 0 : state.sigh < 0.9 ? T.MathUtils.smoothstep(state.sigh, 0, 0.9) : 1 - 1.7 * T.MathUtils.smoothstep(state.sigh, 0.9, 1.6) + 0.7 * T.MathUtils.smoothstep(state.sigh, 1.9, 2.8)
+      turn(bones.Spine1, state.twist * 0.5, 0.2 * state.bend)
+      turn(bones.Spine2, state.twist * 0.5, -0.014 * air - 0.07 * sigh + 0.13 * state.bend)
+      turn(bones.L_Clavicle, 0, 0, 0.016 * air + 0.13 * sigh)
+      turn(bones.R_Clavicle, 0, 0, -0.016 * air - 0.13 * sigh)
       // In a chair the weight moves too, and whoever speaks to someone comes a little toward them.
       if (sitting()) {
         state.toward = ease(state.toward ?? 0, state.speech ? 1 : 0, k * 0.25)
-        turn(bones.Spine1, 0, 0.09 * state.toward + 0.012 * sin(t * 0.37), 0.022 * sin(t * 0.29 + 1))
+        turn(bones.Spine1, 0, 0.13 * state.toward + 0.012 * sin(t * 0.37), 0.022 * sin(t * 0.29 + 1))
+        state.rested = ease(state.rested ?? 0, state.shift || 0, min(1, dt * 1.6))
+        turn(bones.Spine, 0, 0, state.rested * 0.055)
       }
       // A hand laid on something farther than the arm is long brings the back with it.
       let lean = 0
@@ -1143,13 +1996,20 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       tp = 0,
       level = 0
     if (met) {
-      const now = facing()
-      ty = clamp(yaw - Math.atan2(now.x, now.z), -1.2, 1.2)
-      tp = clamp(pitch + Math.asin(clamp(now.y, -1, 1)), -0.7, 0.7)
+      const now = facing(),
+        there = Math.atan2(now.x, now.z),
+        down = -Math.asin(clamp(now.y, -1, 1)),
+        soon = min(1, k * (state.speech ? 1.6 : 0.6))
+      // The aim moves gently; how the clip swings the head meanwhile is taken out at once, or the eyes would be lost
+      // with every gesture.
+      state.aim = state.aim ? [ease(state.aim[0], yaw, soon), ease(state.aim[1], pitch, soon)] : [there, down]
+      ty = clamp(state.aim[0] - there, -1.2, 1.2)
+      tp = clamp(state.aim[1] - down, state.speech ? -1.1 : -0.7, 0.7)
       // A tilt of the head is kept, a lean of it is not: eyes meet nearly level.
       const crown = above.clone().applyQuaternion(bones.Head.getWorldQuaternion(pq)).applyQuaternion(root.getWorldQuaternion(rq).multiply(yq.setFromAxisAngle(UP, body.rotation.y)).invert())
       level = clamp(-Math.atan2(-(crown.x * now.z - crown.z * now.x), crown.y) * 0.7, -0.5, 0.5)
     }
+    if (!met) state.aim = null
     state.level = ease(state.level ?? 0, level, k * 0.6)
     if (state.still && state.pose !== 'lie') {
       // At rest the head settles forward, whatever the last gesture was.
@@ -1158,32 +2018,46 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       state.look = [-Math.atan2(now.x, now.z) * 1.2, Math.asin(clamp(now.y, -1, 1)) + 0.12]
       state.level = state.tilt ?? 0
     } else {
-      state.look[0] = ease(state.look[0], ty, k * 0.6)
-      state.look[1] = ease(state.look[1], tp, k * 0.6)
+      const quick = (state.held = met ? min(1, (state.held ?? 0) + dt * (state.speech ? 3 : 1)) : 0) || k * 0.6
+      state.look[0] = ease(state.look[0], ty, quick)
+      state.look[1] = ease(state.look[1], tp, quick)
     }
     state.nod = max(0, state.nod - dt * 1.1)
     const nod = state.nod * 0.16 * max(0, sin((1 - state.nod) * 9)),
-      bow = state.bow ?? 0
+      bow = (state.bow ?? 0) + 0.34 * (state.low ?? 0)
     if (state.pose === 'lie' && !state.asleep && eye) {
       // From a pillow, only the head turns, and only as far as is comfortable.
       root.getWorldQuaternion(rq).invert()
       const now = ahead.clone().applyQuaternion(bones.Head.getWorldQuaternion(pq)).applyQuaternion(rq),
         to = root.worldToLocal(eye.clone()).sub(root.worldToLocal(bones.Head.getWorldPosition(V()))).normalize(),
         swing = new T.Quaternion().setFromUnitVectors(now, to),
-        part = Math.min(1, 0.75 / Math.max(0.001, now.angleTo(to)))
-      state.pillow = ease(state.pillow ?? 0, part, k * 0.4)
+        part = Math.min(1, (state.speech ? 1.35 : state.told2 ? 1 : 0.3) / Math.max(0.001, now.angleTo(to)))
+      state.pillow = ease(state.pillow ?? 0, part, k * (state.speech ? 0.3 : 0.7))
       e.setFromQuaternion(new T.Quaternion().slerp(swing, state.pillow), 'YXZ')
       const { x, y, z } = e
       turn(bones.Neck, y * 0.4, x * 0.4, z * 0.4)
       turn(bones.Head, y * 0.6, x * 0.6, z * 0.6)
+      // Where the neck stops, the eyes go on.
+      const rest = to.applyQuaternion(root.getWorldQuaternion(rq)).applyQuaternion(bones.Head.getWorldQuaternion(pq).invert()),
+        side = V().crossVectors(above, ahead)
+      state.eyes = [Math.atan2(rest.dot(side), rest.dot(ahead)), -Math.asin(clamp(rest.dot(above), -1, 1))]
       // Speech from a pillow still moves: a slow roll away and back, and a little lift at the start of a thought.
       state.stir = ease(state.stir ?? 0, state.speech ? 1 : 0, k * 0.4)
       turn(bones.Head, state.stir * 0.13 * sin(t * 0.8) * sin(t * 0.31 + 1), -state.stir * 0.06 * max(0, sin(t * 1.3)), state.stir * 0.06 * sin(t * 0.6))
     }
-    turn(bones.Neck, state.look[0] * 0.38, state.look[1] * 0.38 + bow * 0.5, state.level * 0.4)
+    if (state.pose === 'lie' && state.asleep && !state.still && manner.pillow) {
+      // Nobody sleeps like a stone: slowly the head goes a little farther into the pillow, and back.
+      const roll = manner.pillow * (0.65 + 0.35 * sin(t * 0.8))
+      turn(bones.Neck, 0, 0, roll * 0.35)
+      turn(bones.Head, 0, 0, roll * 0.65)
+    }
+    // At rest the eyes do a fifth of the way; whoever speaks brings nearly all of the head along.
+    state.share = ease(state.share ?? 1, state.speech ? 1.19 : 1, k * 0.8)
+    const share = 0.8 * state.share
+    turn(bones.Neck, state.look[0] * 0.475 * share, state.look[1] * 0.475 * share + (bow + felt.bow) * 0.5, state.level * 0.4 + felt.roll * 0.4)
     // A small dip of the head where the sentence rests.
     state.beat = max(0, state.beat - dt * 2.2)
-    turn(bones.Head, state.look[0] * 0.42, state.look[1] * 0.42 + nod + 0.075 * sin(state.beat * PI) + bow * 0.5, state.level * 0.6 + (state.speech ? 0.035 * sin(t * 0.8) : 0))
+    turn(bones.Head, state.look[0] * 0.525 * share, state.look[1] * 0.525 * share + nod + 0.075 * sin(state.beat * PI) + (bow + felt.bow) * 0.5, state.level * 0.6 + felt.roll * 0.6 + (state.speech ? 0.035 * sin(t * 0.8) : 0))
     state.arm = ease(state.arm, state.gesture === 'reach' ? 1 : 0, k * 0.45)
     if (state.arm > 0.01 && !state.near2) {
       turn(bones.R_UpperArm, 0, -0.75 * state.arm)
@@ -1192,7 +2066,7 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     // Whoever lies awake, or was awake, has both hands on the blanket, over the waist. Twice in what is said, the hand on
     // the listener's side lifts, opens, and lies down again. Last, because the shoulders hang from the neck.
     if (state.woke) {
-      const said = state.speech?.at() ?? -1
+      const said = (state.speech ?? state.told)?.at() ?? -1
       if (eye && !(state.palm > 0.01)) state.near = root.worldToLocal(eye.clone()).x > 0 ? 1 : -1
       state.palm = ease(state.palm ?? 0, (said > 0.04 && said < 0.34) || (said > 0.5 && said < 0.86) ? 1 : 0, k * 0.5)
       for (const [s, out] of [['L', 1], ['R', -1]]) {
@@ -1203,24 +2077,33 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       }
     }
     if (eye && locks.length) {
-      const close = eye.distanceToSquared(root.position) < 20
+      const close = away < 4.4
       for (const [, f] of locks) f.visible = close
     }
     if (seat) touch()
     else if (upright && !state.turning) stand(t)
     gesture2(dt)
+    if (!state.still && (seat || chair)) tuck(), clear()
+    // Once the body has come to rest, not before: the hem is fitted to how it sits.
+    if (state.still && sitting() && (state.settled = (state.settled ?? 0) + 1) === 12) {
+      root.updateMatrixWorld(true)
+      model.traverse((o) => { if (o.isSkinnedMesh && o.material.name.endsWith('body')) hang(o, bones) })
+    }
     // Lids: a blink every few seconds; closed and quiet in sleep and in rest.
     state.blink -= dt
     if (state.blink < -0.16) state.blink = 2.2 + 2.6 * (0.5 + 0.5 * sin(t * 12.9898))
     // Awake, the lids rest a little over the eye, and a little more while someone speaks: a kind look, not a stare.
-    state.ease = ease(state.ease ?? 0.08, state.speech ? 0.17 : 0.08, k * 0.4)
+    state.ease = ease(state.ease ?? 0.08, (state.speech ? 0.17 : 0.08) + (evening ? 0.07 : 0) + felt.lids + 0.3 * felt.away, k * 0.8)
     const lid = state.lids > 0.5 ? 1 : state.blink >= 0 ? state.ease : max(state.ease, sin(clamp(-state.blink / 0.16, 0, 1) * PI))
     shape('AK_09_EyeBlinkLeft', lid)
     shape('AK_10_EyeBlinkRight', lid)
     if (!state.asleep) {
       const dart = 0.05 * sin(Math.floor(t * 0.9) * 5.1),
-        x = clamp((ty - state.look[0] * 0.8) * 1.4 + dart, -0.85, 0.85),
-        y = clamp((tp - state.look[1] * 0.8) * 1.5, -0.6, 0.6)
+        // Nobody holds another's eyes through a whole thought: now and then they go a little aside, and come straight back.
+        // The head stays with the listener, and the lids stay up.
+        glance = state.speech && met && sin(t * 0.9) + sin(t * 0.53 + 2) > 1.7 ? 0.22 : 0,
+        x = clamp((state.pose === 'lie' ? state.eyes?.[0] ?? 0 : ty - state.look[0] * share) * 1.4 + dart + (state.aside = ease(state.aside ?? 0, glance, min(1, dt * 14))) + 0.2 * felt.away, -0.85, 0.85),
+        y = clamp((state.pose === 'lie' ? state.eyes?.[1] ?? 0 : tp - state.look[1] * share - felt.bow) * 1.5 + 0.75 * felt.away + 0.4 * (state.low ?? 0), -0.6, 0.6)
       shape('AK_15_EyeLookOutLeft', max(0, x))
       shape('AK_14_EyeLookInRight', max(0, x))
       shape('AK_13_EyeLookInLeft', max(0, -x))
@@ -1230,11 +2113,20 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       shape('AK_17_EyeLookUpLeft', max(0, -y))
       shape('AK_18_EyeLookUpRight', max(0, -y))
     }
-    shape('AK_44_MouthSmileLeft', state.smile * 0.55)
-    shape('AK_45_MouthSmileRight', state.smile * 0.5)
-    shape('AK_07_CheekSquintLeft', state.smile * 0.35)
-    shape('AK_08_CheekSquintRight', state.smile * 0.35)
-    shape('AK_03_BrowInnerUp', state.worry * 0.8 + (state.speech ? 0.12 + 0.12 * sin(t * 1.9) : 0))
+    const smile = state.smile + felt.smile
+    for (const [v, ...names] of [
+      [smile * 0.55 + felt.skew * 0.5, 'AK_44_MouthSmileLeft'],
+      [smile * 0.5, 'AK_45_MouthSmileRight'],
+      [smile * 0.35 + felt.skew * 0.2, 'AK_07_CheekSquintLeft'],
+      [smile * 0.35, 'AK_08_CheekSquintRight'],
+      [state.worry * 0.8 + felt.inner + (state.speech ? 0.1 * sin(t * 1.9) : 0), 'AK_03_BrowInnerUp'],
+      [felt.outer + felt.skew * 0.4, 'AK_04_BrowOuterUpLeft'],
+      [felt.outer, 'AK_05_BrowOuterUpRight'],
+      [felt.down, 'AK_01_BrowDownLeft', 'AK_02_BrowDownRight'],
+      [felt.frown, 'AK_30_MouthFrownLeft', 'AK_31_MouthFrownRight'],
+      [felt.press, 'AK_36_MouthPressLeft', 'AK_37_MouthPressRight'],
+      [felt.wide, 'AK_21_EyeWideLeft', 'AK_22_EyeWideRight'],
+    ]) for (const n of names) shape(n, v)
     // Speech follows the line's own letters at the pace of the clip.
     for (const v of VISEME) shape(v, 0)
     // At rest the brow lets go, and the lips meet.
@@ -1247,7 +2139,6 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       const p = state.speech.at()
       if (p == null || p >= 1) {
         state.speech = null
-        state.heard = true
         if (state.gesture === 'talk') api.gesture('rest')
         else state.ways = null
       } else {
@@ -1262,6 +2153,8 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
         if (b && a !== b) shape(VISEME[b], (OPEN[b] ?? 0.62) * f)
       }
     }
+    settle2()
+    if (state.grips) grip()
     if (aura) aura.material.opacity = 0.75 + 0.12 * sin(t * 1.1)
   }
   const api = {
@@ -1273,6 +2166,16 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
     pose,
     fit,
     /** `place`: where a hand that reaches comes to rest. */
+    /** Something hangs from the left hand from now on: its fingers stay closed, and `grasp` follows them. */
+    grips() {
+      state.grips = true
+      return grasp
+    },
+    /** What the hands do between the words ('give', 'clasp' or nothing), and which leg carries the weight (-1 to 1). */
+    hands(kind, side = 0) {
+      if ((state.open?.kind ?? '') !== kind) state.open = kind ? { kind, R: { kind: kind === 'before' ? 'over' : kind, side: 'R' }, L: kind === 'clasp' || kind === 'before' ? { kind, side: 'L' } : null } : null
+      state.lean = side
+    },
     gesture(name, place) {
       state.gesture = name
       if (name === 'reach' && place && !state.near2) state.near2 = { kind: 'hold', side: 'R', place: place.clone() }
@@ -1280,26 +2183,22 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       else if (state.pose !== 'lie') hush(name === 'wave' || name === 'listen' ? name : 'idle')
       return api
     },
+    /** What is told of this person while they say nothing: hands and face go along where the words name something. */
+    follow(text, at) {
+      if (state.pose === 'lie' || !(manner.says ?? []).some(([words]) => words.test(text))) return
+      rehearse(text)
+      state.told = { at }
+    },
     /** Lip shapes for `text`, paced by `at()` which returns 0..1, or null when the voice has ended. */
     speak(text, at) {
       state.speech = { text: text.toLowerCase(), at }
-      state.last = 0
-      state.acts = []
-      state.kept = false
-      let way = null
-      for (const [words, kind, place, chosen] of manner.says ?? []) {
-        const i = text.search(words)
-        if (i < 0) continue
-        if (kind === 'still') way = ['idle']
-        else if (kind === 'quiet') way = ['talk_quiet']
-        else {
-          // The nearer hand, unless one is named.
-          const side = chosen ?? (place && root.worldToLocal(f1.set(...place)).applyAxisAngle(UP, -body.rotation.y).x > 0 ? 'L' : 'R')
-          // From the words that ask for it to the end of their sentence.
-          const end = text.slice(i).search(/[.!?…](\s|$)/)
-          state.acts.push({ kind, side, keep: kind === 'hold', place: place && V(...place), from: max(0, i / text.length - 0.05), to: max(i / text.length + 0.2, end < 0 ? 1 : (i + end) / text.length + 0.04) })
-        }
-      }
+      state.told = null
+      state.told2 = true
+      let way = rehearse(text)
+      // A line without a gesture of its own still has a hand in it, halfway through.
+      // Whoever lies down keeps to small movements: these reaches are measured for someone upright.
+      if (state.pose === 'lie') state.acts = []
+      else if (!state.acts.length && !way?.includes('idle')) state.acts.push({ kind: 'give', side: root.worldToLocal(f1.copy(state.eye)).x > 0 ? 'L' : 'R', from: 0.42, to: 0.78 })
       if (state.pose !== 'lie') talking(way ?? tone(text))
       state.gesture = 'talk'
       return api
@@ -1312,8 +2211,15 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       state.walking = on
       return api
     },
-    nod() {
+    nod(asked) {
       state.nod = 1
+      // Whoever is spoken to and says nothing is still there: what is told of them is done, once, and then kept.
+      // If they do speak, `speak` follows at once and takes its place.
+      if (asked && manner.waits && !state.speech) {
+        const from = state.now0 ?? 0
+        rehearse(manner.waits)
+        state.told = { at: () => min(0.999, (state.now0 - from) / 5) }
+      }
       return api
     },
     smile(v = 1) {
@@ -1344,25 +2250,43 @@ export function figure({ face, skin = 'Honey', style = 'Short', tint, silver = 0
       state.bow = state.pose === 'lie' ? 0 : 0.08
       state.tilt = state.pose === 'lie' ? 0 : 0.17
       state.smile = 0.55
-      calm.value = 0.14
+      calm.value = 0.2
+      if (manner.wears && state.pose !== 'lie')
+        garment(manner.wears, bones, calm).then((coat) => {
+          if (!coat || state.gone) return
+          model.traverse((o) => { if (o.isSkinnedMesh && o.material.name.endsWith('body')) o.visible = false; if (!coat.parent && o.isSkinnedMesh && o.material.name.endsWith('body')) coat.userData.home = o })
+          const { home } = coat.userData
+          home.parent.add(coat)
+          coat.position.copy(home.position), coat.quaternion.copy(home.quaternion), coat.scale.copy(home.scale)
+          state.coat = 0.045
+        }).catch(() => {})
       return api
     },
+    /** The walls have gone, and the picture has its colour again: the light on the resting face goes down to meet it. */
+    away() {
+      calm.value = 0.1
+    },
     fade(opacity) {
+      state.faded = opacity < 1
       model.traverse((m) => {
         if (!m.isMesh) return
         m.material.transparent = opacity < 1 || m.material.name.endsWith('opacity')
         m.material.opacity = opacity
-        m.castShadow = opacity >= 0.6 && !m.userData.fluff
+        m.castShadow = opacity >= 0.6 && !m.userData.fluff && !m.userData.card
       })
       return api
     },
     dispose() {
+      state.gone = true
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
       painted.splice(0).forEach(unwear)
       aura?.material.dispose()
+      crust?.geometry.dispose()
+      crust?.material.dispose()
       model.traverse((m) => m.skeleton?.dispose())
-      model.traverse((m) => m.isMesh && m.material.dispose())
+      model.traverse((m) => m.isMesh && (m.material.name === 'coat' && m.material.map.dispose(), m.material.dispose()))
+      model.traverse((m) => m.userData.hung && m.isSkinnedMesh && m.geometry.dispose())
     },
   }
   return pose('stand')

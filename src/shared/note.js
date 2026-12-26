@@ -27,15 +27,29 @@ async function keep(note, shot) {
     if (answer?.ok) return 'Kept, with the picture and the place.'
   }
   const page = document.createElement('canvas'),
-    c = page.getContext('2d'),
-    lines = [note.text, note.words.join(' | '), JSON.stringify(note.where), note.page].flatMap((s) => s.match(/.{1,120}(\s|$)|.{1,120}/g) ?? [])
+    c = page.getContext('2d')
   page.width = shot.width
+  c.font = '17px sans-serif'
+  // Wrap by measured width, not character count: 120 CJK characters run twice as wide as 120 Latin ones.
+  const fit = (s) => {
+    const out = []
+    let line = ''
+    for (const ch of s) {
+      if (line && c.measureText(line + ch).width > page.width - 28) out.push(line), (line = ch)
+      else line += ch
+    }
+    if (line || !out.length) out.push(line)
+    return out
+  }
+  const lines = [note.text, note.words.join(' | '), JSON.stringify(note.where), note.page].flatMap(
+    (s) => (s.match(/.{1,120}(\s|$)|.{1,120}/g) ?? []).flatMap(fit),
+  )
   page.height = shot.height + 24 + lines.length * 24
+  c.font = '17px sans-serif' // setting height resets the canvas state, font included
   c.fillStyle = '#fff'
   c.fillRect(0, 0, page.width, page.height)
   c.drawImage(shot, 0, 0)
   c.fillStyle = '#111'
-  c.font = '17px sans-serif'
   lines.forEach((l, i) => c.fillText(l, 14, shot.height + 30 + i * 24))
   const a = document.createElement('a')
   a.href = page.toDataURL('image/jpeg', 0.88)
@@ -44,7 +58,7 @@ async function keep(note, shot) {
   return 'Saved as a picture in your downloads.'
 }
 
-export function notes(where) {
+export function notes(where, hold) {
   if (!['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname)) return
   let open = false
   addEventListener(
@@ -70,7 +84,7 @@ export function notes(where) {
       said.role = 'status'
       said.textContent = t('Enter keeps it, Esc lets it go')
       box.append(line, said)
-      box.onclose = () => (box.remove(), (open = false))
+      box.onclose = () => (box.remove(), (open = false), hold(false))
       box.addEventListener('keydown', async (e) => {
         e.stopPropagation()
         if (e.key !== 'Enter' || !line.value.trim() || line.disabled) return
@@ -79,7 +93,8 @@ export function notes(where) {
         setTimeout(() => box.close(), 1200)
       })
       for (const k of ['keyup', 'pointerdown']) box.addEventListener(k, (e) => e.stopPropagation())
-      dispatchEvent(new Event('blur')) // no key stays held down in the game behind it
+      hold(true) // the game waits, no key stays held down, and the pointer is free
+      dispatchEvent(new Event('blur'))
       box.showModal()
       line.focus()
     },

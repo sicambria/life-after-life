@@ -306,10 +306,6 @@ button {
   border-radius: 50px;
   font: 22px var(--display);
 }
-#walk-forward {
-  touch-action: none;
-  user-select: none;
-}
 .gentle #routes button {
   transition: none;
 }
@@ -368,15 +364,15 @@ button {
 #walk-onward{margin:0;font:400 clamp(15px,1.3vw,19px)/1.5 var(--display);color:#fff3d6;text-shadow:0 0 14px #000,0 1px 3px #000}
 #walk-onward:empty{display:none}
 /* Here: the way on is the main line; what this place offers stands beneath it, smaller. */
-#walk .walk-dock:has(#walk-onward:not(:empty)){display:flex;flex-direction:column}
-#walk #walk-onward:not(:empty){order:1;padding:.35em 3em;text-align:center;font-size:clamp(17px,1.45vw,21px);background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000)}
+#walk .walk-dock:has(#walk-onward:not(:empty)){display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 30px 0}
+#walk #walk-onward:not(:empty){order:1;padding:.2em .9em;text-align:center;font-size:clamp(17px,1.45vw,21px);border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch}
 #walk .walk-dock>div:has(#walk-act){order:2}
 #walk #walk-act:not(:disabled),#walk #walk-next{background:none;border-color:transparent;box-shadow:none;color:#ffdd96;font:400 clamp(15px,1.2vw,18px) var(--display);text-shadow:0 0 14px #000,0 1px 3px #000,0 0 3px #000;padding:4px 14px;min-height:44px}
 #walk #walk-next{color:#e9e1d1}
+/* What this place offers keeps its contrast over a lamp, gold or bright leaves. */
+#walk .walk-dock>div:has(#walk-act:not(:disabled,.same)){padding:0 14px;border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch}
 #walk #walk-act.same{opacity:0;pointer-events:none}
 #walk #walk-act.same:focus-visible{opacity:1}
-#walk-forward{position:fixed;left:18px;bottom:18px;display:none}
-.hands #walk-forward{display:block}
 #walk #walk-act:not(:disabled),#walk #walk-next{border-radius:999px;padding:9px 20px}
 .walk-dock {margin-top:auto;max-width:min(860px,98vw);max-height:55vh;overflow:auto;scrollbar-width:thin}
 #walk-caption:not(:empty),#talk:not(:empty),#writing:not(:empty) {
@@ -384,7 +380,7 @@ button {
   padding:.42em .85em; border-radius:18px; text-wrap:pretty; pointer-events:auto;
   font: var(--caption)/1.28 var(--display)
 }
-#walk #walk-caption:not(:empty){background:radial-gradient(closest-side,#050c10d9,#050c10b3 55%,#050c1000);border-color:transparent;box-shadow:none;padding:18px 64px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
+#walk #walk-caption:not(:empty){border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch;border-color:transparent;padding:8px 26px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
 #talk .dialogue {display:block; margin:0; font:inherit}
 #talk blockquote {font:inherit; margin:.25em 0}
 #talk .speaker,#talk .prompts,#talk form {display:inline-flex; flex-wrap:wrap; align-items:center;justify-content:center;gap:4px}
@@ -392,10 +388,10 @@ button {
 #walk #talk button {font:15px system-ui;padding:4px 9px}
 #talk .likeness {display:none}
 /* Someone speaking is a voice in the scene, not a window over it. */
-#walk #talk:not(:empty){background:radial-gradient(closest-side,#050c10d9,#050c10b3 55%,#050c1000);border-color:transparent;box-shadow:none;padding:16px 64px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
+#walk #talk:not(:empty){border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch;border-color:transparent;padding:8px 26px;text-shadow:0 0 14px #000,0 1px 4px #000;text-wrap:balance}
 /* On a wide screen the words of whoever speaks stand at the side where nobody is, so face, hands and lantern stay in view. */
-@media (min-width:1000px){#walk #talk:not(:empty){position:fixed;top:46%;right:0;transform:translateY(-50%);width:min(500px,36vw);padding:44px 48px 40px 92px;text-align:left;text-wrap:pretty;background:radial-gradient(120% 120% at 100% 50%,#050c10d9 0,#050c10b8 50%,#050c1000 80%);border-radius:0}
-#walk.leftward #talk:not(:empty){right:auto;left:0;padding:44px 92px 40px 48px;background:radial-gradient(120% 120% at 0 50%,#050c10d9 0,#050c10b8 50%,#050c1000 80%)}
+@media (min-width:1000px){#walk #talk:not(:empty){position:fixed;top:46%;right:0;transform:translateY(-50%);width:min(500px,36vw);padding:44px 48px 40px 92px;text-align:left;text-wrap:pretty;background:linear-gradient(270deg,#050c10e0,#050c10c7 62%,#050c1080 84%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 30px calc(100% - 30px),#0000);border-radius:0}
+#walk.leftward #talk:not(:empty){right:auto;left:0;padding:44px 92px 40px 48px;background:linear-gradient(90deg,#050c10e0,#050c10c7 62%,#050c1080 84%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 30px calc(100% - 30px),#0000)}
 #walk #talk .prompts{display:grid;justify-items:start;margin-top:.5em}}
 #walk #talk .speaker{display:block;font:600 13px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#ffdd96}
 #walk #talk .speaker strong{font:inherit}
@@ -403,7 +399,7 @@ button {
 #walk #talk .prompts{gap:2px 22px}
 #walk #talk .prompts button{background:none;border:0;box-shadow:none;color:#e9e1d1;font:400 clamp(15px,1.2vw,18px) var(--display);min-height:44px;padding:4px 6px;text-decoration:underline #ffdd9680 1px;text-underline-offset:6px}
 #walk #talk .prompts button:is(:hover,:focus-visible){color:#ffdd96}
-#walk #walk-act:disabled {opacity:1;cursor:default;pointer-events:none;background:radial-gradient(closest-side,#050c10a6,#050c1070 62%,#050c1000);border-color:transparent;color:#fff3d6;box-shadow:none;font:400 clamp(16px,1.35vw,20px) var(--display);text-shadow:0 0 14px #000,0 1px 3px #000} /* A hint, not a control: dragging across it still turns the view. */
+#walk #walk-act:disabled {opacity:1;cursor:default;pointer-events:none;border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch;border-color:transparent;color:#fff3d6;font:400 clamp(16px,1.35vw,20px) var(--display);text-shadow:0 0 14px #000,0 1px 3px #000} /* A hint, not a control: dragging across it still turns the view. */
 @media(max-width:700px),(max-height:550px){
   #walk button,#walk #talk button {font-size:13px;padding:6px;margin:2px}
   #walk-progress {font-size:16px}
@@ -412,19 +408,22 @@ button {
 /* Which part of the journey this is: slowly there as it changes, slowly gone, and always in the page for screen readers. */
 #walk-stage{position:absolute;left:50%;top:13%;transform:translateX(-50%);width:min(94vw,900px);display:grid;gap:4px;justify-items:center;pointer-events:none;
   opacity:0;transition:opacity 2.4s ease;text-shadow:0 2px 18px #000c,0 1px 3px #000}
+#walk-stage::before{content:'';position:absolute;z-index:-1;inset:-4px 6%;border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch}
+@media (min-width:1000px){#walk-stage{left:4vw;top:9%;transform:none;width:auto;max-width:44vw;justify-items:start}#walk-stage::before{inset:-4px -20px}}
 #walk-stage.shown{opacity:1;transition-duration:1.6s}
 #walk-stage small{font:600 12px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#f3dca6}
 #walk-stage strong{font:400 clamp(30px,4.4vw,56px)/1.1 var(--display)}
 #walk-stage em{font:italic 400 clamp(15px,1.4vw,19px) var(--display);color:#ffe9b8}
 .gentle #walk-stage{transition-duration:.01s}
-/* Looking down, the words move to the top, so the title of the stage takes their place below. At a table it was already
-   said on the way in, and nothing may lie over the cup or what is offered. */
-#walk.looking-down #walk-stage{top:auto;bottom:9%}
+/* At a table the stage was already said on the way in. */
 #walk[data-at=table] #walk-stage{opacity:0}
 #walk::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,transparent 30%,var(--life,transparent) 140%);
   mix-blend-mode:soft-light;opacity:.55}
-/* Words step to the top while the entrant looks down at what is being offered. */
-#walk.looking-down .walk-dock{margin-top:0;order:0}
+/* What is offered is usually held out below eye level. Then the words stand at the side, as they do in a life, and only the way on stays below. */
+#walk #walk-caption{font-style:italic}
+@media (min-width:1000px){#walk.looking-down #walk-caption:not(:empty){position:fixed;right:0;top:26vh;max-width:min(470px,34vw);text-align:left;padding:26px 44px 26px 76px;border-radius:0;background:linear-gradient(270deg,#050c10e0,#050c10c7 62%,#050c1080 82%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 16px calc(100% - 16px),#0000)}
+  #walk.looking-down.leftward #walk-caption:not(:empty){right:auto;left:0;padding:26px 76px 26px 44px;background:linear-gradient(90deg,#050c10e0,#050c10c7 62%,#050c1080 82%,#050c1000)}}
+@media (max-width:999px){#walk.looking-down .walk-dock{margin-top:clamp(22px,4.5vh,48px);border-image:none;order:0}}
 /* Said once, then out of the way. */
 #help{font:400 clamp(16px,1.35vw,20px)/1.4 var(--display);color:#fff3d6}
 #help.told{animation:told 14s ease both}
@@ -498,3 +497,15 @@ dialog.note{margin:auto auto 9vh;width:min(720px,92vw);padding:18px 24px;border:
 dialog.note::backdrop{background:none}
 dialog.note input{box-sizing:border-box;width:100%;padding:.5em .7em;font:400 20px var(--display);color:inherit;background:#0d2a30;border:1px solid #e2c48388;border-radius:10px}
 dialog.note p{margin:.6em 0 0;font:400 16px var(--display);color:#e9e1d1}
+
+.study-art {margin:0 auto 1em;text-align:center;max-width:28em}
+.study-print {display:block;width:auto;max-width:100%;height:auto;max-height:min(32vh,300px);margin:auto;border:1px solid #e8c78b88;border-radius:4px}
+.study-art .study-print {height:min(32vh,300px);object-fit:contain}
+.study-art figcaption {font:13px/1.5 system-ui;color:#d4dad7;margin-top:.4em;overflow-wrap:anywhere}
+#talk .study-print {float:left;max-width:25%;max-height:14vh;margin:0 14px 6px 0}
+#talk .study-print ~ .prompts {clear:both}
+@media (max-width:999px) {
+  #walk .walk-dock:has(#talk [data-study]) {max-height:74svh;pointer-events:auto}
+  #walk #talk:has([data-study]) {padding:10px 18px}
+  #talk .study-print {max-height:9vh}
+}

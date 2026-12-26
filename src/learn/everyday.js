@@ -72,7 +72,7 @@ export const everyday = {
     ['Close','Jo','I’ve sorted the table. Thank you for being clear.', 'Separate the relationship from this particular request.',
       ['I’m glad you found a way.', 'Jo · See you at the landing.'],
       ['I’d still like to see you for tea sometime.', 'Jo · Let’s decide another day.']],
-    ['Next request','Jo',h=>h[3] ? 'Can I ask you something unrelated to the move?' : 'It’s next week. Could we check dates?',
+    ['Next request','Jo',h=>h[3] ? 'Could we have tea together this week?' : 'It’s next week. Could we check dates?',
       'A previous yes or no does not decide today’s answer.',
       ['Let me check my time first.', 'Jo · Of course.'],
       ['I’m not available this week.', 'Jo · Thank you for telling me.']],

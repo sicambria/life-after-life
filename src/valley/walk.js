@@ -1,3 +1,4 @@
+import { bare, touchy } from '../shared/touch.js'
 import { Box3 } from 'three'
 import { alsoHush, conversation, hush, speech } from '../learn/conversation.js'
 import { caseId } from './inquiries.js'
@@ -10,6 +11,7 @@ import { loudness } from '../shared/scape.js'
 import { t } from '../shared/locale.js'
 import { route, bearing } from './route.js'
 import { lights } from './lights.js'
+import { printed } from '../life/lead.js'
 
 // [INVENTED] Positions are interaction points on the Crown deck.
 // A destination never sets the camera. Only entry, Map and Park can move the walker.
@@ -43,6 +45,7 @@ const places = {
   park,
   arch: cup,
   sip: cup,
+  warmed: cup,
   memento: cup,
   received: garden,
   hold: garden,
@@ -138,7 +141,7 @@ export function walking({
   for (const [i, ids] of [
     'shore meeting light warm orient doorstep bench song evening still above',
     'wait pool waitSeat escort',
-    'park arch sip memento declined received hold helped space reflect listen end restSeat',
+    'park arch sip warmed memento declined received hold helped space reflect listen end restSeat',
     'review past kitchen tree chair',
     'glade desk rest council silence',
     'library water listenStudy invite hub school commons gardenRest guides books benchRest study service sit relief awe',
@@ -245,8 +248,9 @@ export function walking({
   // What the entrant's own choice left in their last room stands on the welcome table, beside the cup.
   let made = ''
   function beside(life, person) {
-    const thing = life?.turn?.left[person.turn]
-    const key = thing ? life.id + person.turn : ''
+    let thing = life?.turn?.left[person.turn]
+    if (thing?.after && person.amended) thing = { ...thing, text: thing.after } // what was added to it that evening is on it
+    const key = thing ? life.id + person.turn + (thing.after === thing.text) : ''
     if (key === made) return thing
     made = key
     cupModel.userData.beside?.removeFromParent().traverse((o) => o.geometry?.dispose())
@@ -320,8 +324,8 @@ export function walking({
     showStage(id)
     const mine = beside(life, person)
     lift(cupModel.userData.beside, id === 'memento')
-    // At the table the words stand above, so they never cover what is being offered.
-    $('walk').dataset.at = ['arch', 'sip', 'memento'].includes(id) ? 'table' : ''
+    // At the table the words stand at the side (above, on a narrow screen), so they never cover what is being offered.
+    $('walk').dataset.at = ['arch', 'sip', 'warmed', 'memento'].includes(id) ? 'table' : ''
     const [, name, line, ...actions] = passage[id] || []
     title = t(name || chapters[id] || '')
     body = t(line || '')
@@ -361,7 +365,7 @@ export function walking({
         break
       case 'park':
         body =
-          person.address + ' · ' + t('There is a place for you by the fountain. Stay as long as you like.')
+          t('There is a place for you by the fountain. Stay as long as you like.')
         options = [
           ['Sit by the water', 'restSeat'],
           ['Walk to the Chambers', 'arch'],
@@ -381,17 +385,23 @@ export function walking({
       case 'sip':
         title = t('The blue cup')
         body = t('The cup is within reach. The steam leans whenever somebody walks by.') + (mine ? ' ' + t('Something from your last room lies beside it.') : '')
-        cupModel.position.z = -31.53
+        cupModel.position.z = -31.64
         options = [
-          ['Take a sip', 'received'],
+          ['Take a sip', 'warmed'],
           ...(mine ? [['Look at what lies beside it', 'memento']] : []),
           ['Leave it for now', 'declined'],
         ]
         break
+      case 'warmed':
+        title = t('The blue cup')
+        cupModel.position.z = -31.64
+        body = t('Hot, and a little too salty. Nobody asks how it tastes. The handle is warm as well.')
+        options = [['Put the cup down', 'received']]
+        break
       case 'memento':
         // Thought builds here: what the choice of one evening left behind has come along. It asks nothing.
         title = t(mine?.label ?? 'The blue cup')
-        body = mine ? t(life.kept[person.turn]) + ' †' : ''
+        body = mine ? t(mine.after && person.amended ? mine.after : life.kept[person.turn]) + ' †' : ''
         options = [['Leave it beside the cup', 'sip']]
         break
       case 'declined':
@@ -406,7 +416,7 @@ export function walking({
       case 'received':
         title = t('Jo’s garden')
         body =
-          t('Jo has the sapling in one hand and the cord in the other. The wind is pulling at both.')
+          t('The wind is pulling at the sapling. Jo looks at it, then at the two of you, and seems to be counting hands.')
         options = [
           ['Offer to help', 'hold'],
           ['Leave room for another helper', 'space'],
@@ -563,7 +573,7 @@ export function walking({
     if (['shore', 'meeting'].includes(id)) cast = [[-20, 61]]
     else if (['light', 'orient', 'warm', 'wait', 'escort', 'guides'].includes(id))
       cast = [[goal[0] + 1, goal[1] - 1]]
-    else if (['arch', 'sip', 'memento'].includes(id)) cast = [[-46.7, -32]]
+    else if (['arch', 'sip', 'warmed', 'memento'].includes(id)) cast = [[-46.7, -32]]
     else if (['received', 'declined', 'hold', 'service', 'tree'].includes(id))
       cast = [
         [-36.7, -8.2],
@@ -609,7 +619,7 @@ export function walking({
     spawn(park)
   }
   function interrupt() {
-    if (['hold', 'sip', 'memento', 'meeting', 'sit', 'arch', 'received', 'escort', 'silence'].includes(stage))
+    if (['hold', 'sip', 'warmed', 'memento', 'meeting', 'sit', 'arch', 'received', 'escort', 'silence'].includes(stage))
       enter(story.step)
     else silent()
     escort = false
@@ -723,6 +733,7 @@ export function walking({
     if (to === 'arch') escort = false
     if (
       to === 'sip' ||
+      to === 'warmed' ||
       to === 'memento' ||
       to === 'arch' ||
       to === 'hold' ||
@@ -746,7 +757,7 @@ export function walking({
   const ONWARD = {
     doorstep: 'song', bench: 'evening', song: 'evening', evening: 'above', still: 'above', above: 'shore',
     shore: 'park', meeting: 'park', light: 'orient', warm: 'orient', orient: 'park', wait: 'park', pool: 'park', escort: 'park',
-    park: 'arch', arch: 'declined', sip: 'declined', memento: 'declined', declined: 'space', received: 'space', hold: 'space',
+    park: 'arch', arch: 'declined', sip: 'declined', warmed: 'received', memento: 'declined', declined: 'space', received: 'space', hold: 'space',
     helped: 'review', space: 'review', reflect: 'review', listen: 'review', end: 'review',
     review: 'past', kitchen: 'glade', tree: 'glade', chair: 'glade', glade: 'rest', desk: 'rest', rest: 'library',
     council: 'library', silence: 'library', library: 'invite', water: 'invite', listenStudy: 'invite', invite: 'hub',
@@ -779,7 +790,7 @@ export function walking({
     return true
   }
   // The same name a place carries once one is there.
-  const NAMES = { shore: 'The crossing', arch: 'Chambers · Blue cup', declined: 'The garden', space: 'Private reflection', above: 'Beyond the window' }
+  const NAMES = { shore: 'The crossing', arch: 'Chambers · Blue cup', declined: 'The garden', received: 'The garden', space: 'Private reflection', above: 'Beyond the window' }
   function nameOf(id) {
     const memory = ['kitchen', 'tree', 'chair'].indexOf(id),
       life = memory >= 0 && lifeOf(story.person.life || (story.person.preset === 'Ana' ? 'ana' : story.person.preset))
@@ -829,7 +840,7 @@ export function walking({
     const turn = Math.atan2(p.x - x, p.z - z) - yaw
     progress.dataset.bearing = String(Math.atan2(Math.sin(turn), Math.cos(turn)))
     const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((turn * 4) / Math.PI) % 8) + 8) % 8]
-    set(progress, title + (near ? '' : '  ·  ' + arrow + ' ' + Math.ceil(d) + ' m'))
+    set(progress, title + (near ? '' : '  ·  ' + arrow + '\u00a0' + Math.ceil(d) + '\u00a0m'))
     const followup = topic && talk.querySelector('blockquote')?.textContent !== initialAsk
     set(
       caption,
@@ -837,21 +848,23 @@ export function walking({
         ? t('May I bring the cup closer?')
         : topic && stage !== 'study'
           ? ''
-          : body,
+          : stage === 'received' && !arrived
+            ? '' // what Jo is doing is told once one stands there
+            : body,
     )
 
     act.disabled = !near
     // What walking on does anyway needs no key beside it.
     act.classList.toggle('same', near && !sitting && options.length === 1 && options[0][1] === to && !options[0][2])
     // What walking on would do, said beside what staying offers.
-    const way = far > reach ? '  ' + arrow + ' ' + Math.ceil(far) + ' m' : ''
+    const way = far > reach ? '  ' + arrow + '\u00a0' + Math.ceil(far) + '\u00a0m' : ''
     set(onto, near ? (to ? t('Next') + ' · ' + nameOf(to) + (sitting ? ' · ' + t('move to stand up') : ' · ' + t('walk on when you are ready') + way) : t('Go wherever you like')) : '')
-    set(act, near ? 'E · ' + t(options[index][0]) : t('Next') + ' · ' + title + ' · ' + t(d < 7 ? 'come closer' : 'follow the lights') + '  ' + arrow + ' ' + Math.ceil(d) + ' m')
+    set(act, near ? bare('E · ' + t(options[index][0])) : t('Next') + ' · ' + title + ' · ' + t(d < 7 ? 'come closer' : 'follow the lights') + '  ' + arrow + '\u00a0' + Math.ceil(d) + '\u00a0m')
     other.hidden = !near || options.length < 2
-    if (!other.hidden) set(other, 'Q › ' + t(options[(index + 1) % options.length][0]))
+    if (!other.hidden) set(other, (touchy ? '' : printed('Q') + ' › ') + t(options[(index + 1) % options.length][0]))
     const company = escort && !near ? [[p.x - 1.55 * Math.cos(yaw), p.z + 1.55 * Math.sin(yaw)]] : cast
     // Words stand at the right, unless somebody is there.
-    const aside = Math.max(...company.map(([x, z]) => Math.hypot(x - p.x, z - p.z) < 9 ? (x - p.x) * Math.cos(yaw) - (z - p.z) * Math.sin(yaw) : -9), -9)
+    const aside = Math.max(...company.filter(Boolean).map(([x, z]) => Math.hypot(x - p.x, z - p.z) < 9 ? (x - p.x) * Math.cos(yaw) - (z - p.z) * Math.sin(yaw) : -9), -9)
     if (Math.abs(aside) > 0.5) $('walk').classList.toggle('leftward', aside > 0)
     art.update(
       p,

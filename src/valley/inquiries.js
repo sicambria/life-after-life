@@ -1,3 +1,5 @@
+import lives from '../menu/lives.json' with { type: 'json' }
+
 // [INVENTED] Fictional practice, spoken by Lia. Keys match the local source catalogue.
 export const cases = {
   Socrates: 'A friend says a fair share always means an equal share. How would you test that?',
@@ -234,8 +236,82 @@ export const exceptions = {
   case1018: 'The record may be shared later. How could the person restrict that use?',
   case1033: 'The allotted time is nearly over. What would you ask before offering more time?',
 }
+// [INVENTED] Lia reads the sources with the visitor.
+// Shared questions about the work. The book and the case each stay specific to one life.
+const themes = Object.fromEntries(lives.map(([, theme, , , id]) => [id, theme]))
+const readings = {
+  c: [
+    'I keep thinking about the moment after help arrives. Who gets to decide what happens next?',
+    'I’d ask the person receiving help.',
+    'And if they want something else? I’d like my offer to leave room for that answer.',
+    'What if nobody has time to ask?',
+    'I know that rush. Even a quick choice between two offers can leave someone a little more room.',
+  ],
+  p: [
+    'I used to love the hush when everyone agreed. Now I wonder who felt safe enough to disagree.',
+    'I’d speak up first.',
+    'Would you name one doubt of your own? That might spare someone else the risk of going first.',
+    'I’d be afraid of losing the agreement.',
+    'So would I. Could we keep what people freely accepted and reopen just the part that hurts?',
+  ],
+  v: [
+    'Speaking up can cost someone a great deal. What would make it easier for you to take that risk?',
+    'Someone beside me.',
+    'I can stand here with you. If I start speaking over you, will you give me a sign?',
+    'I might still choose silence.',
+    'Then I’ll stay quiet too. We can question a rule without telling anyone your story.',
+  ],
+  n: [
+    'Who will live with this decision long after we’ve gone home?',
+    'People who aren’t born yet.',
+    'I can’t ask them. I can leave them choices. What would be hard for them to undo?',
+    'The other creatures here.',
+    'Let’s listen for a moment. Which sounds would you miss if this place changed?',
+  ],
+  Socrates: [
+    'In Plato’s account, Socrates tested the oracle by looking for someone wiser. Let’s test my certainty. Two walkers, one jug. I’ll divide the water equally. What did I assume?',
+    'You took the jug for yours to divide.',
+    'I did. I was so busy being fair that I never asked whose water it was. Shall we ask the walkers?',
+    'I thought questions were his way of winning.',
+    'Sometimes I feel cornered by a question too. In his defence, he puts caring for the soul before reputation. Can you ask me something that risks changing your mind as well?',
+  ],
+  'Mahatma Gandhi': [
+    'Why salt? In his letter to the viceroy, Gandhi singled out a tax that fell hardest on the poor. Picture a pinch of salt in a cooking pot. Who could afford to do without it?',
+    'I’m angry. Why be gentle with the keeper?',
+    'Keep the anger a moment. Gandhi wanted the British to change their minds and planned to break the law openly. What could you refuse to do without humiliating the keeper?',
+    'I’d take the water. My family needs it.',
+    'So would I. A thirsty family owes us no grand gesture. Once they’ve had a drink, who could stand beside you and question the rule?',
+  ],
+  Jesus: [
+    'In Luke, the man asking Jesus wants to justify himself. He asks who counts as his neighbor. By the end we’re looking down the road from the ground. Who came close?',
+    'The one who stopped. I might have walked on.',
+    'I might have too. I keep thinking about the innkeeper. The traveler needed care long after that first brave moment. Who could share the next hour?',
+    'Does that mean I have to stay?',
+    'The Samaritan leaves. He arranges care and promises to come back. What could you honestly promise the stranger here?',
+  ],
+  Buddha: [
+    'The goodwill teaching asks us to include even beings we can’t see. I was wishing peace to the whole world until that tiny shadow crossed my page. What did you feel?',
+    'I wanted it gone.',
+    'Me too. Wanting to read is harmless. Can we move the light without wishing harm on the moth?',
+    'Why bother with one moth?',
+    'That’s where I can hear my goodwill run out. If I can notice it here, perhaps I’ll hear it sooner in an argument. Shall we try?',
+  ],
+  'Fred Hollows': [
+    'Fred Hollows saw people going blind when treatment existed but cost too much. He trained eye specialists in Vietnam. What stays in a town after a visiting surgeon goes home?',
+    'The skills. But who can afford the lenses?',
+    'Exactly. His foundation helped set up lens factories in Nepal and Eritrea. Now imagine the lens is affordable. Why is the waiting room still empty?',
+    'I’d ask the people who never came.',
+    'One of them unfolds a bus timetable. We kept sending reminders. I wish we’d asked sooner. Can we look at it together?',
+  ],
+}
+const readingLines = {}
+for (const [id, [opening, , first, , second]] of Object.entries(readings)) {
+  readingLines['why' + id] = opening
+  readingLines['first' + id] = first
+  readingLines['second' + id] = second
+}
 export const studies = Object.fromEntries(
-  Object.entries({ ...cases, ...questions, ...exceptions }).map(([id, line]) => [
+  Object.entries({ ...cases, ...questions, ...exceptions, ...readingLines }).map(([id, line]) => [
     'study' + id,
     ['Lia', line],
   ]),
@@ -244,6 +320,12 @@ export const studies = Object.fromEntries(
 // The ways on from here, as buttons: [label, next].
 export function inquiry(id, topic) {
   const start = 'study' + id
+  const key = themes[id] ?? id
+  const reading = readings[key]
+  if (reading && topic === 'studywhy' + key)
+    return [[reading[1], 'studyfirst' + key], [reading[3], 'studysecond' + key]]
+  if (reading && (topic === 'studyfirst' + key || topic === 'studysecond' + key))
+    return [['What changes the picture?', 'studycase' + id], ['Try again', 'studywhy' + key]]
   const socratic = id === 'Socrates'
   const turns = socratic
     ? {
@@ -295,6 +377,7 @@ export function inquiry(id, topic) {
         ],
       }
   const choices = turns[topic.slice(5)] || [['Try again', id]]
+  if (topic === start && reading) choices.unshift([themes[id] ? 'How does that work speak to us here?' : 'What moved them?', 'why' + key])
   if (topic === start) choices.push(['What changes the picture?', 'case' + id])
   if (topic === 'studycase' + id) choices.push(...(socratic ? turns.example : turns.trial))
   return choices.map(([label, next]) => [label, 'study' + next])

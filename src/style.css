@@ -8,6 +8,13 @@ body {
   font: 15px/1.5 system-ui;
   overflow: hidden;
 }
+:lang(ja),
+:lang(zh) {
+  line-break: strict;
+}
+:lang(ja) {
+  word-break: auto-phrase;
+}
 #world,
 #hud {
   position: fixed;
@@ -22,8 +29,7 @@ body {
   background: linear-gradient(#0b192890, transparent 18%, transparent 83%, #071218aa);
 }
 header,
-footer,
-nav {
+footer {
   position: absolute;
   left: 3%;
   right: 3%;
@@ -140,17 +146,6 @@ dialog .close {
   background: #163844;
   border-radius: 8px;
 }
-nav {
-  bottom: 12%;
-}
-nav div {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-nav button {
-  min-width: 42px;
-  padding: 8px;
-}
 [hidden] {
   display: none !important;
 }
@@ -172,9 +167,6 @@ nav button {
   }
   #prompt {
     bottom: 24px;
-  }
-  nav {
-    bottom: 17%;
   }
   dialog {
     padding: 15px;
@@ -239,3 +231,7 @@ nav button {
 @keyframes waiting-breath{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.12)}}
 .gentle .waiting i{animation:none}
 @media (prefers-reduced-motion:reduce){.waiting i{animation:none}}
+/* Flight: arrows and thumbs place themselves (touch.css). */
+#hud nav{display:contents}
+.hands #hud .thumbs{display:grid;grid-template-columns:repeat(2,minmax(64px,auto))}
+.hands #hud footer{bottom:140px}

@@ -351,6 +351,28 @@ const ART = {
     for (const [x, y, w, h] of [[40, 60, 110, 60], [220, 40, 120, 64], [220, 170, 120, 60], [420, 104, 104, 66]]) (c.strokeStyle = ink), (c.lineWidth = 3.4), c.strokeRect(x, y, w, h), script(c, r, x + 14, y + 24, w - 30, 2, 15, ink, 2)
     line(c, '#3c8a5a', 3, [150, 90], [220, 72]), line(c, '#3c8a5a', 3, [150, 100], [220, 196]), line(c, '#c23f2c', 3, [340, 72], [420, 126]), line(c, '#c23f2c', 3, [340, 200], [420, 150]), script(c, r, 40, 270, 160, 2, 18, '#c23f2c', 2.4)
   }],
+  // Eleven lines, and over them the empty one for a name.
+  eleven: [560, 340, (c, W, H, r) => {
+    slab(c, 0, 0, W, H, '#e6eaea'), slab(c, 0, 0, W, H, 'rgba(120,150,170,.08)')
+    ;(c.strokeStyle = '#c23f2c'), (c.lineWidth = 3.6), c.beginPath(), c.ellipse(152, 38, 124, 24, -0.02, 0, TAU), c.stroke(), line(c, '#3a4450', 2.4, [48, 48], [256, 47])
+    for (let i = 0; i < 11; i++) {
+      const y = 84 + i * 21, x = 60 + [0, 1, 1, 2, 2, 3, 2, 1, 1, 1, 0][i] * 22
+      script(c, r, 30, y, 12, 1, 8, '#8a969e', 1.6), script(c, r, x, y, 70 + r() * 130, 1, 9, ['#22506a', '#22506a', '#3c8a5a'][i % 3], 2.6)
+    }
+    line(c, '#c23f2c', 3, [330, 188], [306, 188], [316, 180]), script(c, r, 342, 172, 170, 3, 19, '#c23f2c', 2.4)
+    for (let i = 0; i < 6; i++) line(c, 'rgba(90,110,130,.10)', 18, [340 + r() * 160, 40 + r() * 80], [340 + r() * 160, 40 + r() * 80])
+  }],
+  // One month on a wall calendar, most of it crossed through, one day ringed.
+  month: [260, 330, (c, W, H, r, v) => {
+    slab(c, 0, 0, W, H, '#ece6d8'), slab(c, 0, 0, W, 96, ['#7f9a5c', '#5f7f9a', '#b98a5a', '#8a6f8f'][v % 4]), oval(c, 190, 40, 22, 22, '#f0d79a'), line(c, 'rgba(255,255,255,.5)', 5, [0, 78], [70, 50], [130, 74], [200, 58], [260, 80])
+    for (let i = 0; i <= 7; i++) line(c, '#9a9384', 1.2, [18 + i * 32, 118], [18 + i * 32, 308])
+    for (let i = 0; i <= 5; i++) line(c, '#9a9384', 1.2, [18, 118 + i * 38], [242, 118 + i * 38])
+    for (let i = 2; i < 33; i++) {
+      const x = 18 + (i % 7) * 32, y = 118 + floor(i / 7) * 38
+      script(c, r, x + 4, y + 10, 9, 1, 7, '#4a4540', 1.6), i < 17 && line(c, 'rgba(60,70,90,.55)', 2, [x + 6, y + 32], [x + 27, y + 14])
+    }
+    ;(c.strokeStyle = '#c23f2c'), (c.lineWidth = 3.6), c.beginPath(), c.ellipse(18 + 3.5 * 32, 118 + 2.5 * 38, 19, 20, 0.2, 0, TAU), c.stroke()
+  }],
   growth: [90, 500, (c, W, H, r) => {
     fade(c, W, H, [[0, '#f0d9a4'], [1, '#e9c27a']])
     for (let i = 0; i < 25; i++) line(c, '#6a4a2a', i % 5 ? 1.4 : 3, [0, 14 + i * 19.5], [i % 5 ? 18 : 34, 14 + i * 19.5])
@@ -548,7 +570,7 @@ export function art(name, more = {}, given) {
     const t = paint(W, H, (c) => draw(c, W, H, seeded(kind === 'view' ? name : life + name), v))
     t.anisotropy = 8
     return t
-  }, { roughness: 0.62, ...more })
+  }, { color: 0xd6d1c7, roughness: 0.72, ...more }) // paper and canvas, never whiter than a lamp beside them allows
   if (kind === 'snap') return as(300, 220, (c, W, H, r) => snap(c, W, H, r, given))
   if (kind === 'drawn') return as(360, 280, (c, W, H, r) => (slab(c, 0, 0, W, H, '#fbf8ef'), DRAWN[a](c, W, H, r)))
   if (kind === 'view') return as(420, 480, (c, W, H, r) => outside(c, W, H, r, { sky: a, what: b }))

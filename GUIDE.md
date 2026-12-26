@@ -5,7 +5,7 @@ Go at your own pace. Nothing here has to be finished, and you can leave at any m
 ## Getting started
 
 1. Open the game on a desktop or laptop. Give the first load a minute.
-2. Pick your language in **Settings**, under **More**: English, Español or Magyar.
+2. Pick your language in **Settings**, under **More**: English, Español, Magyar, Português (Brasil), 中文, 日本語 or Français.
 3. Choose an activity. **Escape** pauses, and from there you can return to the main menu.
 
 ## Activities

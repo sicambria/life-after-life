@@ -1,3 +1,5 @@
+import { portrait } from './portraits.js'
+import { caseId } from '../valley/inquiries.js'
 import lives from './lives.json'
 import { t, locale } from '../shared/locale.js'
 
@@ -94,6 +96,7 @@ export function library({ dialog, open, text, button, study }) {
   function read(row) {
     const [name, key, work, label, id] = row
     open(name)
+    portrait(caseId(row), dialog)
     text(work)
     const source = document.createElement('a')
     source.href = id.startsWith('https:') ? id : 'https://api.nobelprize.org/2.1/laureate/' + id

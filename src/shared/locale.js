@@ -1,6 +1,7 @@
 import catalog from './messages.json'
+import { bare, worded } from './touch.js'
 
-export const languages = { en: 'English', es: 'Español', hu: 'Magyar' }
+export const languages = { en: 'English', es: 'Español', hu: 'Magyar', pt: 'Português (Brasil)', zh: '中文', ja: '日本語', fr: 'Français' }
 function preferred() {
   try {
     const saved = localStorage.getItem('life.language')
@@ -12,8 +13,10 @@ function preferred() {
   )
 }
 export let locale = preferred()
-export const t = (message) =>
-  Object.hasOwn(catalog, message) ? (catalog[message][locale] ?? message) : message
+export const t = (message) => {
+  const said = worded(message)
+  return bare(Object.hasOwn(catalog, said) ? (catalog[said][locale] ?? said) : said)
+}
 
 // Only static controls survive a language switch. Player names and writing
 // never enter a translation scan. Keep WebGL, audio and timers alive.
@@ -34,10 +37,15 @@ function refresh() {
     en: ['Life', 'after', 'Life'],
     es: ['Vida', 'tras la', 'vida'],
     hu: ['Élet', 'az élet', 'után'],
+    pt: ['Vida', 'após a', 'vida'],
+    zh: ['生命', '之后', '的人生'],
+    ja: ['命', 'の後の', '命'],
+    fr: ['La vie', 'après', 'la vie'],
   }[locale]
   const em = document.createElement('em')
   em.textContent = b
-  title.replaceChildren(a + ' ', em, ' ' + c)
+  const joiner = ['zh', 'ja'].includes(locale) ? '' : ' '
+  title.replaceChildren(a + joiner, em, joiner + c)
   for (const el of document.querySelectorAll(
     '#entry [data-label],#keys [data-label],#quiet [data-label],#hud nav [data-label]',
   )) {

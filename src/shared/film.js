@@ -194,13 +194,16 @@ export function film(renderer) {
    * Compile, upload and draw `roots` once, out of sight, so their first real frame costs nothing. Programs depend on
    * where they draw, so they are compiled against this camera's own target; compiling for the screen warms the wrong ones.
    */
+  // Shaders still being made. Whoever throws away a half-prepared place waits for them, or the driver is asked about one that is gone.
+  let compiling = Promise.resolve()
   function* warm(scene, lens, roots = scene.children, shadowed = []) {
     blank ??= borrow(() => pmrem.fromScene(new T.Scene(), 0, 0.1, 10, { size: 128 }))
     scene.environment ??= blank.texture
     const meshes = [],
       textures = new Set()
     let ready
-    const crowd = []
+    const crowd = [],
+      making = []
     for (const root of roots) root.traverse((o) => (o.isMesh || o.isPoints || o.isSprite) && meshes.push(o))
     // One program per material and kind of object: the same paint on an instanced hedge and a plain wall is two.
     const seen = new Set()
@@ -214,14 +217,22 @@ export function film(renderer) {
         for (const v of Object.values(x)) if (v?.isTexture) textures.add(v)
       }
       if (!fresh) continue
+      const known = renderer.info.programs.length
       borrow(() => {
         renderer.setRenderTarget(frame)
         ready = renderer.compileAsync(m, lens, scene)
       })
-      // One at a time. A driver given fifty programs at once stops drawing until it has digested them.
-      // Unless someone is waiting: then all at once, since nothing is moving that could stutter.
-      if (pace.hurried) crowd.push(ready), yield 'compile'
-      else yield ready
+      compiling = Promise.allSettled([compiling, ready]).then(() => {}) // nothing of the place is kept
+      // Most paints share a program that is there already: nothing to wait for. New ones are made two at a time, since a
+      // driver given fifty at once stops drawing until it has digested them. Unless someone is waiting: then all at once,
+      // since nothing is moving that could stutter.
+      const mine = ready
+      crowd.push(mine)
+      if (renderer.info.programs.length > known && !pace.hurried) {
+        const open = making.push(mine)
+        if (open > 1) yield making.shift()
+      }
+      yield 'compile'
     }
     yield Promise.all(crowd)
     for (const t of textures) {
@@ -333,5 +344,5 @@ export function film(renderer) {
       balance: sum.map((c) => Math.pow(grey / Math.max(c, 1e-4), 0.42)),
     }
   }
-  return { render, warm, bounce, meter, look, sharp }
+  return { render, warm, settled: () => compiling, bounce, meter, look, sharp }
 }

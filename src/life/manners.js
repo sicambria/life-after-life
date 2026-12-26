@@ -3,29 +3,50 @@
 // touching bodies, and the other way round: a phrase that is no longer in the line is simply not acted out.
 //
 // busy: [x,y,z]            where the eyes rest while nobody is near
-// rise: 'meet' | 'end'     stands up when approached, or once most of the line has been said; sits down again afterwards
-// says: [phrase, act, place, side]
+// rise: 'meet'             stands up when approached, and sits down again afterwards
+// waits: 'He waits.'      what is told of someone who is spoken to and says nothing: they do it, and it is matched by `says`
+// pillow: -0.7          how far the head of someone asleep is turned to one side
+// coat: 0.05               a coat that stands off the lap: the hands rest on it, not under it
+// clear: 1.4               light brows need more of a movement before it can be seen
+// wears: { from, dye }     at rest out of doors: the clothes of another body, their coat dyed [r, g, b]
+// says: [phrase, act, place, side]; side 'both' for both hands
 //   heart  a hand on the chest          hold   a hand laid on a place, and left there
-//   show   an open hand toward a place  quiet  small movements only      still  the hands stay where they rest
+//   show   an open hand toward a place  give   an open hand, low, toward whoever listens
+//   clasp  both hands together, a thumb going along the seam
+//   neck   a hand goes to the neck, with a quarter turn away
+//   face   fingers go to the cheek       lift   a piece of bread, held up before the mouth
+//   nod    a nod at these words          turn   half a turn toward a place, on the way there
+//   shape  something of a hand's breadth, between two hands
+//   count  so many fingers held up: [phrase, 'count', 2]    up     a hand up, as in school
+//   stand  gets up from the chair at these words            sit    sits down again
+//   down   looks at the floor
+//   lean   comes nearer for this sentence                   back   draws back a little
+//   sigh   a breath of relief, and the shoulders come down
+//   quiet  small movements only         still  the hands stay where they rest
+//   Or the face for the sentence the phrase is in (MOODS in figure.js); without one, its punctuation decides:
+//   warm, fond, glad, ask, tender, wry, shy, sad, worry
+// Every phrase has to be in a line that person really says: node checks/manners.mjs names those that are not.
 export const MANNERS = {
-  'ana/Mateo': { rise: 'meet', busy: [0.4, 0.8, 0.5], says: [[/do you have a minute/, 'quiet'], [/It’s nothing/, 'heart']] },
-  'peter/Dana': { busy: [0.7, 0.8, -1.4], says: [[/your father/, 'quiet']] },
-  'peter/Nurse': { busy: [-1.35, 0.95, -0.6], says: [[/prop his door/, 'show', [1.6, 1.2, -4.4]]] },
-  'tomas/Ilse': { busy: [0.5, 0.6, 0.36], rise: 'end', says: [[/Play one/, 'show', [0.5, 0.6, 0.36]]] },
-  'tomas/Lena': { says: [[/heard you/, 'quiet']] },
-  'samuel/Mrs Okafor': { says: [[/Sit a minute/, 'show', [-1.3, 0.5, 0.5]]] },
-  'samuel/Young nurse': { busy: [0.72, 0.1, 0.3], says: [[/lost someone/, 'still'], [/same corridor/, 'quiet']] },
-  'samuel/Kofi': { busy: [0.4, 0.8, -0.3], says: [[/Three quarters/, 'hold', [0.47, 0.8, -0.26]]] },
-  'nina/Colleague': { busy: [1.3, 0.5, -0.2], rise: 'meet' },
-  'esther/Ward sister': { busy: [0, 0.8, -0.2], says: [[/a rubber just there/, 'show', [0, 0.8, -0.2]], [/frame it/, 'show', [0, 0.8, -0.2]]] },
-  'david/Priya': { busy: [0, 0.8, -0.3], says: [[/It’s fine/, 'still'], [/Thank you/, 'heart']] },
-  'ibrahim/Young man': { busy: [-0.6, 0.6, -0.5], says: [[/Nobody ever/, 'quiet'], [/You came/, 'quiet']] },
-  'ibrahim/Karim': { says: [[/was passing/, 'quiet'], [/wasn’t passing/, 'heart']] },
-  'ben/Your brother': { busy: [1.5, 1.1, -2.6], says: [[/Go in, Ben/, 'show', [1.5, 1.1, -2.6]], [/easier/, 'heart']] },
-  'julia/Marguerite': { busy: [0.3, 0.8, 0.2], says: [[/results/, 'quiet'], [/hold your bag/, 'still'], [/Thank you/, 'heart'], [/brought tea/, 'quiet']] },
-  'olga/Girl next door': { busy: [1.6, 0.4, -0.8], says: [[/Are those seeds/, 'show', [0.2, 0.5, -1.1]], [/I promise/, 'heart']] },
-  'rosa/Boy': { busy: [-2, 0.55, -1.2], says: [[/mine has a leaf/, 'show', [1, 0.3, 0]]] },
-  'rosa/Your daughter': { says: [[/I’m here/, 'still'], [/I’m here/, 'hold', [-0.03, 0.56, -0.64]], [/Mamá\?/, 'hold', [-0.03, 0.56, -0.64]]] },
+  'ana/Mateo': { busy: [0.4, 0.8, 0.5], says: [[/^Mamá…/, 'stand'], [/do you have a minute|dry towel|I’ll do those/, 'quiet'], [/do you have a minute|I’ll do those/, 'clasp'], [/It’s nothing/, 'neck'], [/It can wait/, 'sit'], [/dry towel/, 'shape'], [/It’s nothing|It can wait|…No/, 'shy'], [/Mamá\.$/, 'sad']] },
+  'peter/Dana': { busy: [0.7, 0.8, -1.4], says: [[/I’m off/, 'show', [3.9, 1.2, 2.2]], [/I’m off/, 'nod'], [/Flowers for your father/, 'clasp'], [/going yourself/, 'lean'], [/going yourself/, 'heart'], [/Goodnight/, 'quiet'], [/Goodnight/, 'nod'], [/my lift/, 'turn', [3.9, 1.2, 2.2]], [/my lift/, 'show', [3.9, 1.2, 2.2]], [/Sunday papers/, 'clasp'], [/going yourself/, 'tender'], [/Goodnight/, 'fond'], [/oh\.$/, 'sad']] },
+  'peter/Nurse': { busy: [-1.35, 0.95, -0.6], says: [[/the son who/, 'clasp'], [/builds things/, 'shape'], [/told everyone/, 'heart'], [/told everyone/, 'lean'], [/prop his door/, 'show', [1.6, 1.2, -4.4]], [/Take your time/, 'nod'], [/Nobody’s waiting/, 'show', [1.6, 1.2, -4.4]], [/told everyone/, 'fond'], [/prop his door/, 'fond'], [/Nobody’s waiting/, 'tender']] },
+  'tomas/Ilse': { busy: [0.5, 0.6, 0.36], says: [[/Play one/, 'show', [0.5, 0.6, 0.36]], [/Just once/, 'count', 1], [/Just once/, 'lean'], [/Next week|From the top/, 'stand'], [/Next week/, 'clasp'], [/conga/, 'shape'], [/Just once/, 'tender'], [/Next week/, 'shy'], [/conga/, 'wry']] },
+  'tomas/Lena': { pillow: -0.7, says: [[/from the stairs/, 'heart'], [/don’t know that one/, 'give'], [/from the stairs/, 'fond'], [/oh, Papa/, 'sad']] },
+  'samuel/Mrs Okafor': { says: [[/Two of them|Two, Samuel/, 'count', 2], [/my sister says/, 'clasp'], [/my sister says/, 'lean'], [/Two! And/, 'give', null, 'both'], [/Two! And/, 'lean'], [/Red as/, 'show', [-1.2, 0.05, -2.2]], [/She is\./, 'nod'], [/Sit a minute/, 'show', [-1.3, 0.5, 0.5]], [/You never sit/, 'clasp'], [/She is\./, 'wry'], [/Sit a minute/, 'tender'], [/You never sit/, 'tender']] },
+  'samuel/Young nurse': { busy: [0.72, 0.1, 0.3], coat: 0.05, clear: 1.4, says: [[/Four times/, 'still'], [/Four times/, 'face', null, 'L'], [/any more of that/, 'lift', null, 'R'], [/Is that bread/, 'show', [0.12, 0.55, -1]], [/Is that bread/, 'lean'], [/Four times/, 'glad'], [/same corridor/, 'tender'], [/lost someone/, 'quiet'], [/lost someone/, 'clasp'], [/My first/, 'face', null, 'L'], [/There was a form/, 'shape'], [/again at two/, 'neck'], [/lost someone/, 'sad'], [/My first/, 'sad'], [/Everyone was/, 'sad'], [/There was a form/, 'sad'], [/Is that bread/, 'shy'], [/again at two/, 'shy'], [/any more of that/, 'tender'], [/She laughs/, 'glad'], [/She laughs/, 'face', null, 'L'], [/then she eats/, 'lift', null, 'R'], [/She eats all/, 'lift', null, 'R']] },
+  'samuel/Kofi': { busy: [0.4, 0.8, -0.3], says: [[/Grandpa, I got/, 'stand'], [/Three quarters/, 'count', 3], [/number six/, 'hold', [0.47, 0.8, -0.26]], [/Are you tired/, 'lean'], [/Are you tired/, 'clasp'], [/big chair/, 'show', [2.1, 0.7, 1.6]], [/whole page/, 'shape'], [/get Mama/, 'quiet'], [/Are you tired/, 'tender'], [/Grandpa\?/, 'worry'], [/get Mama/, 'worry']] },
+  nina: { wears: { from: 'Medical_Female_02', dye: [128, 34, 56] } },
+  'nina/Colleague': { busy: [1.3, 0.5, -0.2], says: [[/^Nina!|^Seven/, 'stand'], [/toast/, 'up'], [/not a party/, 'heart'], [/not a party/, 'lean'], [/what would we do/, 'give', null, 'both'], [/without you/, 'fond'], [/what would we do/, 'fond']] },
+  'esther/Ward sister': { busy: [0, 0.8, -0.2], says: [[/pencilled you in/, 'lean'], [/pencilled you in|on that sheet/, 'show', [0, 0.8, -0.2]], [/There’s a rubber/, 'clasp'], [/a rubber just there/, 'turn', [0, 0.8, -0.2]], [/a rubber just there|First “no”/, 'back'], [/left it/, 'clasp'], [/frame it/, 'shape'], [/Go home/, 'stand'], [/Go and look/, 'heart'], [/drinking my tea/, 'clasp'], [/I see nothing/, 'back'], [/First “no”/, 'wry'], [/frame it/, 'wry'], [/Go home/, 'tender'], [/Go and look/, 'tender'], [/who left it|see nothing/, 'wry']] },
+  'esther/Mr Aldous': { says: [[/Stay a little/, 'tender'], [/mind the dark/, 'fond'], [/…Good/, 'fond']] },
+  'david/Priya': { busy: [0, 0.8, -0.3], says: [[/It’s fine/, 'clasp'], [/It’s fine/, 'lean'], [/Really/, 'back'], [/very quiet/, 'turn', [-1.2, 1.2, 2.2]], [/very quiet/, 'neck'], [/people’s watches/, 'lean'], [/people’s watches/, 'clasp'], [/Out loud/, 'lean'], [/Out loud/, 'clasp'], [/Thank you/, 'stand'], [/Thank you/, 'heart'], [/saw the repair|looking for my pen/, 'show', [0, 0.8, -0.3]], [/Your name’s on it/, 'nod'], [/Ten to two/, 'lean'], [/Ten to two/, 'clasp'], [/said it in the room/, 'heart'], [/It’s fine/, 'shy'], [/very quiet/, 'sad'], [/people’s watches/, 'sad'], [/Thank you/, 'fond'], [/Ten to two/, 'tender'], [/said it in the room/, 'tender']] },
+  'ibrahim/Young man': { busy: [-0.6, 0.6, -0.5], waits: '(He stands very still, and waits.)', says: [[/He stands/, 'down'], [/He stands/, 'sad'], [/very still/, 'clasp'], [/very still/, 'ask'], [/and waits/, 'sigh'], [/Nobody ever/, 'neck'], [/^You came/, 'stand'], [/judges did/, 'clasp'], [/Do you have children/, 'sit'], [/Drawing/, 'nod'], [/Drawing/, 'clasp'], [/Engines/, 'shape'], [/till four/, 'show', [0, 1.2, 2]], [/finish school/, 'heart'], [/finish school/, 'nod'], [/like this/, 'lean'], [/like this/, 'heart'], [/Nobody ever/, 'shy'], [/Engines/, 'fond'], [/finish school/, 'fond'], [/You came/, 'fond'], [/like this/, 'tender'], [/If you want/, 'shy']] },
+  'ibrahim/Karim': { says: [[/I was passing/, 'neck'], [/wasn’t passing/, 'heart'], [/four hours/, 'clasp'], [/I was passing/, 'shy'], [/wasn’t passing/, 'sad'], [/four hours/, 'sad'], [/Baba\.$/, 'sad']] },
+  'ben/Your brother': { busy: [0, 1.1, 4.4], says: [[/put the kettle/, 'still'], [/easier|two of you/, 'sigh'], [/easier|two of you/, 'heart'], [/put the kettle/, 'nod'], [/put the kettle/, 'turn', [-1.6, 1.1, 1]], [/put the kettle/, 'show', [-1.6, 1.1, 1]], [/came back early/, 'clasp'], [/been asking/, 'show', [0, 1.1, 4.4]], [/found it/, 'lean'], [/Whatever/, 'shape'], [/sugar/, 'show', [-1.6, 1.1, 1]], [/couldn’t remember/, 'neck'], [/put the kettle/, 'fond'], [/Go in, Ben/, 'turn', [0, 1.1, 4.4]], [/Go in, Ben/, 'show', [0, 1.1, 4.4]], [/came back early/, 'tender'], [/found it/, 'sad'], [/Whatever/, 'shy'], [/Go in, Ben/, 'tender'], [/Just go in/, 'tender'], [/couldn’t remember/, 'shy'], [/He’s easier/, 'tender']] },
+  'julia/Marguerite': { busy: [0.3, 0.8, 0.2], says: [[/^Julia, I wanted/, 'stand'], [/tell you all/, 'heart'], [/results/, 'clasp'], [/you’re right/, 'sit'], [/not at dinner/, 'neck'], [/the ferry/, 'lean'], [/pass me/, 'show', [0, 0.8, 0]], [/moved my card/, 'shape'], [/notice things/, 'nod'], [/notice things/, 'clasp'], [/know these benches/, 'show', [-1.65, 0.58, -1.5]], [/wobbles less/, 'hold', [-1.58, 0.6, -1.72]], [/wobbles less/, 'nod'], [/Don’t be funny/, 'lean'], [/hold your bag|So is your bag/, 'hold', [-0.8, 0.79, -1.72]], [/Thank you/, 'heart'], [/brought tea/, 'shape'], [/tell you all/, 'shy'], [/results came back/, 'sad'], [/you’re right/, 'wry'], [/ferry/, 'wry'], [/Don’t be funny/, 'sad'], [/Not this morning/, 'sad'], [/hold your bag/, 'tender'], [/Thank you/, 'fond'], [/home with me/, 'sad'], [/it’s nothing/, 'shy'], [/Jules\?$/, 'worry']] },
+  'olga/Girl next door': { busy: [1.6, 0.4, -0.8], says: [[/Are those seeds/, 'show', [0.2, 0.5, -1.1]], [/Are those seeds/, 'lean'], [/Can I do one/, 'up'], [/every day/, 'heart'], [/I promise/, 'nod'], [/Which way up/, 'shape'], [/how they look/, 'shape'], [/how they look/, 'wry']] },
+  'rosa/Boy': { busy: [-2, 0.55, -1.2], says: [[/mine has a leaf|got the leaf/, 'show', [1, 0.3, 0]], [/didn’t yesterday/, 'shape'], [/Did you sing/, 'lean'], [/I checked/, 'nod'], [/I sang/, 'heart'], [/I sang to it/, 'fond']] },
+  'rosa/Your daughter': { says: [[/I’m here|Mamá\?/, 'quiet'], [/I’m here|Mamá\?/, 'hold', [-0.03, 0.56, -0.64]], [/You rest/, 'sigh'], [/You rest/, 'lean'], [/got your hand/, 'hold', [0.03, 0.59, -0.68], 'R'], [/still on the desk/, 'turn', [1, 0.7, -1.9]], [/still on the desk|little door/, 'show', [1, 0.7, -1.9], 'L'], [/on the train/, 'nod'], [/on the train/, 'lean'], [/rang him/, 'face'], [/I’m here/, 'tender'], [/You rest/, 'tender'], [/got your hand/, 'tender'], [/Mamá\?/, 'sad'], [/Oh, Mamá/, 'sad'], [/Go gently/, 'sad'], [/ask Mamá that/, 'wry'], [/little door/, 'tender']] },
   Lia: { says: [[/walk with you|stay with you|love|welcome/i, 'heart', null, 'R']] },
   Jo: { says: [[/tree/, 'show', [-35.3, 5.2, -7.4], 'R']] },
 }

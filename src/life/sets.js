@@ -5,9 +5,39 @@ import { models } from '../base.js'
 import { surface } from '../shared/store.js'
 import { figure } from '../shared/figure.js'
 import { bakeCrust, gavelBlock, guitarCase, keepsake } from './keepsakes.js'
-import { fixture, doorLeaf, DRESSING } from './fixtures.js'
-import { openingsIn, passage, planned, standing, taken, wallwork } from './walls.js'
+import { fixture, doorLeaf, DRESSING, Kit, resting, restingUnder, restOn } from './fixtures.js'
+import { behind, furnish, openingsIn, passage, planned, standing, taken, wallwork } from './walls.js'
 import { skyDome, outdoor, ground, backdrop } from './outdoors.js'
+
+// A soft edge needs more looks at the shadow than three.js takes (five): with few, the edge breaks into teeth. Only wide edges pay for it.
+// The sky in a window is a sheet of light, and every varnished top below it answered with a white blot. Wood and paint are never that smooth.
+T.ShaderChunk.lights_physical_pars_fragment = T.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += lightColor * fresnel * LTC_Evaluate', 'reflectedLight.directSpecular += 0.2 * lightColor * fresnel * LTC_Evaluate').replace('clearcoatSpecularDirect += lightColor * fresnelClearcoat * LTC_Evaluate', 'clearcoatSpecularDirect += 0.3 * lightColor * fresnelClearcoat * LTC_Evaluate')
+// A low sun does the same: its gleam on a table top is held to what an eye would take in, not left to bloom. Only rooms have window light.
+T.ShaderChunk.lights_fragment_end += `
+#if NUM_RECT_AREA_LIGHTS > 0
+  reflectedLight.directSpecular /= 1. + 1.4 * max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) );
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularDirect /= 1. + 1.4 * max( clearcoatSpecularDirect.r, max( clearcoatSpecularDirect.g, clearcoatSpecularDirect.b ) );
+  #endif
+#endif`
+const LOOKS = 'int looks = shadowRadius > 3.0 ? 11 : shadowRadius > 1.5 ? 9 : 5;\n'
+T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
+  // the sun's
+  .replace(/shadow = \(\s*(texture\([^\n]*?)vogelDiskSample\( 0, 5, phi \)([^\n]*?) \+\n[^;]*\) \* 0\.2;/, (_, from, to) => `${LOOKS}shadow = 0.0;\nfor ( int i = 0; i < looks; i ++ ) shadow += ${from}vogelDiskSample( i, looks, phi )${to};\nshadow /= float( looks );`)
+  // a lamp's
+  .replace(/for \( int i = 0; i < 5; i \+\+ \) \{(\s*vec2 offset = vogelDiskSample\( i, )5(, phi \);[^}]*\})\s*shadow \*= 0\.2;/, (_, from, to) => `${LOOKS}for ( int i = 0; i < looks; i ++ ) {${from}looks${to}\nshadow /= float( looks );`)
+
+
+// A bulb in a shade is not a bare point: most of it leaves above and below, what comes through the cloth is soft, and
+// near the shade it is as broad as the shade itself. The light says which it is by a decay a hair over two.
+// Written without a power function or a branch, so it costs no more than the plain light it replaces.
+T.ShaderChunk.lights_pars_begin = T.ShaderChunk.lights_pars_begin.replace(
+  /light\.color \*= getDistanceAttenuation\( lightDistance, pointLight\.distance, pointLight\.decay \);/,
+  `float near = lightDistance * lightDistance, rise = dot( light.direction, viewMatrix[ 1 ].xyz ), reach = near / max( pointLight.distance * pointLight.distance, 0.0001 );
+		float left = saturate( 1.0 - reach * reach * step( 0.001, pointLight.distance ) ), shaded = step( 2.0005, pointLight.decay );
+		light.color *= left * left / max( mix( lightDistance * sqrt( lightDistance ), near, saturate( pointLight.decay * 2.0 - 3.0 ) ) + 0.26 * shaded, 0.01 );
+		light.color *= mix( 1.0, mix( 0.66 + rise * rise * ( 0.7 + 0.1 * rise ), clamp( 0.18 + 1.3 * rise, 0.07, 1.2 ), step( 2.003, pointLight.decay ) ), shaded );`,
+)
 
 // [INVENTED] Places for the life glimpses. A scene is data (presets.js); this file builds its shell,
 // light and people, and asks keepsakes.js, fixtures.js and outdoors.js for everything that stands in it.
@@ -44,6 +74,7 @@ function clear(scene, cast) {
     if (o.userData.shared) return
     if (o.isMesh && o.geometry !== plane) o.geometry.dispose()
     if (o.isLight) o.dispose?.()
+    o.userData.outlook?.dispose()
     o.children.forEach(drop)
   }
   drop(scene)
@@ -99,23 +130,30 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   sun.shadow.mapSize.set(2048, 2048)
   const reach = max(w, d) * 0.62 + (outside ? 5 : 1.2)
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 48 })
+  if (!outside) {
+    // Only what lands in the room needs a shadow: the picture is cut to the room as the sun sees it, so its points are far smaller.
+    const seen = new T.Box3(),
+      turn = new T.Matrix4().lookAt(sun.position, sun.target.position, new T.Vector3(0, 1, 0)).setPosition(sun.position).invert()
+    for (const x of [-1, 1]) for (const y of [0, h]) for (const z of [-1, 1]) seen.expandByPoint(new T.Vector3(x * (w / 2 + 0.25), y, z * (d / 2 + 0.25)).applyMatrix4(turn))
+    Object.assign(sun.shadow.camera, { left: seen.min.x, right: seen.max.x, bottom: seen.min.y, top: seen.max.y })
+  }
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.02
-  sun.shadow.radius = 2.5
+  sun.shadow.radius = outside ? 1.7 : 5 // out of doors a narrow edge: a wide one breaks into dots along every slat
   scene.add(sun, sun.target)
   shadowed.push(sun)
 
   const castFrom = (l) => {
     l.castShadow = true
-    l.shadow.mapSize.set(512, 512)
+    l.shadow.mapSize.set(1024, 1024)
     l.shadow.camera.near = 0.06
-    l.shadow.bias = -0.005
+    l.shadow.bias = -0.0005 // depth here is not even: ten times this left a hand's breadth of light, and more, between shoes and shadow
     l.shadow.normalBias = 0.045
-    l.shadow.radius = 4
+    l.shadow.radius = 8
     shadowed.push(l)
   }
-  const lamp = (x, y, z, { colour = 0xffc98a, power = 9, range = 9, key = false, pure = false } = {}) => {
-    const l = new T.PointLight(new T.Color(colour).lerp(new T.Color(0xffffff), pure ? 0 : 0.22), power * sky.lamp, range, 2)
+  const lamp = (x, y, z, { colour = 0xffc98a, power = 9, range = 9, key = false, pure = false, shade = 0 } = {}) => {
+    const l = new T.PointLight(new T.Color(colour).lerp(new T.Color(0xffffff), pure ? 0 : 0.22), power * sky.lamp, range, 2 + shade * 0.002)
     l.position.set(x, y, z)
     scene.add(l)
     lamps.push(l)
@@ -140,7 +178,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   } else {
     const kinds = {
       parquet: () => surface('plank', { u: w / 2.6, v: d / 2.6, rough: 0.8, tint: new T.Color(desc.wall).lerp(new T.Color(0xffffff), 0.62).multiplyScalar(0.92) }),
-      tile: () => (clinical ? surface('lino', { plain: true, u: w / 1.6, v: d / 1.6, tint: 0xb9c3bd, rough: 0.62, normal: 0.35 }) : surface('tile', { u: w / 1.5, v: d / 1.5, rough: 0.8 })),
+      tile: () => (clinical ? surface('lino', { plain: true, u: w / 1.6, v: d / 1.6, tint: new T.Color(0xb9c3bd).lerp(new T.Color(desc.lower ?? 0xb9c3bd), 0.4), rough: 0.62, normal: 0.35 }) : surface('tile', { u: w / 1.5, v: d / 1.5, rough: 0.8 })),
       carpet: () => surface('wool', { plain: true, u: w * 1.1, v: d * 1.1, tint: new T.Color(desc.wall).multiplyScalar(0.55), rough: 1.2 }),
     }
     floor = add(plane, (kinds[desc.floor] ?? kinds.parquet)(), 0, 0, 0, w, d, 1)
@@ -150,7 +188,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   const way = desc.door ?? desc.entry
   const openings = desc.props.filter((p) => p[0] === 'window' && !outside)
   const paintWall = (u, v) => surface('plaster', { u, v, tint: new T.Color(desc.wall).multiplyScalar(1.12), rough: 1.1, normal: 0.55 })
-  const lower = clinical ? surface('plaster', { plain: true, u: 4, v: 1, tint: new T.Color(desc.wall).multiply(new T.Color(0x9fbdb2)), rough: 0.6, normal: 0.3 }) : null
+  const lower = clinical ? surface('plaster', { plain: true, u: 4, v: 1, tint: desc.lower ? new T.Color(desc.lower) : new T.Color(desc.wall).multiply(new T.Color(0x9fbdb2)), rough: 0.6, normal: 0.3 }) : null
   if (!outside) {
     // A wall is a strip of panels with rectangular openings cut out: [centre, width, bottom, top].
     const wall = (length, holes, place) => {
@@ -180,15 +218,16 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
         const e = c - wide / 2,
           n = e - s
         if (n > 0.02) {
-          bar(trim, (s + e) / 2, 0.06, 0.008, n, 0.12, 0.018, g)
+          // Mouldings reach well into the plaster: their rounded backs face the sun outside, and a sliver of that shows as bright specks.
+          bar(trim, (s + e) / 2, 0.06, -0.003, n, 0.12, 0.04, g)
           if (lower) {
             add(new T.BoxGeometry(n, 1.0, 0.006), lower, (s + e) / 2, 0.62, 0.002, 1, 1, 1, 0, g)
-            bar(trim, (s + e) / 2, 1.13, 0.012, n, 0.07, 0.024, g)
+            bar(trim, (s + e) / 2, 1.13, 0.002, n, 0.07, 0.044, g)
           }
         }
         s = c + wide / 2
       }
-      bar(trim, 0, h - 0.045, 0.02, length, 0.09, 0.05, g, 0.02)
+      bar(trim, 0, h - 0.045, 0.0025, length, 0.09, 0.085, g, 0.02)
       place(g)
       walls.add(g)
     }
@@ -203,7 +242,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     const ceiling = shield(add(new T.BoxGeometry(w + 0.3, 0.1, d + 0.3), surface('plaster', { plain: true, u: w / 2.4, v: d / 2.4, tint: 0xf2eee4, rough: 1.1, normal: 0.3 }), 0, h + 0.042, 0, 1, 1, 1, 0, walls))
     ceiling.receiveShadow = true
     // Corners are closed on the inside, so no hairline of daylight shows between two walls.
-    for (const x of [-1, 1]) for (const z of [-1, 1]) add(new T.BoxGeometry(0.03, h, 0.03), paintWall(0.1, 1), x * (w / 2 - 0.004), h / 2, z * (d / 2 - 0.004), 1, 1, 1, 0, walls).castShadow = false
+    for (const x of [-1, 1]) for (const z of [-1, 1]) add(new T.BoxGeometry(0.03, h, 0.03), paintWall(0.1, 1), x * (w / 2 + 0.011), h / 2, z * (d / 2 + 0.011), 1, 1, 1, 0, walls).castShadow = false
     if (kitchen) {
       // A tiled splashback behind the counters.
       const run = desc.props.filter((p) => ['counter', 'sink', 'stove'].includes(p[0]))
@@ -234,7 +273,8 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     for (const y of [0.93, 2.11]) bar(trim, x, y, z - 0.09, 1.5, 0.06, 0.06, walls)
     bar(trim, x, 1.52, z - 0.09, 0.05, 1.2, 0.05, walls)
     for (const s of [-1, 1]) bar(trim, x + s * 0.36, 1.72, z - 0.09, 0.7, 0.026, 0.03, walls)
-    bar(trim, x, 0.885, z + 0.05, 1.68, 0.035, 0.26, walls, 0.012)
+    // The sill lies full in the sun and things are read on it, so its paint is a shade deeper.
+    bar(surface('oak', { plain: true, tint: 0xc4bcab, rough: 0.85, u: 2, v: 0.3, normal: 0.3 }), x, 0.885, z + 0.05, 1.68, 0.035, 0.26, walls, 0.012)
     const glass = add(plane, new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.03, metalness: 0, clearcoat: 1, depthWrite: false }), x, 1.52, z - 0.09, 1.42, 1.18, 1, 0, walls)
     glass.castShadow = glass.receiveShadow = false
     // The sky itself lights the room through the opening.
@@ -246,17 +286,19 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     const cloth = surface('linen', { plain: true, u: 2, v: 3, tint: new T.Color(desc.wall).lerp(new T.Color(0xfff6e6), 0.7), side: T.DoubleSide, emissive: new T.Color(desc.light[0]), emissiveIntensity: 0.1 * sky.sky })
     bar(surface('oak', { tint: 0x6b4a34, u: 3, v: 0.2 }), x, 2.34, z + 0.1, 2.3, 0.026, 0.026, walls, 0.012)
     for (const side of [-1, 1]) {
-      const g = new T.PlaneGeometry(0.44, 1.62, 44, 14),
+      // Over a worktop the curtain is cut short, and ends above it instead of going through it.
+      const low = desc.props.some(([t, px, pz]) => /^(counter|sink)$/.test(t) && abs(px - x - side * 0.86) < 1.14 && abs(pz - z) < 0.7) ? 1.035 : 0.72, long = 2.34 - low
+      const g = new T.PlaneGeometry(0.44, long, 44, 14),
         a = g.attributes.position
       for (let i = 0; i < a.count; i++) {
         const u = a.getX(i) / 0.44 + 0.5,
-          v = a.getY(i) / 1.62 + 0.5
+          v = a.getY(i) / long + 0.5
         a.setZ(i, sin(u * PI * 9 + sin(v * 3) * 0.5) * (0.034 - 0.012 * v) + 0.012 * sin(u * 31 + v * 7))
         a.setX(i, a.getX(i) * (1.05 - 0.16 * sin(v * PI)))
       }
       g.computeVertexNormals()
       g.userData.rest = a.array.slice()
-      const c = add(g, cloth, x + side * 0.86, 1.53, z + 0.1, 1, 1, 1, 0, walls)
+      const c = add(g, cloth, x + side * 0.86, low + long / 2, z + 0.1, 1, 1, 1, 0, walls)
       c.userData.side = side
       curtains.push(c)
     }
@@ -316,8 +358,8 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
       continue
     }
     const c = { ...ctx, index, at: [x, z] }
-    const built = known[type]?.() ?? (outside && outdoor(type, c)) ?? null
-    const piece = built || fixture(type, c) || outdoor(type, c)
+    const built = known[type]?.() ?? (outside && (furnish(type, c) ?? outdoor(type, c))) ?? null
+    const piece = built || fixture(type, c) || furnish(type, c) || outdoor(type, c)
     if (type === 'frame') piece?.group.traverse((m) => (m.userData.hung = true))
     if (piece) piece.group.userData.prop = type
     if (piece) place(piece, x, z, ry, 0, ['frame', 'doorway'].includes(type) ? walls : scene)
@@ -346,11 +388,42 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
       else if (where === 'W') place(piece, -w / 2 + 0.004, u, PI / 2, 0, walls)
       else place(piece, u, d / 2 - 0.004, PI, 0, walls)
     }
+    // A side window shows the same streets or garden as the main one: painted once from the modelled view, a little
+    // further round, the first time the glass is drawn, which is while the room is being made ready.
+    const outlook = (pane, where) => {
+      const [across, up] = pane.material.userData.outlook,
+        seen = new T.WebGLRenderTarget(768, Math.round((768 * up) / across), { type: T.HalfFloatType, samples: 4 }),
+        from = new T.PerspectiveCamera(44, across / up, 0.3, 900)
+      from.position.set({ W: -1.2, E: 1.2, S: 0 }[where] ?? 0, 1.7, -d / 2 - 0.35)
+      from.rotation.y = { W: 0.42, E: -0.42, S: 0.75 }[where] ?? 0
+      from.updateMatrixWorld()
+      pane.material.map = seen.texture
+      pane.material.color.set(0xffffff)
+      pane.userData.outlook = seen
+      let painted = false
+      pane.onBeforeRender = (renderer) => {
+        if (painted) return
+        painted = true
+        const was = [renderer.getRenderTarget(), renderer.getActiveCubeFace(), renderer.getActiveMipmapLevel()],
+          shadows = renderer.shadowMap.autoUpdate,
+          shown = []
+        const show = (o, on) => (shown.push([o, o.visible]), (o.visible = on))
+        for (const o of scene.children) if (!o.isLight) show(o, o === view || o === dome.mesh)
+        view.traverse((o) => show(o, true))
+        renderer.shadowMap.autoUpdate = false
+        renderer.setRenderTarget(seen)
+        renderer.clear()
+        renderer.render(scene, from)
+        renderer.setRenderTarget(...was)
+        renderer.shadowMap.autoUpdate = shadows
+        for (const [o, on] of shown.reverse()) o.visible = on
+      }
+    }
     // What this person hung there themselves (walls.js) comes first; the plain fittings find room beside it.
     const own = wallwork(ctx, (where, { group }) => {
       group.position.set(...{ N: [0, 0, -d / 2 + 0.002], S: [0, 0, d / 2 - 0.002], E: [w / 2 - 0.002, 0, 0], W: [-w / 2 + 0.002, 0, 0] }[where])
       group.rotation.y = { N: 0, S: PI, E: -PI / 2, W: PI / 2 }[where]
-      group.traverse((m) => (m.userData.hung = true))
+      group.traverse((m) => ((m.userData.hung = true), m.material?.userData.outlook && outlook(m, where)))
       group.userData.prop = 'wall ' + where
       walls.add(group)
     })
@@ -389,6 +462,29 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     if (light) place(light, 0, 0, 0)
     if (!lamps.length) lamp(0, h - 0.35, 0, { colour: 0xffe2c0, power: 12, range: 12, key: true })
   }
+  // What stands on a table, a shelf or a bed darkens it a little: closely round its foot, faintly under the whole of it.
+  const under = (g) => {
+    g.updateMatrixWorld(true)
+    const near = [9e9, -9e9, 9e9, -9e9], wide = [9e9, -9e9, 9e9, -9e9], v = new T.Vector3(), put = (b, p) => ((b[0] = Math.min(b[0], p.x)), (b[1] = max(b[1], p.x)), (b[2] = Math.min(b[2], p.z)), (b[3] = max(b[3], p.z)))
+    let top = 0, low = 0
+    const y = g.position.y
+    g.traverse((m) => {
+      if (!m.isMesh || m.isSkinnedMesh || m.material.isMeshBasicMaterial) return
+      const p = m.geometry.attributes.position, step = max(1, Math.floor(p.count / 900))
+      for (let i = 0; i < p.count; i += 1 + Math.floor(((i * 0.618) % 1) * 2 * (step - 1))) (v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld), (top = max(top, v.y - y)), (low = Math.min(low, v.y - y)), v.y < y + 0.012 && put(near, v), put(wide, v))
+    })
+    // What hangs, or leans with its foot lower down, rests on nothing here.
+    if (y < 0.1 || low < -0.02 || near[1] <= near[0] || wide[1] - wide[0] > 0.8 || top < 0.003) return null
+    const k = new Kit('under'), free = { min: { x: -99, z: -99 }, max: { x: 99, z: 99 } }
+    restOn(k, near, 0.012 + Math.min(0.026, top * 0.6), y, free, 0)
+    if (top > 0.03) restOn(k, wide, 0.03 + Math.min(0.4, top) * 0.22, y, free, 0.5)
+    const { group } = k.done()
+    group.userData.from = g.position.clone()
+    group.traverse((m) => m.isMesh && ((m.material = restingUnder()), (m.renderOrder = 1), (m.castShadow = m.receiveShadow = false)))
+    g.traverse((m) => m.isMesh && !m.material.transparent && !m.renderOrder && (m.renderOrder = 2))
+    scene.add(group)
+    return group
+  }
   for (const t of desc.things) {
     yield 'thing ' + t.id
     if (t.make === 'bread') yield* bakeCrust()
@@ -424,7 +520,8 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
       blockers.push([x - 0.24, z - 1.09, x + 0.24, z + 0.04])
     }
     g.userData.keepsake = true
-    things.push({ ...t, group: g, then, ring, home: g.position.clone(), facing: g.rotation.y, lean: g.rotation.x, roll: g.rotation.z, seen: false })
+    const mark = under(g)
+    things.push({ ...t, group: g, then, ring, mark, home: g.position.clone(), facing: g.rotation.y, lean: g.rotation.x, roll: g.rotation.z, seen: false })
   }
 
   // ---------- people ----------
@@ -436,7 +533,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   }
   for (const who of desc.people ?? []) {
     yield 'person'
-    const f = figure({ ...who.look, height: tall(who.look.age), turns: true })
+    const f = figure({ ...who.look, height: who.look.height ?? tall(who.look.age), turns: true })
     let [px, pz] = who.at,
       face = who.face ?? 0
     if (who.pose === 'sit') {
@@ -507,8 +604,9 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
       g.add(leaf)
     }
     if (!outside) {
-      for (const s of [-1, 1]) bar(trim, s * 0.51, 1.05, 0.0, 0.09, 2.12, 0.18, g)
-      bar(trim, 0, 2.12, 0.0, 1.11, 0.09, 0.18, g)
+      const casing = surface('oak', { plain: true, tint: 0xcbc3b3, rough: 0.95, u: 2, v: 0.3, normal: 0.3 })
+      for (const s of [-1, 1]) bar(casing, s * 0.51, 1.05, 0.0, 0.09, 2.12, 0.18, g)
+      bar(casing, 0, 2.12, 0.0, 1.11, 0.09, 0.18, g)
       // The passage: floor, side walls and a warm lamp out of sight.
       const hall = paintWall(1, 1)
       add(new T.BoxGeometry(2.6, 0.04, 2.4), surface('plank', { u: 1.2, v: 1.2 }), 0, -0.02, -1.34, 1, 1, 1, 0, g)
@@ -526,21 +624,54 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
       g.add(leaf)
       leaf.add(doorLeaf(ctx))
     }
-    const at = g.localToWorld(new T.Vector3(0, 0, 0).setY(1.9).setZ(balcony ? 0.4 : -1.1))
+    const at = g.localToWorld(new T.Vector3(0, 0, 0).setY(1.9).setZ(balcony ? 0.4 : outside ? -1.1 : -1.65)) // well inside the passage, so the frame is lit softly and not burnt out
     const glow = lamp(at.x, 1.95, at.z, { colour: 0xffc68a, power: outside ? 4 : 9, range: 5 })
-    glow.intensity = outside ? 3 : desc.door ? 8 : 0.01
+    glow.intensity = outside ? 3 : desc.door ? (behind(ctx) === 'father' ? 3.2 : clinical && desc.sky === 'night' ? 2.6 : 8) : 0.01 // his father's lamp is turned low
     door = { x, z, light: glow, base: glow.intensity }
   }
 
-  // Soft contact under each footprint, beneath what depth shading can reach.
-  const blob = new T.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, opacity: outside ? 0.3 : 0.42, color: 0x000000 })
-  for (const [a, b, c, e] of blockers) {
-    const s = new T.Mesh(plane, blob)
-    s.position.set((a + c) / 2, 0.006, (b + e) / 2)
-    s.scale.set((c - a) * 1.5 + 0.2, (e - b) * 1.5 + 0.2, 1)
-    s.rotation.x = -PI / 2
-    s.renderOrder = 1
-    scene.add(s)
+  // Everything that stands on the floor darkens it: closely under each foot, faintly under the whole piece. One picture
+  // of the floor, drawn once from what stands there, laid over it as a single sheet.
+  const turf = outside && desc.floor === 'turf',
+    pressed = []
+  if (turf || balcony) {
+    const blob = new T.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, opacity: 0.3, color: 0x000000 })
+    for (const [a, b, c, e] of blockers) {
+      const s = new T.Mesh(plane, blob)
+      s.position.set((a + c) / 2, 0.006, (b + e) / 2)
+      s.scale.set((c - a) * 1.5 + 0.2, (e - b) * 1.5 + 0.2, 1)
+      s.rotation.x = -PI / 2
+      s.renderOrder = 1
+      scene.add(s)
+    }
+  } else {
+    const bodies = new Set(cast.map((p) => p.figure.root)),
+      stands = [...scene.children, ...walls.children].filter((o) => !o.isLight && o !== walls && o !== floor && o !== view && o !== dome.mesh && !bodies.has(o) && !['rug', 'pendant'].includes(o.userData.prop)),
+      shade = yield* footprints(stands, w + (outside ? 1.6 : 0), d + (outside ? 1.6 : 0))
+    const sheet = new T.Mesh(new T.PlaneGeometry(w + (outside ? 1.6 : 0), d + (outside ? 1.6 : 0)).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, opacity: outside ? 0.8 : 1 }))
+    sheet.position.y = outside ? 0.012 : 0.0195 // just over the rugs
+    sheet.renderOrder = 1
+    scene.add(sheet)
+    pressed.push(shade, sheet.material)
+  }
+  // A hanging lamp lays its light in a round on the table under it and, wider and fainter, on the floor. What is there
+  // already is multiplied, so shadows stay shadows.
+  const pools = []
+  for (const [type, x, z] of desc.props) {
+    if (type !== 'pendant') continue
+    const round = (across, deep, y, reach, strength, px, pz, ry, flat = 0) => {
+      const g = new T.PlaneGeometry(across, deep).rotateX(-PI / 2).rotateY(ry).translate(px - x, 0, pz - z),
+        at = g.attributes.position
+      for (let i = 0; i < 4; i++) g.attributes.uv.setXY(i, 0.5 + at.getX(i) / reach / 2, 0.5 + at.getZ(i) / reach / 2)
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: pool(flat), color: new T.Color(0xffd9a4).multiplyScalar(strength), transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }))
+      m.position.set(x, y, z)
+      m.renderOrder = 2
+      scene.add(m)
+      pools.push(m.material)
+    }
+    const bright = { day: 0.55, dawn: 0.75, dusk: 0.95, night: 1.2 }[desc.sky]
+    round(3.4, 3.4, 0.021, 1.7, bright * 1.15, x, z, 0, 0.42)
+    for (const [t, tx, tz, ry = 0] of desc.props) if (t === 'table' && Math.hypot(tx - x, tz - z) < 0.9) round(1.48, 0.84, 0.8025, 0.95, bright, tx, tz, ry)
   }
   yield 'people'
   // Near things first, then what lies beyond the walls, then sky: the far view is only shaded where it shows.
@@ -575,6 +706,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     subject = shift === 'lamp' ? lamps[0].userData.body : shift && scene.children.find((o) => o.userData.prop === shift),
     own = shift && lamps.find((l) => l.userData.body === subject),
     burning = own?.intensity
+  if (subject && subject.userData.prop === 'pendant') for (const m of pools) embers.push([m, m.color, m.color.clone()])
   subject?.traverse((m) => {
     if (!m.isMesh || !(m.material.isMeshBasicMaterial || m.material.emissiveMap || m.material.userData.asleep)) return
     m.material = m.material.clone()
@@ -588,6 +720,8 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   }
   const swings = []
   scene.traverse((m) => m.userData.swing && swings.push(m))
+  const runs = []
+  scene.traverse((m) => m.userData.runs && runs.push(m))
   for (const l of shadowed) l.shadow.autoUpdate = false
   const bounds = balcony ? [-w / 2 + 0.35, -d / 2 + 0.35, w / 2 - 0.35, d / 2 - 0.3] : outside ? [way?.[0] < 0 ? -w / 2 : -w / 2 - 6, -d / 2, way?.[0] > 0 ? w / 2 : w / 2 + 6, d / 2 + 6] : [-w / 2 + 0.3, -d / 2 + 0.3, w / 2 - 0.3, d / 2 - 0.3]
   function free(x, z, r = 0.24) {
@@ -595,19 +729,21 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     for (const [a, b, c, e] of blockers) if (x > a - r && x < c + r && z > b - r && z < e + r) return false
     return true
   }
-  /** The direction to step in to get round the furniture, as near to (gx, gz) as the floor allows; null when already there. */
-  function wayRound(x, z, gx, gz) {
+  /** The direction to step in to get round the furniture, as near to (gx, gz) as the floor allows; null when already there.
+   *  `shun`: a round place [x, z, r] to keep out of. */
+  function wayRound(x, z, gx, gz, shun) {
     const c = 0.15,
       nx = Math.ceil((bounds[2] - bounds[0]) / c) + 1,
       nz = Math.ceil((bounds[3] - bounds[1]) / c) + 1,
       px = (i) => bounds[0] + (i % nx) * c,
       pz = (i) => bounds[1] + Math.floor(i / nx) * c,
+      open = (x, z) => free(x, z) && !(shun && Math.hypot(x - shun[0], z - shun[1]) < shun[2]),
       from = new Int32Array(nx * nz).fill(-1)
     // From the nearest open spot: between two grid points one may stand where neither is free.
     let start = -1, best = 0.3
     for (let i = 0; i < nx * nz; i++) {
       const far = Math.hypot(px(i) - x, pz(i) - z)
-      if (far < best && free(px(i), pz(i))) (best = far), (start = i)
+      if (far < best && open(px(i), pz(i))) (best = far), (start = i)
     }
     if (start < 0) return null
     const queue = [start]
@@ -619,7 +755,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
         col = i % nx
       if (far < near - 0.01) (near = far), (end = i)
       for (const j of [col > 0 ? i - 1 : -1, col < nx - 1 ? i + 1 : -1, i - nx, i + nx])
-        if (j >= 0 && j < nx * nz && from[j] < 0 && free(px(j), pz(j))) (from[j] = i), queue.push(j)
+        if (j >= 0 && j < nx * nz && from[j] < 0 && open(px(j), pz(j))) (from[j] = i), queue.push(j)
     }
     if (near > Math.hypot(x - gx, z - gz) - 0.12) return null
     const path = [end]
@@ -643,9 +779,12 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
     if (view.userData.time) view.userData.time.value = gentle ? 0 : t
     if (dome.mesh.userData.time) dome.mesh.userData.time.value = gentle ? 0 : t
     for (const s of swings) s.rotation.z = sin(t * 3.1) * 0.42
+    // A wound watch moves in small beats, five to the second.
+    for (const s of runs) s.rotation.y = -((Math.floor(t * 5) / 5 + 17) / 60) * PI * 2
     for (const p of cast) p.figure.update(t, eye, dt)
     if (door && desc.door) door.light.intensity = door.base * (1 + 0.1 * sin(t * 1.1))
     if (opening && hinge) hinge.rotation.y += ((outside ? 1.3 : 1.75) - hinge.rotation.y) * Math.min(1, dt * 2.2)
+    for (const th of things) if (th.mark && (th.mark.visible = th.group.visible && th.group.position.distanceToSquared(th.home) < 1e-4)) th.mark.position.subVectors(th.home, th.mark.userData.from)
     for (const th of things) th.ring.material.opacity = th.seen ? 0 : th === goal ? 0.75 + (gentle ? 0 : 0.25 * sin(t * 1.8)) : (0.3 + 0.2 * sin(t * 1.8)) * T.MathUtils.smoothstep(3.2 - Math.hypot(eye.x - th.home.x, eye.z - th.home.z), 0, 1.4)
     // People breathe and curtains stir, so shadows refresh in turn rather than all at once.
     // The lamp's cube of shadows costs most, so it takes the longer turn.
@@ -654,7 +793,7 @@ function* raise(scene, cast, desc, { gentle = false, life = '' } = {}) {
   }
   const dispose = () => {
     clear(scene, cast)
-    for (const [m] of embers) m.dispose()
+    for (const m of [...embers.map(([m]) => m), ...pools, ...pressed]) m.dispose()
   }
   const lookAt = new T.Vector3(0, outside ? 1.7 : Math.min(1.5, h * 0.55), outside ? 1 : 0.2)
   return { scene, things, cast, door: desc.door ? door : null, openDoor: () => (opening = true), tuck, free, wayRound, update, burn, dispose, walls, sun, hemi, lamps, shadowed, bounds, size: desc.size, outside, dome, centre: lookAt, key: sky.key, bounce: outside ? { day: 0.34, dawn: 0.26, dusk: 0.24, night: 0.08 }[desc.sky] : 0.85, scenery: [view, ...(outside ? [floor] : [])], fill }
@@ -678,6 +817,119 @@ function coverlet(x, y, z, colour) {
   m.position.set(x, y, z + 0.3)
   m.castShadow = m.receiveShadow = true
   return m
+}
+/** Seen from above: how near the floor things come, as a soft dark picture w by d metres (the floor's own shape). */
+function* footprints(stands, w, d) {
+  const cell = 0.02,
+    nx = Math.ceil(w / cell),
+    nz = Math.ceil(d / cell),
+    near = new Float32Array(nx * nz),
+    wide = new Float32Array(nx * nz),
+    p = [0, 1, 2].map(() => new T.Vector3()),
+    box = new T.Box3()
+  const dot = (into, x, z, v) => {
+    const i = Math.floor((x + w / 2) / cell), j = Math.floor((z + d / 2) / cell)
+    if (i >= 0 && j >= 0 && i < nx && j < nz && into[j * nx + i] < v) into[j * nx + i] = v
+  }
+  const line = (into, a, b, v) => {
+    const n = Math.ceil(Math.max(abs(a[0] - b[0]), abs(a[1] - b[1])) / cell) + 1
+    for (let i = 0; i <= n; i++) dot(into, a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, v)
+  }
+  const fill = (into, a, b, c, v) => {
+    line(into, a, b, v), line(into, b, c, v), line(into, c, a, v)
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+    if (abs(area) < cell * cell) return
+    const x0 = Math.max(-w / 2, Math.min(a[0], b[0], c[0])), x1 = Math.min(w / 2, Math.max(a[0], b[0], c[0])),
+      z0 = Math.max(-d / 2, Math.min(a[1], b[1], c[1])), z1 = Math.min(d / 2, Math.max(a[1], b[1], c[1]))
+    for (let z = z0; z <= z1; z += cell)
+      for (let x = x0; x <= x1; x += cell) {
+        const s = ((b[0] - x) * (c[1] - z) - (c[0] - x) * (b[1] - z)) / area,
+          t = ((c[0] - x) * (a[1] - z) - (a[0] - x) * (c[1] - z)) / area
+        if (s >= 0 && t >= 0 && s + t <= 1) dot(into, x, z, v)
+      }
+  }
+  const LOW = 0.05, HIGH = 0.95
+  for (const o of stands) {
+    o.updateWorldMatrix(true, true)
+    const meshes = []
+    o.traverse((m) => m.isMesh && !m.isSkinnedMesh && !m.isInstancedMesh && m.geometry.attributes.position && !(m.material.transparent && (m.material.opacity < 0.95 || m.material === resting())) && meshes.push(m))
+    for (const m of meshes) {
+      const at = m.geometry.attributes.position, index = m.geometry.index, n = index ? index.count : at.count
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)
+      if (box.min.y > HIGH || box.max.y < 0.03) continue
+      for (let i = 0; i < n; i += 3) {
+        if (i % 9000 === 8997) yield 'footprint' // a room merged into one piece is still drawn in short steps
+        for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld)
+        const lo = Math.min(p[0].y, p[1].y, p[2].y), hi = Math.max(p[0].y, p[1].y, p[2].y)
+        if (lo > HIGH || hi < -0.05) continue
+        const flat = p.map((v) => [v.x, v.z])
+        if (hi < HIGH) fill(wide, ...flat, 1 - (lo + hi) / 2 / 1.25)
+        if (lo > LOW) continue
+        if (hi <= LOW) { fill(near, ...flat, 1); continue }
+        // Only the part of it within reach of the floor.
+        const cut = []
+        for (let k = 0; k < 3; k++) {
+          const a = p[k], b = p[(k + 1) % 3]
+          if (a.y <= LOW) cut.push([a.x, a.z])
+          if (a.y <= LOW !== b.y <= LOW) { const t = (LOW - a.y) / (b.y - a.y); cut.push([a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]) }
+        }
+        for (let k = 1; k < cut.length; k++) line(near, cut[k - 1], cut[k], 1)
+      }
+      yield 'footprint'
+    }
+  }
+  const other = new Float32Array(nx * nz)
+  const blur = (from, to, r, step, along, across, over) => {
+    for (let j = 0; j < across; j++) {
+      let sum = 0
+      const at = (i) => (i < 0 || i >= along ? 0 : from[j * over + i * step])
+      for (let i = -r; i <= r; i++) sum += at(i)
+      for (let i = 0; i < along; i++) (to[j * over + i * step] = sum / (2 * r + 1)), (sum += at(i + r + 1) - at(i - r))
+    }
+  }
+  const soften = (f, r) => { for (let i = 0; i < 3; i++) blur(f, other, r, 1, nx, nz, nx), blur(other, f, r, nx, nz, nx, 1) }
+  // A thin leg keeps its full dark under it: what blurring takes from a small spot is given back.
+  // A broad foot does not need it: round a lamp's base it would draw a black ring.
+  const thin = near.slice()
+  soften(thin, 1)
+  yield 'footprint'
+  soften(near, 4)
+  yield 'footprint'
+  soften(wide, 7)
+  yield 'footprint'
+  const data = new Uint8Array(nx * nz * 4)
+  let q = 9
+  for (let i = 0; i < nx * nz; i++) {
+    q = (q * 16807) % 2147483647 // scattered by half a step, so that the shade fades without rings
+    // The picture's first row is the near edge of the floor.
+    data[((nz - 1 - Math.floor(i / nx)) * nx + (i % nx)) * 4 + 3] = Math.min(255, 255 * (1 - (1 - 0.82 * (1 - Math.exp(-3 * thin[i])) * Math.max(0, 1 - 3 * near[i])) * (1 - 0.42 * (1 - Math.exp(-4 * near[i]))) * (1 - 0.85 * wide[i])) + q / 2147483647)
+  }
+  const t = new T.DataTexture(data, nx, nz)
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 4
+  t.flipY = false
+  t.needsUpdate = true
+  return t
+}
+const beams = {}
+/** The round of light under a hanging lamp: full in the middle, gone at the rim, without rings. */
+function pool(flat) {
+  if (beams[flat]) return beams[flat]
+  const n = 128, data = new Uint8Array(n * n * 4)
+  let q = 5
+  for (let i = 0; i < n * n; i++) {
+    q = (q * 16807) % 2147483647
+    const r = Math.max(0, Math.min(1, Math.hypot((i % n) - 63.5, Math.floor(i / n) - 63.5) / 62) - flat) / (1 - flat),
+      v = Math.min(255, 254 * (1 - r * r * (3 - 2 * r)) ** 1.35 + q / 2147483647)
+    data.set([v, v, v, 255], i * 4)
+  }
+  const beam = (beams[flat] = new T.DataTexture(data, n, n))
+  beam.magFilter = beam.minFilter = T.LinearFilter
+  beam.needsUpdate = true
+  return beam
 }
 let soft
 function contact() {

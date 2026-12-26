@@ -416,7 +416,8 @@ const soil = once(() => {
 
 // ---------- places: one set of uniforms per scene, shared by all its materials ----------
 const LAMPS = 44,
-  MIRRORS = 26
+  MIRRORS = 26,
+  CARS_MAX = 12
 const PALETTE = {
   //      zenith            middle            sunward horizon   far horizon       lit cloud         shaded cloud      cover
   day: [[0.06, 0.165, 0.5], [0.2, 0.41, 0.83], [0.86, 0.9, 0.94], [0.66, 0.79, 0.95], [1.5, 1.42, 1.3], [0.36, 0.43, 0.56], 0.52],
@@ -450,6 +451,8 @@ function place(sky) {
       uLow: { value: horizon(sky) },
       uFade: { value: new T.Vector2(1e4, 1e5) },
       uWet: { value: 0 },
+      uCar: { value: fill(CARS_MAX) },
+      uCarn: { value: 0 },
       time: clock,
       sway,
     },
@@ -472,7 +475,7 @@ uniform vec4 uL[${LAMPS}];uniform int uLn;uniform vec3 uWarm,uSun,uSunC;
 vec3 street(vec3 P,vec3 N,float wrap){float s=0.;for(int i=0;i<uLn;i++){vec3 d=uL[i].xyz-P;float r=dot(d,d);if(r>420.)continue;float k=1.-r*r/176400.;s+=uL[i].w*k*k*max((dot(N,d)*inversesqrt(r)+wrap)/(1.+wrap),0.)/(r+4.);}
 return uWarm*s+uSunC*max((dot(N,uSun)+wrap)/(1.+wrap),0.);}`
 const COMMON = `
-uniform vec4 uR[${MIRRORS}];uniform int uRn;uniform vec3 uTop,uLow;uniform vec2 uFade;uniform float uWet,time;varying vec3 vW;`
+uniform vec4 uR[${MIRRORS}];uniform int uRn;uniform vec4 uCar[${CARS_MAX}];uniform int uCarn;uniform vec3 uTop,uLow;uniform vec2 uFade;uniform float uWet,time;varying vec3 vW;`
 /** Adds analytic lamps, wind, translucency, ground stains and puddles to a standard material. */
 function outside(material, P, { leaf = 0, wind = 0, wet = false, stain = 0, field = '' } = {}) {
   material.onBeforeCompile = (s) => {
@@ -516,9 +519,11 @@ function outside(material, P, { leaf = 0, wind = 0, wet = false, stain = 0, fiel
     if (field) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + field)
     if (wet)
       f = f
-        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pool=uWet*smoothstep(.53,.62,texture2D(uNoise,vW.xz*.052+.31).r*.8+texture2D(uNoise,vW.xz*.21).r*.22);diffuseColor.rgb*=1.-.45*uWet-.25*pool;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat under=1.,shut=1e4,hid=0.;vec3 look=reflect(normalize(vW-cameraPosition),vec3(0.,1.,0.));if(uWet>0.)for(int i=0;i<uCarn;i++){vec2 c=vW.xz-uCar[i].xy,h=uCar[i].zw;vec2 q=abs(c)-h;float e=length(max(q,0.))+min(max(q.x,q.y),0.);under*=mix(.06,1.,smoothstep(-.42,.3,e));vec2 k=1./(abs(look.xz)+1e-4),n=-c*sign(look.xz+1e-6)*k-h*k,f=n+2.*h*k;float t0=max(max(n.x,n.y),0.),t1=min(f.x,f.y);float a=smoothstep(0.,1.6,t1-t0)*(1.-smoothstep(.7,1.5,look.y*t0));if(a>hid){hid=a;shut=t0;}}float pool=0.;if(uWet>0.)pool=uWet*smoothstep(.53,.62,texture2D(uNoise,vW.xz*.052+.31).r*.8+texture2D(uNoise,vW.xz*.21).r*.22);diffuseColor.rgb*=(1.-.45*uWet-.25*pool)*under;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.36,uWet*.85),.07,pool);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,pool*.96+uWet*.35));')
+    // Leaves are no mirrors: a low sun behind them must not turn them white.
+    if (leaf) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.2;material.specularColorBlended*=.2;material.specularF90=.12;')
     f = f.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -531,8 +536,8 @@ function outside(material, P, { leaf = 0, wind = 0, wet = false, stain = 0, fiel
       #endif` : ''}
       ${wet ? `
       if(uWet>0.){vec3 V=normalize(vW-cameraPosition);vec3 R=reflect(V,normalize(mix(N,vec3(0.,1.,0.),.8)));float rough=mix(.022,.0025,pool),s=0.;
-      for(int i=0;i<uRn;i++){vec3 d=uR[i].xyz-vW;float b=dot(d,R);if(b<=0.)continue;vec3 o=d-R*b;float up=o.y;o.y=0.;float w=.05+b*b*rough;s+=uR[i].w*exp(-(dot(o,o)*3.4+up*up*.12)/w)*(.3+.7*pool)/(1.+w*.3);}
-      float fr=.05+.95*pow(1.-max(dot(-V,vec3(0.,1.,0.)),0.),4.);s*=fr*uWet*1.5;totalEmissiveRadiance+=vec3(1.,.66,.32)*1.7*s/(1.+s)+uLow*fr*uWet*(.35+.5*pool);}` : ''}}`,
+      for(int i=0;i<uRn;i++){vec3 d=uR[i].xyz-vW;float b=dot(d,R);if(b<=0.)continue;vec3 o=d-R*b;float up=o.y;o.y=0.;float w=.05+b*b*rough;s+=(b>shut+1.?1.-hid:1.)*uR[i].w*exp(-(dot(o,o)*3.4+up*up*.12)/w)*(.3+.7*pool)/(1.+w*.3);}
+      float fr=.05+.95*pow(1.-max(dot(-V,vec3(0.,1.,0.)),0.),4.);s*=fr*uWet*1.5*under;totalEmissiveRadiance+=vec3(1.,.66,.32)*1.7*s/(1.+s)+uLow*fr*uWet*(.35+.5*pool)*under*(1.-.6*hid);}` : ''}}`,
     )
     // Ground dissolves into the air before its edge can show.
     if (field || wet || stain) f = f.replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(uFade.x,uFade.y,length(vW.xz)));\n#endif')
@@ -547,7 +552,8 @@ const DAMP = (k) => `{float a=texture2D(uNoise,vW.xz*.31+vW.y*.27).r;diffuseColo
 const KINDS = {
   brick: (P) => outside(surface('brick', { u: 0.62, vertexColors: true, normal: 1.2 }), P, { field: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2)))*vec3(1.55,1.28,1.05),.5)*.92;' + DAMP(0.35) }),
   render: (P) => outside(onlyRelief('plaster', 0.5, { rough: 1 }), P, { stain: 0.22 }),
-  roof: (P) => outside(standard({ map: tiled(roofing().map.clone(), 0.42), normalMap: tiled(roofing().normalMap.clone(), 0.42), roughness: 0.82 }), P, { stain: 0.4 }),
+  // Fired clay hardly shines: with an ordinary gloss, a low sun behind the houses turned one side of a hipped roof white.
+  roof: (P) => outside(new T.MeshPhysicalMaterial({ vertexColors: true, map: tiled(roofing().map.clone(), 0.42), normalMap: tiled(roofing().normalMap.clone(), 0.42), roughness: 0.92, specularIntensity: 0.15 }), P, { stain: 0.4 }),
   paint: (P) => outside(standard({ roughness: 0.55 }), P),
   gloss: (P) => outside(standard({ roughness: 0.22, metalness: 0.25 }), P),
   metal: (P) => outside(standard({ roughness: 0.42, metalness: 0.65 }), P),
@@ -578,48 +584,8 @@ const KINDS = {
     return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   },
   window: (P) => interior(P),
-  veil: () => veil(),
 }
 const material = (P, k) => (P.made[k] ??= KINDS[k](P))
-
-// ---------- one's own house, once its walls have thinned ----------
-// One draw, no depth written, colours close to each other: whatever order the panes come in, nothing sorts wrongly.
-// aFlex says what a piece is: 0 brick, a quarter plain render, 1 tiles, 2 a frame, an eave or a rail, 3 a window pane.
-function veil() {
-  return new T.ShaderMaterial({
-    fog: true,
-    transparent: true,
-    depthWrite: false,
-    side: T.DoubleSide,
-    forceSinglePass: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), uShow: { value: 0 }, uHeart: { value: V3(0, 1.3, 0) } },
-    vertexShader: `attribute vec3 color;attribute float aFlex;varying vec3 vW,vN,vC;varying vec2 vUv;varying float vK;
-    #include <fog_pars_vertex>
-    void main(){vUv=uv;vC=color;vK=aFlex;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
-    #include <fog_vertex>
-    }`,
-    fragmentShader: `varying vec3 vW,vN,vC;varying vec2 vUv;varying float vK;uniform float uShow;uniform vec3 uHeart;
-    #include <common>
-    #include <fog_pars_fragment>
-    // Joints between bricks or tiles, softened to nothing before they could shimmer.
-    float joints(vec2 p,vec2 size,float w){vec2 q=p/size;q.x+=.5*mod(floor(q.y),2.);vec2 f=fwidth(p/size)+1e-4,e=abs(fract(q)-.5),l=smoothstep(.5-vec2(w)/size-f,vec2(.5),e);return max(.4*l.x*(1.-smoothstep(.1,.35,f.x)),l.y*(1.-smoothstep(.1,.35,f.y)));}
-    void main(){vec3 to=cameraPosition-vW;float far=length(to);vec3 V=to/far,N=normalize(vN);float side=dot(N,V),grazing=pow(1.-min(abs(side),1.),3.);
-    if(vK>1.5&&vK<2.5&&!gl_FrontFacing)discard;
-    // From close by, plain clear glass; the courses show only from across the garden.
-    float drawn=smoothstep(4.,13.,far);vec3 h=vW-uHeart;vec3 warm=vec3(.62,.34,.13)/(1.+.16*dot(h,h));float a;vec3 c;
-    if(vK<.5){float j=vK<.1?joints(vUv,vec2(.225,.075),.006)*drawn:0.;a=.05+.04*j+.2*grazing;c=vC*(vec3(.17,.2,.3)+warm)*(1.+1.2*j);}
-    else if(vK<1.5){float j=joints(vUv,vec2(.3,.29),.012)*drawn;a=.13+.07*j+.24*grazing;c=vC*(vec3(.3,.33,.46)+warm)*(1.+.7*j);}
-    else if(vK<2.5){a=.66;c=vC*(vec3(.15,.17,.24)*(.75+.35*N.y+.3*dot(N,vec3(-.52,.4,.36)))+warm*(.35+.3*max(dot(N,-normalize(h)),0.)));}
-    else{a=.05+.42*grazing;c=vec3(.13,.17,.28)+warm*.5;}
-    // Whoever passes through meets nothing: it clears before it is reached.
-    a*=uShow*smoothstep(.2,1.9,far);
-    gl_FragColor=vec4(c,a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-    }`,
-  })
-}
 
 // ---------- lived-in windows: a small room behind every pane, drawn by the shader ----------
 function interior(P) {
@@ -652,8 +618,12 @@ function interior(P) {
       if(kind>1.5&&kind<2.5){float s=bx(p.xy,vec2(0.,.62),vec2(hs.x*.8,.3));alb=mix(alb,vec3(.6,.62,.56)*(.8+.2*step(.04,abs(fract(p.x*1.6)-.5))),in_(s,aa));s=bx(p.xy,vec2(0.,-.86),vec2(hs.x*.8,.42));alb=mix(alb,vec3(.55,.5,.42),in_(s,aa));}
       if(kind>2.5){float s=bx(p.xy,vec2(side*.5,-.3),vec2(.42,1.));alb=mix(alb,vec3(1.25,1.05,.75),in_(s,aa));}
       alb*=.72+.28*smoothstep(-1.28,-.7,p.y);}
-    else if(t==ty){n=vec3(0.,-sign(d.y),0.);alb=d.y<0.?vec3(.4,.25,.14):vec3(.86,.8,.7);if(d.y<0.)alb=mix(alb,vec3(.5,.2,.14),in_(bx(p.xz,vec2(0.,-hs.z*.5),vec2(hs.x*.55,hs.z*.25)),.02));}
-    else{n=vec3(-sign(d.x),0.,0.);alb=wall*.94;}
+    else if(t==ty){n=vec3(0.,-sign(d.y),0.);alb=d.y<0.?vec3(.4,.25,.14)*(.78+.3*h1(floor(p.x*7.)+sd))*(.6+.4*smoothstep(0.,.05,abs(fract(p.x*7.)-.5)*-1.+.5)):vec3(.86,.8,.7);if(d.y<0.)alb=mix(alb,vec3(.5,.2,.14),in_(bx(p.xz,vec2(0.,-hs.z*.5),vec2(hs.x*.55,hs.z*.25)),.02));}
+    else{// A slanting look meets this wall: paper with a faint stripe, a picture, a door further in, a skirting.
+      n=vec3(-sign(d.x),0.,0.);vec2 s=vec2(-p.z,p.y);float sa=aa*2.;alb=wall*(.9+.06*step(.5,fract(s.x*5.))+.05*sin(s.x*3.+s.y*2.+sd));
+      float f=bx(s,vec2(.95+.2*h1(sd+31.),.34),vec2(.24,.3));alb=mix(alb,vec3(.17,.1,.055),in_(f,sa));alb=mix(alb,vec3(.8,.76,.66),in_(f+.03,sa));alb=mix(alb,mix(vec3(.3,.4,.36),vec3(.62,.46,.32),smoothstep(-.12,.14,s.y-.34+.07*sin(s.x*14.))),in_(f+.075,sa));
+      f=bx(s,vec2(hs.z*.5+.62,-.28),vec2(.42,1.));alb=mix(alb,vec3(.74,.68,.56),in_(f-.07,sa));alb=mix(alb,vec3(.42,.27,.16),in_(f,sa));f=min(bx(s,vec2(hs.z*.5+.62,.2),vec2(.28,.36)),bx(s,vec2(hs.z*.5+.62,-.78),vec2(.28,.32)));alb=mix(alb,vec3(.33,.2,.11),in_(f,sa)*.8);
+      alb=mix(alb,vec3(.82,.76,.64),in_(p.y+1.14,sa));alb*=.7+.3*smoothstep(-1.28,-.6,p.y);}
     vec3 L=lp-p;float r2=dot(L,L);vec3 warm=h1(sd+5.)>.9?vec3(.5,.72,1.15):vec3(1.75,.82,.27);
     float li=(.3+.7*max(dot(normalize(L),n),0.))/(.3+r2)*1.1+.24;
     float day=(.4+.6*uDay)*(.06+.34/(1.+1.6*p.z*p.z));vec3 amb=mix(uLow,uTop,.3)*(1.+2.2*(1.-uDay));
@@ -783,6 +753,8 @@ function kit(fine = true) {
       return K
     },
     build(P, { cast = true, receive = true, only } = {}) {
+      for (const c of K.cars ?? []) if (P.u.uCarn.value < CARS_MAX) P.u.uCar.value[P.u.uCarn.value++].set(...c)
+      K.cars = null
       const group = new T.Group()
       for (const [k, b] of bins) {
         if (!b.i.length || (only && !only.includes(k))) continue
@@ -1324,7 +1296,11 @@ export function outdoor(type, ctx = {}) {
     const board = new T.Mesh(new T.PlaneGeometry(0.54, 0.82), new T.MeshStandardMaterial({ map: timetable(), roughness: 0.35, emissive: 0xffffff, emissiveMap: timetable(), emissiveIntensity: sky === 'day' ? 0 : 0.35 }))
     board.position.set(1.05, 1.35, -0.435)
     group.add(board)
-    lamps.push({ at: [0, 2.2, 0], colour: 0xe8f2ee, power: sky === 'day' ? 1.5 : 10, range: 8 })
+    // The tube lights the lining above it along its whole length; a single lamp would only burn a round spot there.
+    const lining = new T.Mesh(new T.PlaneGeometry(3.26, 1.22).rotateX(PI / 2), new T.MeshBasicMaterial({ color: new T.Color(0.42, 0.47, 0.49).multiplyScalar(sky === 'day' ? 0.5 : 1), map: shelterLining() }))
+    lining.position.set(0, 2.3672, -0.1)
+    group.add(lining)
+    lamps.push({ at: [0, 2.32, 0.02], colour: 0xe8f2ee, power: sky === 'day' ? 1.5 : 9.5, range: 8 }) // up at the lining: lower, it burns out what is held near it
     foot = [1.1, 0.24]
   } else if (type === 'bench') {
     const teak = 0xa3876a
@@ -1361,14 +1337,24 @@ export function outdoor(type, ctx = {}) {
   group.userData.time = clock
   return { group, foot, lamps }
 }
+const shelterLining = once(() => paint(512, 192, (c) => {
+  const d = c.createImageData(512, 192), r = random(8)
+  for (let i = 0; i < 512 * 192; i++) {
+    const x = abs((i % 512) - 255.5) / 256, z = abs(floor(i / 512) - 95.5) / 96,
+      seam = i % 128 < 1.5 ? 0.72 : 1,
+      v = 255 * seam * (0.09 + 0.8 / (1 + (z * 3.1) ** 2)) * (1 - 0.72 * pow(max(0, (x - 0.74) / 0.26), 1.6)) + r()
+    d.data.set([v, v, v, 255], i * 4)
+  }
+  c.putImageData(d, 0, 0)
+}))
 const glowSprite = once(
   () =>
     new T.SpriteMaterial({
-      map: paint(128, 128, (c) => {
-        const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-        for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,190,110,${(0.42 * pow(1 - i / 10, 2.6)).toFixed(4)})`)
-        c.fillStyle = g
-        c.fillRect(0, 0, 128, 128)
+      map: paint(256, 256, (c) => {
+        // Written point by point and scattered by half a step, so the glow fades without rings.
+        const d = c.createImageData(256, 256), r = random(5)
+        for (let i = 0; i < 65536; i++) d.data.set([255, 190, 110, floor(107 * pow(max(0, 1 - hypot((i % 256) - 127.5, floor(i / 256) - 127.5) / 126), 2.6) + r())], i * 4)
+        c.putImageData(d, 0, 0)
       }),
       transparent: true,
       blending: T.AdditiveBlending,
@@ -1768,21 +1754,6 @@ function flats(K, r, { w = 26, d = 11, floors = 5, lit = 0.3, wall = ['brick', 0
   }
 }
 // ---------- the house a last room belongs to ----------
-/** A kit that takes the same calls as any other and makes glass of them. */
-function clear() {
-  const V = kit(false),
-    { add, face } = V,
-    kind = { brick: 0, render: 0.25, roof: 1, window: 3 },
-    c = new T.Color(),
-    tone = (k, colour) => (k === 'brick' ? c.set(colour).multiply(CLAY) : k === 'roof' ? c.set(colour).lerp(PALE, 0.35) : c.set(colour))
-  V.add = (k, g, x, y, z, sx, sy, sz, colour, more) => (k === 'glow' ? V : add('veil', g, x, y, z, sx, sy, sz, tone(k, colour), { ...more, uv: true, shade: undefined, flex: k === 'brick' ? 0 : 2 }))
-  // Soffits and shade would only darken the room below them.
-  V.face = (k, pts, colour, more) => (k === 'paint' || k === 'shade' ? V : face('veil', pts, tone(k, colour), { ...more, flex: pts.map(() => kind[k] ?? 2) }))
-  V.pane = (x, y, z, w, h) => V.face('window', [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], 0xffffff)
-  return V
-}
-const CLAY = new T.Color(0xc07a5c),
-  PALE = new T.Color(0xb8a8a0)
 /** Where the room stands in its house. `home` comes from the scene: { of, up: storeys beneath, over: storeys above, roof }. */
 function planOf({ size: [w, d, h = 2.7], home = {}, entry, door }) {
   const { of = 'house', up = 0 } = home,
@@ -1800,8 +1771,8 @@ function planOf({ size: [w, d, h = 2.7], home = {}, entry, door }) {
   if (of === 'ward') (plan.left = -a - 3), (plan.right = a + passage + 3), (plan.roof = 'flat')
   return plan
 }
-/** The house itself. `K` takes what stays solid, everything beneath the room; `V` what has thinned to glass. Ground at 0. */
-function* dwelling(K, V, r, plan, { size: [rw, rd], props = [] }, gate) {
+/** The house itself. `K` takes what stays solid, everything beneath the room; `V` the storeys that are seen only from outside. Ground at 0. */
+function* dwelling(K, V, r, plan, { size: [rw, rd], props = [], passing }, gate) {
   const { of, below, over, up, fh, high, left, right, back, front, roof } = plan,
     w = right - left,
     d = front - back,
@@ -1834,7 +1805,8 @@ function* dwelling(K, V, r, plan, { size: [rw, rd], props = [] }, gate) {
     const n = max(1, floor((l - 0.5) / wide))
     return Array.from({ length: n }, (_, i) => -l / 2 + (l / n) * (i + 0.5))
   }
-  const own = props.filter((p) => p[0] === 'window').map((p) => p[1] - x0),
+  const lamplit = [5, passing?.dim ? 0 : 1.1, 1, 1], // the room's own window, dark if its lamp has gone out
+    own = props.filter((p) => p[0] === 'window').map((p) => p[1] - x0),
     beside = (x, near) => abs(x + x0) > rw / 2 + near
   const entrance = cols(w).reduce((a, b) => (abs(b + x0 - gate) < abs(a + x0 - gate) ? b : a))
   for (let f = 0; f <= below + over; f++) {
@@ -1846,7 +1818,7 @@ function* dwelling(K, V, r, plan, { size: [rw, rd], props = [] }, gate) {
       pane = (x, z, a, b, o = {}) => casement(J, x, y + (o.y ?? 1.5), z, a, b, room(r, lit, who), { frame, bars: 1, fine: false, ...o })
     if (mine && of === 'attic') {
       // Under the roof: the room's own window in one gable end, a smaller one in the other.
-      turn(J, PI, () => own.forEach((x) => casement(J, -x, up + 1.52, hd, 1.5, 1.24, [0, 0, 0, 0], { frame, bars: 1, fine: false })))
+      turn(J, PI, () => own.forEach((x) => casement(J, -x, up + 1.52, hd, 1.5, 1.24, lamplit, { frame, bars: 1, fine: false })))
       pane(0, hd, 1.1, 1.15, { y: 1.75 })
       continue
     }
@@ -1862,7 +1834,7 @@ function* dwelling(K, V, r, plan, { size: [rw, rd], props = [] }, gate) {
     yield 'home front'
     // To the garden: this room's window stands exactly where the room has it.
     turn(J, PI, () => {
-      if (mine) own.forEach((x) => casement(J, -x, up + 1.52, hd, 1.5, 1.24, [0, 0, 0, 0], { frame, bars: 1, fine: false }))
+      if (mine) own.forEach((x) => casement(J, -x, up + 1.52, hd, 1.5, 1.24, lamplit, { frame, bars: 1, fine: false }))
       for (const x of mine ? cols(w).filter((x) => beside(x, 0.8) && own.every((q) => abs(q - x) > 1.7)) : cols(w)) pane(-x, hd, ward ? 1.6 : 1.2, 1.3)
     })
     yield 'home back'
@@ -2046,6 +2018,8 @@ const carShape = once(() => {
 function car(K, x, z, ry, colour, y = 0) {
   const { body, cabin } = carShape()
   K.push(x, y, z, ry)
+  // Where it stands, so that wet ground keeps no lamplight under it (outside(), `under`).
+  { const at = K.at(0, 0, 0), long = K.at(1, 0, 0).sub(at), turned = abs(long.z) > abs(long.x); (K.cars ??= []).push([at.x, at.z, turned ? 0.82 : 2.05, turned ? 2.05 : 0.82]) }
   K.shadow(0, 0, 4.7, 2.5, 1, 0.02)
   K.add('gloss', body, 0, 0, 0, 1, 1, 1, colour, { shade: (p) => (p.y < 0.32 ? 0.35 : 1) })
   K.add('gloss', cabin, 0, 0, 0, 1, 1, 1, 0x11161a)
@@ -2055,9 +2029,15 @@ function car(K, x, z, ry, colour, y = 0) {
     for (const wx of [1.22, -1.22]) {
       K.add('paint', new T.CylinderGeometry(0.365, 0.365, 0.02, 24), wx, 0.33, s * 0.862, 1, 1, 1, 0x08090a, { rx: PI / 2 })
       K.add('paint', new T.CylinderGeometry(0.305, 0.305, 0.2, 24), wx, 0.305, s * 0.79, 1, 1, 1, 0x15171a, { rx: PI / 2 })
-      K.add('metal', new T.CylinderGeometry(0.19, 0.2, 0.02, 16), wx, 0.305, s * 0.893, 1, 1, 1, 0xa8adb0, { rx: PI / 2 })
+      K.add('metal', new T.CylinderGeometry(0.19, 0.2, 0.02, 16), wx, 0.305, s * 0.893, 1, 1, 1, 0x3a3e42, { rx: PI / 2 })
+      for (let i = 0; i < 5; i++) K.box('metal', wx + sin(i * 1.257) * 0.1, 0.305 + cos(i * 1.257) * 0.1, s * 0.905, 0.036, 0.2, 0.012, 0xb4b9bc, { rz: -i * 1.257 })
+      K.add('metal', new T.TorusGeometry(0.198, 0.012, 5, 24), wx, 0.305, s * 0.9, 1, 1, 1, 0xb4b9bc)
     }
     K.add('gloss', orb, 1.86, 0.62, s * 0.56, 0.13, 0.075, 0.15, 0xdfe6ea).add('gloss', orb, -1.88, 0.72, s * 0.6, 0.07, 0.1, 0.11, 0x8a1a18)
+    // Door lines, handles, a sill
+    for (const px of [0.86, -0.32, -1.16]) K.box('paint', px, 0.66, s * 0.874, 0.008, 0.5, 0.006, 0x101214)
+    for (const px of [-0.12, -1.0]) K.box('metal', px, 0.82, s * 0.884, 0.13, 0.022, 0.014, 0x9aa0a4)
+    K.box('paint', 0, 0.3, s * 0.862, 1.9, 0.05, 0.02, 0x15171a)
     K.block('gloss', 0.72, 0.98, s * 0.9, 0.1, 0.11, 0.18, colour).box('paint', -0.1, 0.8, s * 0.872, 0.16, 0.02, 0.02, 0x2a2d30)
   }
   K.box('paint', 2.0, 0.45, 0, 0.04, 0.12, 0.9, 0x1a1c1f).box('paint', 2.03, 0.4, 0, 0.02, 0.1, 0.46, 0xe8e6da).box('paint', -1.97, 0.58, 0, 0.02, 0.1, 0.46, 0xe0c860)
@@ -2536,9 +2516,9 @@ function windowView(P, r, K, { d, place: name = '', sky, size, home }) {
     K.pop()
     // A bird table.
     K.push(2.9 * m, 0, -4.7)
-    K.block('wood', 0, 0.65, 0, 0.07, 1.3, 0.07, 0x9a8468).block('wood', 0, 1.3, 0, 0.46, 0.03, 0.38, 0xa88f70)
-    for (const a of [-0.19, 0.19]) for (const b of [-0.15, 0.15]) K.block('wood', a, 1.45, b, 0.025, 0.3, 0.025, 0x9a8468)
-    for (const s of [-1, 1]) K.block('wood', 0, 1.66, s * 0.11, 0.54, 0.02, 0.28, 0x7d6a54, { rx: s * 0.6 })
+    K.block('wood', 0, 0.65, 0, 0.07, 1.3, 0.07, 0x4f4436).block('wood', 0, 1.3, 0, 0.46, 0.03, 0.38, 0x5a4c3a)
+    for (const a of [-0.19, 0.19]) for (const b of [-0.15, 0.15]) K.block('wood', a, 1.45, b, 0.025, 0.3, 0.025, 0x4f4436)
+    for (const s of [-1, 1]) K.block('wood', 0, 1.66, s * 0.11, 0.54, 0.02, 0.28, 0x443a2e, { rx: s * 0.6 })
     K.pop()
     spots.push([4.7 * m, z0 - 8.2, 0.92, G], [-6 * m, z0 - 9, 0.85, G])
     for (let i = 0; i < 6; i++) {
@@ -2760,7 +2740,7 @@ export function* neighbourhood({ size, scene = { size }, life = '', gentle = fal
   })
   yield 'streets 4'
   // One's own plot: a low hedge to the street with the gate standing open.
-  const V = clear(),
+  const V = kit(false), // kept apart: from inside the room it is not there
     rh = random(seedOf('home' + life)),
     beds = [[1, 0.96, 0.86], [0.95, 0.5, 0.66], [0.6, 0.55, 0.95], [1, 0.74, 0.3]]
   if (stop) plane('slab', -cl, -4.3, cr, z1 - WALK, Y, 0xc4c6cc)
@@ -2966,11 +2946,16 @@ export function* neighbourhood({ size, scene = { size }, life = '', gentle = fal
     group.add(...K.build(P, { cast: false, only: [k] }).children)
     yield 'merge ' + k
   }
-  // The home that thinned: one mesh of glass, and an unseen block that lets the storeys beneath throw one shadow.
-  let glass
+  // One's own house as the street sees it: whole, with its windows lit. And an unseen block that lets the storeys beneath throw one shadow.
+  const shell = new T.Group()
+  shell.visible = false
+  group.add(shell)
   if (!open) {
-    group.add(...V.build(P, { cast: false, receive: false }).children)
-    glass = material(P, 'veil')
+    for (const k of [...V.bins.keys()]) {
+      material(P, k)
+      shell.add(...V.build(P, { cast: false, only: [k] }).children)
+      yield 'home ' + k
+    }
     if (plan.below) {
       const mass = new T.Mesh(new T.BoxGeometry(plan.right - plan.left - 0.4, plan.up - 0.4, plan.front - plan.back - 0.4), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
       mass.position.set((plan.left + plan.right) / 2, plan.up / 2 + Y, (plan.front + plan.back) / 2)
@@ -2993,9 +2978,16 @@ export function* neighbourhood({ size, scene = { size }, life = '', gentle = fal
     ground: -plan.up,
     /** Is this place outside the home, above its roof included? */
     beyond: ({ x, y, z }) => (open ? hypot(x, z) > 9 : x < plan.left - 1 || x > plan.right + 1 || z < plan.back - 1 || z > plan.front + 1 || y > plan.high + plan.over * 2.72 + 3 || y < -1),
-    /** 0..1: how far one's own house has come into view as the walls thin. */
-    show: (k) => glass && (glass.uniforms.uShow.value = k),
-    dispose: () => glass?.dispose(),
+    open,
+    shell,
+    /** How far somebody at this point is inside a wall: 0 in the room or out of doors, 1 between the room and the street. */
+    within({ x, y, z }) {
+      if (open) return 0
+      const out = max(abs(x) - w / 2, abs(z) - d / 2, y - (scene.size[2] ?? 2.7), -y), // beyond the room's own walls, ceiling and floor
+        left = max(plan.left - x, x - plan.right, plan.back - z, z - plan.front, y - plan.high - plan.over * 2.72 - 2.6) // clear of the house
+      return clamp((out + 0.35) / 0.35) * clamp(1 - (left - 0.2) / 1.6)
+    },
+    dispose() {},
     lamps: P.u.uL.value.slice(0, P.lampCount),
     /** `t` in seconds. Moves clouds, leaves, washing, smoke and the train. */
     update(t) {

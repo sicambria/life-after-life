@@ -1,3 +1,4 @@
+import { figure, loadCast } from '../shared/figure.js'
 import { reef } from '../meditate/reef.js'
 import { time } from '../light.js'
 import * as T from 'three'
@@ -59,72 +60,46 @@ export function living() {
     tree(stands.get(tile), x, y, z, 5 + random() * 9, type)
   }
   for (const stand of stands.values()) stand.done()
-  const grove = batch(scene)
-  // Fictional neighbors stand beside the path. No collision or forced approach.
-  for (const h of hubs)
-    for (const side of [-1, 1]) {
-      const x = h.x + side * 6,
-        z = h.z + 40
-      if (!onDeck(x, z)) continue
-      const skin = [0x9f6046, 0xd09775, 0x764935, 0xe7b58e][h.i % 4]
-      // Layer the tunic, waist sash and mantle over a tapered silhouette.
-      const hair = [0x322525, 0x513627, 0xd4cac1, 0x392e34][(h.i + (side + 1)) % 4]
-      const angle = -side * 0.48,
-        c = Math.cos(angle),
-        s = Math.sin(angle)
-      const gold = 0xe8b868
-      const part = (dx, y, dz, w, size, depth, color, tilt = 0, shape = ball) =>
-        grove.place(
-          shape,
-          pigment,
-          x + c * dx + s * dz,
-          deck + y,
-          z - s * dx + c * dz,
-          w,
-          size,
-          depth,
-          angle,
-          0,
-          tilt,
-          color,
-        )
-      part(0, 0.54, 0, 0.273, 1, 0.211, h.color, 0, bark)
-      part(0, 0.085, 0, 0.271, 0.035, 0.21, gold, 0, bark)
-      part(0, 1.142, 0, 0.221, 0.31, 0.149, h.color)
-      part(0, 1.015, 0, 0.198, 0.063, 0.159, gold)
-      part(0, 1.35, 0, 0.086, 0.13, 0.083, skin)
-      part(0, 1.54, 0, 0.136, 0.183, 0.146, skin)
-      part(0, 1.596, -0.049, 0.152, 0.177, 0.136, hair)
-      for (let i = 0; i < 8; i++) {
-        const a = i * 0.79
-        part(
-          0.102 * Math.sin(a),
-          1.676 + 0.019 * Math.sin(i * 4),
-          0.082 * Math.cos(a),
-          0.065,
-          0.069,
-          0.074,
-          hair,
-        )
+  // Two independent readers per island. Only the approaching pair needs a live rig.
+  const cast = [
+    ['Female_Adult_14', 'Female_Adult_11'],
+    ['Male_Adult_03', 'Female_Adult_01'],
+    ['Business_Female_02', 'Male_Adult_08'],
+    ['Female_Adult_07', 'Male_Adult_12'],
+    ['Male_Adult_02', 'Business_Female_03'],
+    ['Female_Adult_15', 'Male_Adult_10'],
+    ['Business_Male_06', 'Female_Adult_09'],
+    ['Male_Adult_05', 'Business_Female_01'],
+  ]
+  const readers = hubs.flatMap(h => cast[h.i].map((face, index) => {
+    const side = index ? 1 : -1
+    const x = h.x + side * 6, z = h.z + 40
+    let person, pending, greeted = false
+    return (p, t, dt) => {
+      const distance = Math.hypot(p.x - x, p.y - deck - 1.6, p.z - z)
+      if (!person && !pending && distance < 95) {
+        pending = loadCast([face]).then(() => {
+          person = figure({ face, floor: deck, turns: true, ...(face === 'Female_Adult_11' ? { silver: 1, years: 1.2 } : {}) })
+          person.root.userData.host = face
+          person.root.position.set(x, deck, z)
+          person.root.rotation.y = -side * 0.48
+          person.root.visible = false
+          person.hands(index ? 'clasp' : null, side * 0.4)
+          scene.add(person.root)
+        }).catch(error => console.warn('Reading circle', face, error))
       }
-      if (side > 0) part(0, 1.658, -0.16, 0.092, 0.103, 0.095, hair)
-      part(0, 1.514, 0.139, 0.019, 0.033, 0.025, skin)
-      part(0, 1.463, 0.132, 0.033, 0.007, 0.009, 0x853e38)
-      for (const d of [-1, 1]) {
-        part(d * 0.135, 1.523, -0.01, 0.023, 0.043, 0.026, skin)
-        part(d * 0.14, 1.468, 0.008, 0.014, 0.027, 0.014, gold)
-        part(d * 0.051, 1.554, 0.135, 0.024, 0.012, 0.008, 0xffecc9)
-        part(d * 0.051, 1.554, 0.142, 0.011, 0.012, 0.006, 0x312326)
-        part(d * 0.055, 1.59, 0.132, 0.035, 0.007, 0.009, hair, -0.11 * d)
-        part(d * 0.217, 1.14, 0, 0.089, 0.24, 0.105, h.color, d * 0.19)
-        part(d * 0.246, 0.874, 0.037, 0.083, 0.177, 0.087, h.color, -d * 0.19)
-        part(d * 0.218, 0.717, 0.058, 0.051, 0.089, 0.044, skin)
-        part(d * 0.081, 1.299, 0.098, 0.134, 0.024, 0.048, gold, d * 0.62)
-        part(d * 0.097, 0.052, 0.063, 0.078, 0.05, 0.134, 0x403234)
+      if (!person) return
+      person.root.visible = distance < 80
+      if (distance > 5) greeted = false
+      if (distance > 25) return
+      if (distance < 3 && !greeted) {
+        greeted = true
+        person.nod(true)
       }
-      part(0, 1.21, 0.15, 0.032, 0.043, 0.021, gold)
+      person.smile(greeted ? 0.5 : 0.16)
+      person.update(t, p, dt)
     }
-  grove.done()
+  }))
   let reefUpdate
   const school = new T.Group()
   scene.add(school)
@@ -177,7 +152,8 @@ export function living() {
   }
   return {
     plant,
-    update(p, t) {
+    update(p, t, dt) {
+      for (const reader of readers) reader(p, t, dt)
       if (!reefUpdate && p.y < 0) {
         reefUpdate = reef(scene, time, height, false)
         turtles()

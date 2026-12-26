@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { surface } from '../shared/store.js'
 import { paint } from '../base.js'
+import { t } from '../shared/locale.js'
 
 // The small things a life leaves within reach. Each is lifted to half a metre from the eye, so each is modelled all round.
 // keepsake(make, thing) → Group in metres, resting on y = 0, front to +z. `thing` ({id, label, text}) gives it its identity.
@@ -41,6 +42,15 @@ const fbm = (x, y = 0, z = 0) => noise(x, y, z) * 0.6 + noise(x * 2.1, y * 2.1, 
 // ---------- building: parts are merged per material, with worn and shaded vertex colours ----------
 const cache = new Map()
 const once = (key, make) => (cache.has(key) || cache.set(key, make()), cache.get(key))
+// Lettered surfaces are painted again where they are when the language changes, so whatever is already in view follows.
+const lettered = []
+const repaints = (t, draw) =>
+  lettered.push(() => {
+    t.image.width = t.image.width // wipes the canvas and everything set on it
+    draw(t.image.getContext('2d'), t.image.width, t.image.height)
+    t.needsUpdate = true
+  })
+document.addEventListener('life-language', () => lettered.forEach((again) => again()))
 const white = new T.Color(1, 1, 1)
 function kit(yaw = 0) {
   const root = new T.Group(),
@@ -240,9 +250,10 @@ function facing(g, w, h, { cx = 0, cy = 0, flat } = {}) {
 
 // ---------- materials ----------
 /** Tileable height drawing used as a bump map. */
-const relief = (key, size, draw, u = 1, v = u) =>
+const relief = (key, size, draw, u = 1, v = u, words = false) =>
   once('bump:' + key + u + ',' + v, () => {
     const t = paint(size, size, draw)
+    if (words) repaints(t, draw)
     t.colorSpace = T.NoColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 8
@@ -278,8 +289,21 @@ const fibres = (c, w, h) => {
 const std = (key, params) => once('mat:' + key, () => new T.MeshStandardMaterial({ vertexColors: true, ...(typeof params === 'function' ? params() : params) }))
 const phys = (key, params) => once('mat:' + key, () => new T.MeshPhysicalMaterial({ vertexColors: true, ...(typeof params === 'function' ? params() : params) }))
 const photo = (key, name, params) => once('mat:' + key, () => surface(name, { vertexColors: true, ...params }))
-const glaze = () => phys('glaze', { roughness: 0.32, clearcoat: 0.45, clearcoatRoughness: 0.09 })
+// How the glaze has aged: matt where fingers and the washing-up have been, crazed, with spoon marks inside.
+const dulled = () => once('mat:bluecup dull', () => {
+  const t = drawn('bluecupdull', 512, 256, (c, w, h) => {
+    const r = seeded(31)
+    c.fillStyle = 'rgb(0,72,0)', c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, q = 12 + r() * 40, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, `rgba(0,${r() > 0.35 ? 190 : 38},0,.55)`), g.addColorStop(1, 'rgba(0,120,0,0)'), (c.fillStyle = g), c.fillRect(x - q, y - q, q * 2, q * 2) }
+    for (const y of [0, h - 26]) (c.fillStyle = 'rgba(0,205,0,.6)'), c.fillRect(0, y, w, 26)
+    for (let i = 0; i < 150; i++) { const x = r() * w, y = r() * h; rule(c, x, y, x + (r() - 0.5) * 46, y + (r() - 0.5) * 14, 'rgba(0,225,0,.4)', 0.7) }
+  })
+  t.colorSpace = T.NoColorSpace, t.wrapS = T.RepeatWrapping
+  return t
+})
+const glaze = () => phys('glaze', () => ({ color: 0xdedad2, roughness: 0.95, roughnessMap: dulled(), clearcoat: 0.45, clearcoatRoughness: 0.5, clearcoatRoughnessMap: dulled() }))
 const steel = () => std('steel', () => ({ color: 0xc9ccd0, metalness: 1, roughness: 0.3, roughnessMap: null, bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.12, side: T.DoubleSide }))
+const dullSteel = () => std('dullsteel', () => ({ color: 0xb4b8bb, metalness: 0.55, roughness: 0.95, roughnessMap: dulled(), bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.3, side: T.DoubleSide }))
 const brass = () => std('brass', () => ({ color: 0xd8b062, metalness: 1, roughness: 0.32, bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.15, side: T.DoubleSide }))
 const matte = () => std('matte', { roughness: 0.85, side: T.DoubleSide })
 const plastic = () => std('plastic', () => ({ roughness: 0.42, bumpMap: relief('pebble', 256, speckle(12000, 8, 100, 160), 6), bumpScale: 0.12 }))
@@ -325,6 +349,7 @@ const drawn = (key, w, h, draw) =>
   once('draw:' + key, () => {
     const t = paint(w, h, draw)
     t.anisotropy = 8
+    repaints(t, draw)
     return t
   })
 
@@ -410,12 +435,22 @@ const STROKES = {
   '&': [5.6, '5,0^ 1.4,6.6 2.6,9 3.8,7 .8,3 2,0 5,3.4'],
   '✓': [6, '.4,4^ 2,.4^ 6,9'],
 }
-const ACCENT = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }
+// Accented letters are the plain letter and its mark, so every Latin language is written by the same hand.
+const MARKS = { '\u0300': '3.6,6.6 2.2,8.2', '\u0301': '2.2,6.6 3.6,8.2', '\u0302': '1.6,6.8 2.6,8.1 3.6,6.8', '\u0303': '1.5,7 2.2,7.6 3,7.1 3.7,7.7', '\u0308': '1.8,7.3 1.9,7.5|3.3,7.3 3.4,7.5', '\u030b': '1.6,6.6 2.6,8.2|3,6.6 4,8.2', '\u0327': '2.4,0 2,-1.1 2.8,-1.4 1.8,-1.9' }
+const FLIPPED = { '¿': '?', '¡': '!' }
+const parts = (ch) => {
+  const [base, mark] = (FLIPPED[ch] ?? ch).normalize('NFD')
+  return STROKES[base] && (!mark || MARKS[mark]) ? [base, mark] : null
+}
 const glyphs = {}
 function glyph(ch) {
   return (glyphs[ch] ??= (() => {
-    const [w, s] = STROKES[ACCENT[ch] ?? ch] ?? STROKES['-']
-    const lines = (s + (ACCENT[ch] ? '|2.2,6.6 3.6,8.2' : '')).split('|').map((stroke) => {
+    const [base, mark] = parts(ch) ?? ['-'],
+      [w, s] = STROKES[base],
+      // Capitals stand taller, so their marks sit higher.
+      high = mark && mark !== '\u0327' && /[A-Z]/.test(base) ? 3 : 0
+    const above = MARKS[mark]?.replace(/,(-?[\d.]+)/g, (_, y) => ',' + (+y + high))
+    const lines = (s + (above ? '|' + above : '')).split('|').map((stroke) => {
       const runs = [[]]
       for (const tok of stroke.split(' ')) {
         const p = tok.replace('^', '').split(',').map(Number)
@@ -429,7 +464,7 @@ function glyph(ch) {
           const c = new T.SplineCurve(r.map((p) => new T.Vector2(...p)))
           for (let i = line.length ? 1 : 0; i <= n; i++) line.push(c.getPoint(i / n))
         }
-      return line
+      return FLIPPED[ch] ? line.map((p) => new T.Vector2(w - p.x, 7 - p.y)) : line
     })
     return { w, lines }
   })())
@@ -437,6 +472,28 @@ function glyph(ch) {
 const handWidth = (text, size) => [...text].reduce((w, c) => w + (c === ' ' ? 3.4 : glyph(c).w + (/[A-Z]/.test(c) ? 1 : 0)), 0) * (size / 10)
 /** Write by hand at (x, baseline y). `size` is the capital height in pixels. Wraps at `wrap` pixels; returns the next baseline. */
 function hand(c, text, x, y, size, { ink = '#22305e', weight = 0.1, slant = 0.14, wobble = 1, wrap = 1e9, line = 1.75, seed = 1, rise = 0, soft = 0.9, align } = {}) {
+  // French spacing marks are spaces to the hand.
+  text = t(text).replaceAll('œ', 'oe').replace(/[\u00a0\u202f]/g, ' ')
+  // Scripts the hand has no strokes for are set in the reader's own system font.
+  if ([...text].some((ch) => !/\s/.test(ch) && !STROKES[ch] && !parts(ch))) {
+    c.save()
+    const width = wrap < 1e9 ? wrap : 0
+    let px = size * 1.25
+    // These letters run wider than the strokes, so a long note is set smaller until its last line is on the surface.
+    if (width && c.getTransform().isIdentity)
+      for (c.font = `${px}px ${SERIF}`; px > size * 0.5 && y + (wrapped(c, text, width).length - 0.7) * px * 1.35 > c.canvas.height; c.font = `${px}px ${SERIF}`) px *= 0.94
+    const after = print(c, text, x, y, px, { font: SERIF, ink, align: align === 'centre' ? 'center' : 'left', wrap: width })
+    c.restore()
+    return after + size * (line - 1.6875)
+  }
+  // A translation that runs longer than the page is written smaller.
+  if (wrap < 1e9 && c.getTransform().isIdentity)
+    for (const least = size * 0.6; size > least && y + (text.split('\n').reduce((n, para) => n + Math.ceil(handWidth(para, size) / (wrap * 0.92)), 0) - 1) * size * line + size * 0.4 > c.canvas.height; ) size *= 0.95
+  else if (wrap >= 1e9 && c.getTransform().isIdentity) {
+    const room = (align === 'centre' ? 2 * Math.min(x, c.canvas.width - x) : c.canvas.width - x) - size * 0.3,
+      wide = handWidth(text, size)
+    if (room > 0 && wide > room) size *= room / wide
+  }
   const r = seeded(seed + seedOf(text)),
     s = size / 10
   c.save()
@@ -477,7 +534,7 @@ function hand(c, text, x, y, size, { ink = '#22305e', weight = 0.1, slant = 0.14
           if (a) {
             const down = (b[1] - a[1]) / (hypot(b[0] - a[0], b[1] - a[1]) + 1e-6)
             c.globalAlpha = soft * (0.86 + 0.14 * press)
-            c.lineWidth = max(0.7, size * weight * press * (0.82 + 0.3 * down))
+            c.lineWidth = max(0.7, size * weight * 1.35 * press * (0.82 + 0.3 * down))
             c.beginPath()
             c.moveTo(...a)
             c.lineTo(...b)
@@ -496,19 +553,39 @@ function hand(c, text, x, y, size, { ink = '#22305e', weight = 0.1, slant = 0.14
 const SERIF = '"Liberation Serif", "Times New Roman", Georgia, serif',
   SANS = '"Liberation Sans", Arial, Helvetica, sans-serif',
   MONO = '"Liberation Mono", "Courier New", monospace'
-function print(c, text, x, y, size, { font = SANS, bold = '', ink = '#26262a', align = 'left', space = 0, wrap } = {}) {
+function print(c, text, x, y, size, { font = SANS, bold = '', ink = '#26262a', align = 'left', space = 0, wrap, max } = {}) {
   c.font = `${bold} ${size}px ${font}`
   c.fillStyle = ink
   c.textAlign = align
   c.letterSpacing = space + 'px'
-  if (!wrap) return c.fillText(text, x, y), y + size * 1.35
-  let now = ''
-  for (const w of text.split(' ')) {
-    if (now && c.measureText(now + ' ' + w).width > wrap) c.fillText(now, x, y), (y += size * 1.35), (now = w)
-    else now = now ? now + ' ' + w : w
+  text = t(text)
+  // A label without a width still stays on its surface.
+  if (!wrap) {
+    // Room left across the surface; turned lettering draws at full width.
+    const { a, b, c: skew, e } = c.getTransform(),
+      at = a * x + e,
+      room = (align === 'center' ? 2 * Math.min(at, c.canvas.width - at) : align === 'right' ? at : c.canvas.width - at) / a - 4
+    return c.fillText(text, x, y, max ?? (!b && !skew && a > 0 && room > 0 ? room : undefined)), y + size * 1.35
   }
-  c.fillText(now, x, y)
-  return y + size * 1.35
+  for (const line of wrapped(c, text, wrap)) c.fillText(line, x, y, max), (y += size * 1.35)
+  return y
+}
+/** Lines no wider than `wrap`. Chinese and Japanese break between characters,
+    the rest between words; Latin names stay whole, and closing punctuation
+    never opens a line. */
+function wrapped(c, text, wrap) {
+  const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text),
+    gap = cjk ? '' : ' ',
+    lines = []
+  for (const para of text.split('\n')) {
+    let now = ''
+    for (const w of cjk ? (para.match(/(?:[A-Za-z0-9’'-]+|.)[。、，！？：；」』）]*/gu) ?? []) : para.split(' ')) {
+      if (now && c.measureText(now + gap + w).width > wrap) lines.push(now), (now = w)
+      else now = now ? now + gap + w : w
+    }
+    lines.push(now)
+  }
+  return lines
 }
 const rule = (c, x, y, x2, y2 = y, ink = '#8a8a90', w = 1) => {
   c.strokeStyle = ink
@@ -518,7 +595,8 @@ const rule = (c, x, y, x2, y2 = y, ink = '#8a8a90', w = 1) => {
   c.lineTo(x2, y2)
   c.stroke()
 }
-const quoted = (s) => [...s.matchAll(/“([^”]*)”/g)].map((m) => m[1])
+// Read the quotation out of the reader's own language, whichever marks it uses.
+const quoted = (s) => [...t(s).matchAll(/[“„«「]\s?([^“„”»」]*?)\s?[“”»」]/g)].map((m) => m[1])
 
 // ---------- paper ----------
 /** Paper ground: warm mottling, handled edges, faint fibres. */
@@ -544,27 +622,34 @@ function stock(c, w, h, base = '#f3ecdc', seed = 1, age = 1) {
     [0, h, 0, h - e],
   ]) {
     const g = c.createLinearGradient(x, y, X, Y)
-    g.addColorStop(0, `rgba(120,86,40,${0.16 * age})`)
+    g.addColorStop(0, `rgba(110,78,36,${0.3 * age})`)
     g.addColorStop(1, 'rgba(120,86,40,0)')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
   }
   for (let i = 0; i < 1400; i++) {
-    c.fillStyle = r() > 0.5 ? 'rgba(110,84,50,.09)' : 'rgba(255,255,255,.16)'
+    c.fillStyle = r() > 0.5 ? 'rgba(110,84,50,.13)' : 'rgba(255,255,255,.16)'
     c.fillRect(r() * w, r() * h, 1 + r() * 3, 1)
+  }
+  // Longer threads of pulp, lying every way.
+  c.lineWidth = 1
+  for (let i = 0; i < 90; i++) {
+    const x = r() * w, y = r() * h, a = r() * TAU, l = 0.008 * w * (1 + r() * 2)
+    c.strokeStyle = r() > 0.4 ? 'rgba(96,70,40,.2)' : 'rgba(255,255,255,.4)'
+    c.beginPath(), c.moveTo(x, y), c.quadraticCurveTo(x + cos(a) * l, y + sin(a) * l, x + cos(a + 0.7) * l * 2, y + sin(a + 0.7) * l * 2), c.stroke()
   }
 }
 function creases(c, w, h, across = [], down = []) {
   const line = (x, y, X, Y, dx, dy) => {
     for (const [o, ink] of [
-      [-1.6, 'rgba(70,50,24,.20)'],
-      [0, 'rgba(255,255,255,.65)'],
+      [-1.6, 'rgba(70,50,24,.34)'],
+      [0, 'rgba(255,255,255,.5)'],
       [1.6, 'rgba(70,50,24,.13)'],
     ])
       rule(c, x + o * dx, y + o * dy, X + o * dx, Y + o * dy, ink, 1.5)
     for (const side of [-1, 1]) {
       const g = c.createLinearGradient(x, y, x + dx * side * 26, y + dy * side * 26)
-      g.addColorStop(0, `rgba(80,58,30,${side < 0 ? 0.13 : 0.05})`)
+      g.addColorStop(0, `rgba(80,58,30,${side < 0 ? 0.26 : 0.09})`)
       g.addColorStop(1, 'rgba(80,58,30,0)')
       c.fillStyle = g
       dx ? c.fillRect(min(x, x + dx * side * 26), 0, 26, h) : c.fillRect(0, min(y, y + side * 26), w, 26)
@@ -573,8 +658,20 @@ function creases(c, w, h, across = [], down = []) {
   for (const v of across) line(0, v * h, w, v * h, 0, 1)
   for (const u of down) line(u * w, 0, u * w, h, 1, 0)
 }
+// Paper gives back about two thirds of the light at most, so a lamp or a screen close by never bleaches what is written on it;
+// laid over itself once, the ink goes darker than the sheet does.
+const PAPER = 0xd6cfc2
+const inked = (draw) => (c, w, h) => {
+  draw(c, w, h)
+  c.save()
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.globalCompositeOperation = 'multiply'
+  c.globalAlpha = 0.75
+  c.drawImage(c.canvas, 0, 0)
+  c.restore()
+}
 const page = (key, w, h, draw, side = T.FrontSide, more = {}) =>
-  once('page:' + key + side, () => new T.MeshStandardMaterial({ map: drawn(key, w, h, draw), roughness: 0.88, bumpMap: relief('fibre', 256, fibres, 3), bumpScale: 0.35, vertexColors: true, side, ...more }))
+  once('page:' + key + side, () => new T.MeshStandardMaterial({ color: PAPER, map: drawn(key, w, h, inked(draw)), roughness: 0.94, bumpMap: relief('fibre', 256, fibres, 3), bumpScale: 0.7, vertexColors: true, side, ...more }))
 const plainPage = (base = '#efe7d6') => page('blank' + base, 256, 256, (c, w, h) => stock(c, w, h, base, 5, 0.7), T.BackSide)
 /** A sheet lying on the table, its top edge toward -z. Folds spring it up a little; corners curl. */
 function sheet(w, h, { across = [], down = [], spring = 0.006, curl = 0.006, seed = 1, nx = 28, ny = 40, wave = 0.0012 } = {}) {
@@ -662,19 +759,57 @@ function postmark(c, x, y, r, text = '') {
   c.restore()
 }
 /** A closed envelope with real thickness; `front` draws the address side, uppermost. */
-function envelope(k, key, w, h, front, { base = '#efe4cc', fat = 0.0035, at = [0, 0, 0], turn = 0, flapUp, px = 900 } = {}) {
+const plainEdge = () => std('paperedge', { roughness: 0.95, side: T.DoubleSide })
+function envelope(k, key, w, h, front, { base = '#efe4cc', fat = 0.0035, at = [0, 0, 0], turn = 0, flapUp, loose = 0, bow = 0.0045, px = 900 } = {}) {
   const H = Math.round((px * h) / w)
+  // Paper that has been carried: it lifts a little at two corners, and dips where a thumb held it.
+  // And two soft creases across it, from a pocket.
+  const fold = (d, q) => Math.max(0, 1 - abs(d) / q)
+  const pressed = [[0.13, 0.16], [-0.24, -0.1]]
+  const lift = (x, z) => pressed.reduce((y, [c, s], i) => y + (i ? 0.0009 : 0.0016) * fold(x / w - c - (z / h) * s, 0.09), 0) + bow * ((x / w) * 2 + (z / h) * 0.7) ** 2 * 0.5 + bow * 0.5 * exp(-(((x + w * 0.42) / (w * 0.09)) ** 2) - ((z - h * 0.4) / (h * 0.2)) ** 2)
   const pillow = (sign) =>
     bend(
       new T.PlaneGeometry(w, h, 30, 20).rotateX(-PI / 2 * sign),
       (p) => {
         const u = abs(p.x / w) * 2,
           v = abs(p.z / h) * 2
-        p.y = fat * 0.5 + sign * (fat * 0.5 * (1 - u ** 6) * (1 - v ** 6) + 0.0001) + (flapUp ? 0 : 0.0006 * noise(p.x * 30, p.z * 30, 2))
+        p.y = fat * 0.5 + sign * (fat * 0.5 * (1 - u ** 6) * (1 - v ** 6) + 0.0001) + (flapUp ? 0 : 0.0006 * noise(p.x * 30, p.z * 30, 2)) + sign * 0.0005 + lift(p.x, p.z)
       },
       false,
     )
   const place = { at, turn: [0, turn, 0] }
+  const creased = (draw) => (c, W, HH) => {
+    draw(c, W, HH)
+    for (const [i, [q, s]] of pressed.entries())
+      for (const [o, ink] of [[-1.4, 'rgba(92,66,32,' + (i ? 0.13 : 0.22) + ')'], [1.2, 'rgba(255,252,240,.4)']]) rule(c, W * (0.5 + q - s / 2) + o, 0, W * (0.5 + q + s / 2) + o, HH, ink, 1.8)
+  }
+  // The flap: paper with a thickness, creased hard where it folds, straight-sided to a blunt tip, gum along its two edges.
+  const flapPaper = (inside) => page('flap' + base + inside, 384, 256, (c, W, HH) => {
+    stock(c, W, HH, base, 4, 1)
+    const g = c.createLinearGradient(0, 0, 0, HH * 0.16)
+    g.addColorStop(0, 'rgba(70,48,20,.42)'), g.addColorStop(0.3, 'rgba(110,80,40,.16)'), g.addColorStop(1, 'rgba(110,80,40,0)')
+    c.fillStyle = g, c.fillRect(0, 0, W, HH)
+    if (!inside) return
+    for (const x of [0, W]) {
+      const e = c.createLinearGradient(x, 0, x ? W - 58 : 58, 0)
+      for (const [q, a] of [[0, 0.1], [0.12, 0.34], [0.62, 0.3], [0.72, 0]]) e.addColorStop(q, `rgba(168,140,84,${a})`)
+      c.fillStyle = e, c.fillRect(0, 0, W, HH)
+    }
+    rule(c, W * 0.2, HH * 0.5, W * 0.82, HH * 0.44, 'rgba(92,66,32,.16)', 2)
+  }, T.DoubleSide)
+  const flapped = (rise, reach) => {
+    const long = h * reach, thick = 0.0005
+    const shape = (o) => (a, b) => {
+      const half = (w / 2 - 0.001) * (1 - b * 0.8) * (b > 0.94 ? Math.sqrt(1 - ((b - 0.94) / 0.075) ** 2) : 1), x = (a - 0.5) * 2 * half
+      // Up out of the crease within a few millimetres, then all but flat, with one slight bend halfway.
+      const s = b * long, y = rise * (Math.min(s, 0.004) * 1.5 + Math.max(0, Math.min(s, long * 0.5) - 0.004) * 0.62 + Math.max(0, s - long * 0.5) * 0.36), z = Math.sqrt(Math.max(0, 1 - (rise * 0.6) ** 2)) * s
+      return [x, fat * 0.5 + o + y + 0.0012 * sin(a * PI) * b + lift(x, -h / 2) * (1 - b), -h / 2 - z]
+    }
+    k.put(flapPaper(1), skin(shape(thick), 24, 40), place)
+    k.put(flapPaper(0), skin(shape(0), 24, 40), place)
+    // Its cut edge, a hair paler than the face.
+    k.put(plainEdge(), skin((u, v) => { const t = v * 2, side = t < 1 ? 0 : 1, b = t < 1 ? t : 2 - t; return shape(u * thick)(side, b) }, 1, 80), { ...place, hue: base })
+  }
   const seams = (c, W, HH) => {
     stock(c, W, HH, base, 9, 1)
     const g = [
@@ -698,34 +833,24 @@ function envelope(k, key, w, h, front, { base = '#efe4cc', fat = 0.0035, at = [0
     // Address side down, flap open and never sealed.
     k.put(page(key + 'back', 640, Math.round((640 * h) / w), seams), pillow(1), place)
     k.put(page(key, px, H, front), pillow(-1), place)
-    const flap = skin(
-      (a, b) => {
-        const half = (w / 2) * (1 - b * 0.94)
-        return [(a - 0.5) * 2 * half, fat * 0.5 + 0.022 * sin(b * 2.1) + b * 0.004, -h / 2 - b * h * 0.5]
-      },
-      12,
-      10,
-    )
-    k.put(page('flap' + base, 256, 256, (c, W, HH) => {
-      stock(c, W, HH, base, 4, 1)
-      c.strokeStyle = 'rgba(190,170,120,.5)'
-      c.lineWidth = 14
-      c.beginPath()
-      c.moveTo(8, 0), c.lineTo(W / 2, HH - 12), c.lineTo(W - 8, 0)
-      c.stroke()
-    }, T.DoubleSide), flap, place)
+    flapped(0.5, 0.52)
   } else {
-    k.put(page(key, px, H, front), pillow(1), place)
+    k.put(page(key, px, H, creased(front)), pillow(1), place)
     k.put(page(key.split(':')[0] + 'back' + base, 512, Math.round((512 * h) / w), seams), pillow(-1), place)
+    // The cut edges of the two sheets, seen from the side.
+    const rim = Array.from({ length: 97 }, (_, i) => { const t = (i / 96) * 4, f = t % 1, q = [[f - 0.5, -0.5], [0.5, f - 0.5], [0.5 - f, 0.5], [-0.5, 0.5 - f]][floor(t) % 4]; return [q[0] * w, q[1] * h] })
+    k.put(plainEdge(), skin((u, v) => { const [x, z] = rim[Math.round(v * 96)]; return [x, fat * 0.5 + (u - 0.5) * 0.0013 + 0.0006 * noise(x * 30, z * 30, 2) * u + lift(x, z), z] }, 1, 96), { ...place, hue: base })
+    // Never sealed: the flap stands open behind it, its gum still dull along the edge.
+    if (loose) flapped(loose, 0.5)
   }
 }
-const inks = { blue: '#24356b', black: '#24242c', pencil: '#5b5b60', red: '#a5362e', violet: '#5a3a78' }
+const inks = { blue: '#1a2a5c', black: '#1c1c24', pencil: '#5b5b60', red: '#a5362e', violet: '#5a3a78' }
 const handRows = (c, rows, x, y, size, o = {}) => rows.reduce((Y, r) => hand(c, r, x, Y, size, o), y)
 
+const fibre = (c, x, y, a, l) => (c.beginPath(), c.moveTo(x, y), c.lineTo(x + cos(a) * l, y + sin(a) * l), c.stroke())
 function paperThing({ id, label = '', text = '', worn = false }) {
-  const said = quoted(text),
-    tag = id + ':' + seedOf(label + text)
-  const letter = (key, draw, { w = 0.148, h = 0.21, yaw = 0.16, across = [0.5], down = [], base, seed = 2, spring = 0.007, curl = 0.007, px = 720 } = {}) => {
+  const tag = id + ':' + seedOf(label + text)
+  const letter = (key, draw, { w = 0.148, h = 0.21, yaw = 0.16, across = [0.5], down = [], base, seed = 2, spring = 0.012, curl = 0.011, px = 720 } = {}) => {
     const k = kit(yaw)
     lay(k, page(key, px, Math.round((px * h) / w), (c, W, H) => (stock(c, W, H, base, seed), draw(c, W, H), creases(c, W, H, across, down))), w, h, { across, down, seed, spring, curl }, {}, base && plainPage(base))
     return k
@@ -747,15 +872,15 @@ function paperThing({ id, label = '', text = '', worn = false }) {
       stock(c, W, H, '#f1ead9', 6)
       stamp(c, W * 0.83, H * 0.09, W * 0.12, H * 0.3, 3, '#35606e')
       handRows(c, ['Karim', '14 Orchard Lane', 'Top floor'], W * 0.36, H * 0.5, H * 0.105, { ink: inks.black, weight: 0.085, line: 1.6 })
-    }, { base: '#f1ead9', fat: 0.003 })
+    }, { base: '#f1ead9', fat: 0.003, loose: 0.8 })
     return k.done()
   }
   if (id === 'letter' && has(/Karim/))
     return letter(tag, (c, W, H) => {
       const o = { ink: inks.black, wrap: W * 0.79, weight: 0.095, line: 1.75 }
       let y = hand(c, 'Karim —', W * 0.11, H * 0.12, H * 0.031, o)
-      y = hand(c, 'I knew how to listen to everyone except you.', W * 0.11, y + 6, H * 0.031, o)
-      y = hand(c, 'I would like to learn, if you will let me. There is no hurry.', W * 0.11, y + 10, H * 0.031, { ...o, seed: 4 })
+      y = hand(c, 'I kept notes on everyone except you.', W * 0.11, y + 6, H * 0.031, o)
+      y = hand(c, 'I would like to begin, if you will let me. There is no hurry.', W * 0.11, y + 10, H * 0.031, { ...o, seed: 4 })
       const across = y
       y = hand(c, 'I only ever wanted', W * 0.11, y + 10, H * 0.031, { ...o, seed: 8 })
       rule(c, W * 0.1, across + 3, W * 0.52, across - 4, inks.black, 3)
@@ -766,7 +891,7 @@ function paperThing({ id, label = '', text = '', worn = false }) {
     return letter(tag, (c, W, H) => {
       const o = { ink: inks.blue, wrap: W * 0.8, weight: 0.095, line: 1.75 }
       let y = hand(c, 'Dear Peter,', W * 0.11, H * 0.11, H * 0.0295, o)
-      y = hand(c, said[0] ?? text, W * 0.11, y + 12, H * 0.0295, o)
+      y = hand(c, quoted(text)[0] ?? text, W * 0.11, y + 12, H * 0.0295, o)
       y = hand(c, 'I ask it of the people who work with me now. Mostly they are surprised. Then they tell me.', W * 0.11, y + 12, H * 0.0295, { ...o, seed: 5 })
       y = hand(c, 'I wanted you to know where it came from.', W * 0.11, y + 12, H * 0.0295, { ...o, seed: 9 })
       y = hand(c, 'With thanks,', W * 0.11, y + 22, H * 0.0295, o)
@@ -775,15 +900,23 @@ function paperThing({ id, label = '', text = '', worn = false }) {
   // A small card with one line on it: a plant label, a reminder, a few words worth keeping.
   if (id === 'note')
     return letter(tag, (c, W, H) => {
-      hand(c, said[0] ?? text, W * 0.1, H * 0.3, H * 0.115, { ink: seedOf(text) & 1 ? inks.blue : inks.black, wrap: W * 0.82, weight: 0.095, line: 1.6 })
-    }, { w: 0.128, h: 0.088, across: [], base: ['#f3ecd8', '#f2e3a6', '#e9ece6', '#f0dfd2'][abs(seedOf(label)) % 4], yaw: 0.2, spring: 0.003, curl: 0.004 }).done()
+      // A few words are written large; the pen runs a little dry and is pressed again, and the paper has been in a pocket.
+      const line = quoted(text)[0] ?? text, few = line.length < 26, size = H * (few ? 0.19 : 0.115), o = { ink: seedOf(text) & 1 ? inks.blue : inks.black, wrap: W * 0.82, line: 1.6 }
+      const r = seeded(seedOf(line))
+      for (let i = 0; i < 260; i++) (c.strokeStyle = `rgba(${r() > 0.5 ? '120,96,60' : '255,252,240'},${0.05 + r() * 0.12})`), (c.lineWidth = 0.7 + r()), fibre(c, r() * W, r() * H, r() * TAU, 4 + r() * 14)
+      hand(c, line, W * 0.1, H * (few ? 0.42 : 0.3), size, { ...o, weight: 0.1 })
+      c.globalAlpha = 0.5
+      hand(c, line, W * 0.1 + 0.8, H * (few ? 0.42 : 0.3) + 0.8, size, { ...o, weight: 0.06 })
+      c.globalAlpha = 1
+      if (few) rule(c, W * 0.1, H * 0.86, W * 0.3, H * 0.855, 'rgba(60,50,40,.35)', 2)
+    }, { w: 0.128, h: 0.088, across: [], down: [0.5], base: ['#f3ecd8', '#f2e3a6', '#e9ece6', '#f0dfd2'][abs(seedOf(label)) % 4], yaw: 0.2, spring: 0.007, curl: 0.006 }).done()
   if (id === 'fence')
     return letter(tag, (c, W, H) => {
       for (let i = 1; i < 14; i++) rule(c, 0, H * (0.09 + i * 0.066), W, undefined, 'rgba(90,130,180,.34)', 1.6)
       c.fillStyle = 'rgba(60,46,30,.6)'
       for (let i = 0; i < 12; i++) c.beginPath(), c.arc(W * (0.05 + i * 0.082), H * 0.028, W * 0.014, 0, TAU), c.fill()
       const o = { ink: '#2b2b2e', wrap: W * 0.8, weight: 0.14, line: 1.86 * 0.9, slant: 0.03 }
-      hand(c, said[0] ?? text, W * 0.09, H * 0.222, H * 0.079 * 0.52, { ...o, line: 3.18 / 1.977 * 2 })
+      hand(c, quoted(text)[0] ?? text, W * 0.09, H * 0.222, H * 0.079 * 0.52, { ...o, line: 3.18 / 1.977 * 2 })
       c.save()
       c.globalAlpha = 0.13
       c.fillStyle = '#6b4a2a'
@@ -805,7 +938,7 @@ function paperThing({ id, label = '', text = '', worn = false }) {
       sprig(c, w * 0.17, h * 0.88, w * 0.13, '#7d9a72', '#c98a94', PI)
       const o = { ink: inks.blue, wrap: w * 0.76, weight: 0.095, line: 1.7 }
       let y = hand(c, 'My dear sister,', w * 0.13, h * 0.2, h * 0.038, o)
-      y = hand(c, said[0] ?? text, w * 0.13, y + 26, h * 0.044, o)
+      y = hand(c, quoted(text)[0] ?? text, w * 0.13, y + 26, h * 0.044, o)
       y = hand(c, 'I should have said so then. The blue cup is still here. So is your chair.', w * 0.13, y + 26, h * 0.038, { ...o, seed: 6 })
       hand(c, 'Ana', w * 0.58, y + 60, h * 0.042, { ...o, slant: 0.24 })
     }), 0.108, 0.151, { curl: 0.009, seed: 4 }, { at: [0.024, 0.0042, 0.018], turn: [0, -0.16, 0] })
@@ -876,7 +1009,7 @@ function paperThing({ id, label = '', text = '', worn = false }) {
         c.clip()
         stock(c, cw, ch, base, i + 2, 0.5)
         balloon(c, cw / 2, ch * 0.42, cw * 0.24, ink, i)
-        print(c, a, cw / 2, ch * 0.8, cw * 0.13, { font: SERIF, bold: 'bold', ink, align: 'center', space: 2 })
+        print(c, a, cw / 2, ch * 0.8, cw * 0.13, { font: SERIF, bold: 'bold', ink, align: 'center', space: 2, max: cw * 0.92 })
         hand(c, b, cw / 2, ch * 0.91, cw * 0.065, { ink, align: 'centre', weight: 0.11 })
         c.restore()
       })
@@ -1003,7 +1136,7 @@ function paperThing({ id, label = '', text = '', worn = false }) {
       rule(c, W * 0.56, H * 0.08, W * 0.56, H * 0.92, 'rgba(90,70,50,.6)', 2)
       stamp(c, W * 0.83, H * 0.06, W * 0.13, H * 0.24, 5, '#2f6b7c')
       postmark(c, W * 0.71, H * 0.2, W * 0.055, '14 III')
-      hand(c, said[0] ?? text, W * 0.05, H * 0.16, H * 0.05, { ink: inks.black, wrap: W * 0.47, line: 2.1, weight: 0.095, slant: 0.2 })
+      hand(c, quoted(text)[0] ?? text, W * 0.05, H * 0.16, H * 0.05, { ink: inks.black, wrap: W * 0.47, line: 2.1, weight: 0.095, slant: 0.2 })
       for (let i = 0; i < 4; i++) rule(c, W * 0.6, H * (0.52 + i * 0.12), W * 0.95, undefined, 'rgba(90,70,50,.45)', 2)
       handRows(c, ['Rosa', 'The garden house', 'Calle Alta 3'], W * 0.62, H * 0.5, H * 0.055, { ink: inks.black, line: 2.27, weight: 0.095, slant: 0.2 })
     }), g)
@@ -1212,7 +1345,7 @@ function paperThing({ id, label = '', text = '', worn = false }) {
   // Anything new: a plain letter in the words it was given.
   return letter(tag, (c, W, H) => {
     let y = hand(c, label, W * 0.11, H * 0.13, H * 0.028, { wrap: W * 0.78 })
-    hand(c, said[0] ?? text, W * 0.11, y + 20, H * 0.023, { wrap: W * 0.78, line: 1.9 })
+    hand(c, quoted(text)[0] ?? text, W * 0.11, y + 20, H * 0.023, { wrap: W * 0.78, line: 1.9 })
   }).done()
 }
 function sprig(c, x, y, s, leaf, bloom, a = 0) {
@@ -1546,7 +1679,7 @@ function office(id, tag, label, text) {
       c.save()
       c.translate(W * 0.9, H * 0.5)
       c.rotate(-PI / 2)
-      print(c, 'ADMIT ONE', 0, -34, 34, { bold: 'bold', align: 'center', ink: '#2c4540', space: 3 })
+      print(c, 'ADMIT ONE', 0, -34, 34, { bold: 'bold', align: 'center', ink: '#2c4540', space: 3, max: H * 0.94 })
       const r = seeded(9)
       for (let x = -170; x < 170; ) {
         const b = 2 + floor(r() * 3) * 2.4
@@ -1606,21 +1739,22 @@ function guests(tag) {
     c.lineWidth = 2
     c.strokeRect(W * 0.045, H * 0.033, W * 0.91, H * 0.934)
     c.strokeRect(W * 0.056, H * 0.041, W * 0.888, H * 0.918)
-    print(c, 'Supper for twelve', W / 2, H * 0.105, 41, { font: SERIF, bold: 'italic', align: 'center', ink: '#6b4a2a' })
+    print(c, 'Supper for twelve', W / 2, H * 0.105, 41, { font: SERIF, bold: 'italic', align: 'center', ink: '#3a2210' })
     const X = W / 2,
       Y = H * 0.41
-    c.fillStyle = 'rgba(181,138,74,.14)'
+    c.fillStyle = 'rgba(150,98,40,.26)'
     c.beginPath()
     c.ellipse(X, Y, W * 0.23, W * 0.23, 0, 0, TAU)
     c.fill()
-    c.lineWidth = 3
+    c.strokeStyle = '#6a4418'
+    c.lineWidth = 4
     c.stroke()
     names.forEach((n, i) => {
       const a = (i / 12) * TAU - PI / 2
       c.beginPath()
       c.arc(X + cos(a) * W * 0.265, Y + sin(a) * W * 0.265, 13, 0, TAU)
       c.stroke()
-      hand(c, n, X + cos(a) * W * 0.365, Y + sin(a) * W * 0.35 + 9, 24, { ink: inks.violet, align: 'centre', weight: 0.09, slant: 0.2 })
+      hand(c, n, X + cos(a) * W * 0.365, Y + sin(a) * W * 0.35 + 9, 24, { ink: '#2a1a44', align: 'centre', weight: 0.13, slant: 0.2 })
     })
     c.strokeStyle = inks.red
     c.lineWidth = 3
@@ -1648,11 +1782,11 @@ const loopHandle = (x, top, low, out, r = 0.0042, inset = 0.001, flat = 1.35) =>
   swept([[x, top, 0], [x + 0.0045, top + 0.0004, 0], [x + out * 0.56, top + 0.0016, 0], [x + out, mix(top, low, 0.3), 0], [x + out * 0.86, mix(top, low, 0.7), 0], [x + out * 0.36, low + 0.0008, 0], [x - inset + 0.0045, low - 0.0014, 0], [x - inset, low - 0.0016, 0]], (t) => r * (1 + 0.28 * (abs(t - 0.5) * 2) ** 4), { along: 40, around: 12, flat })
 /** Liquid with a meniscus climbing the wall. */
 const drink = (r, y, deep, edge) => tone(turned([[0, y], [r * 0.3, y], [r * 0.6, y], [r * 0.8, y], [r * 0.9, y + 0.0001], [r * 0.96, y + 0.0004], [r, y + 0.0012]], 48), (x, _, z) => blend(deep, edge, (hypot(x, z) / r) ** 5))
-const liquid = () => phys('liquid', { roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.03, side: T.DoubleSide })
+const liquid = () => phys('liquid', { color: 0xc8c0b8, roughness: 0.3, specularIntensity: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.16, side: T.DoubleSide })
 const potted = (key, draw) => once('mat:pot' + key, () => {
   const t = drawn('pot' + key, 1024, 512, draw)
   t.wrapS = T.RepeatWrapping
-  return new T.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.45, clearcoatRoughness: 0.09, vertexColors: true, side: T.DoubleSide })
+  return new T.MeshPhysicalMaterial({ map: t, roughness: 0.95, roughnessMap: dulled(), clearcoat: 0.45, clearcoatRoughness: 0.5, clearcoatRoughnessMap: dulled(), vertexColors: true, side: T.DoubleSide })
 })
 function mugShape(R, H, { foot = R * 0.78, wall = 0.0032, belly = 0, seg = 72, chip = null } = {}) {
   // Outside, over the rim, and down inside; v runs 0..1 up the outer wall for decoration.
@@ -1709,28 +1843,43 @@ function cupThing({ id, label = '', text = '' }) {
   if (id === 'flask') {
     // Steel vacuum flask in tartan enamel, its cap standing beside it as the second cup.
     const tartan = once('mat:tartan', () => {
-      const t = drawn('tartan', 512, 512, (c, w, h) => {
-        c.fillStyle = '#7e2a26'
+      const t = drawn('tartan', 1024, 720, (c, w, h) => {
+        c.fillStyle = '#b0413a'
         c.fillRect(0, 0, w, h)
-        for (const [o, ink, s] of [[0, 'rgba(24,48,40,.62)', 58], [70, 'rgba(24,48,40,.62)', 22], [104, 'rgba(236,206,120,.75)', 5], [34, 'rgba(236,230,214,.55)', 4]])
-          for (let i = -1; i < 5; i++) (c.fillStyle = ink), c.fillRect(i * 128 + o, 0, s, h), c.fillRect(0, i * 128 + o, w, s)
-        for (let i = 0; i < h; i += 3) rule(c, 0, i, w, i, 'rgba(0,0,0,.09)', 1)
+        for (const [o, ink, s] of [[0, 'rgba(26,62,52,.6)', 58], [70, 'rgba(26,62,52,.6)', 22], [104, 'rgba(244,214,128,.85)', 5], [34, 'rgba(244,238,222,.65)', 4]])
+          for (let i = -1; i < 9; i++) (c.fillStyle = ink), c.fillRect(i * 128 + o, 0, s, h), c.fillRect(0, i * 128 + o, w, s)
+        for (let i = 0; i < h; i += 3) rule(c, 0, i, w, i, 'rgba(0,0,0,.07)', 1)
         const r = seeded(4)
-        for (let i = 0; i < 60; i++) (c.fillStyle = 'rgba(190,186,180,.75)'), c.beginPath(), c.ellipse(r() * w, r() < 0.7 ? h - r() * 26 : r() * h, 1 + r() * 4, 1 + r() * 2.4, r() * 3, 0, TAU), c.fill()
+        // Enamel worn thin where a hand closes round it, chipped to the metal at both ends, scratched by keys in a bag.
+        for (let i = 0; i < 420; i++) { const x = w * 0.3 + (r() + r() - 1) * 210, y = h * 0.5 + (r() + r() - 1) * 250, a = (r() - 0.5) * 0.9 + 1.4, l = 10 + r() * 44; rule(c, x, y, x + cos(a) * l, y + sin(a) * l, `rgba(236,206,186,${0.05 + r() * 0.11})`, 1 + r() * 3) }
+        for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, a = r() * TAU, l = 14 + r() ** 2 * 130; rule(c, x, y, x + cos(a) * l, y + sin(a) * l, `rgba(222,216,206,${0.25 + r() * 0.4})`, 0.8 + r()) }
+        const chipAt = (x, y, q) => { for (const [k, ink] of [[1.35, 'rgba(58,26,22,.85)'], [1, '#b9bab8']]) { c.fillStyle = ink, c.beginPath(); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, d = q * k * (0.6 + 0.6 * noise(x + cos(a) * 2, y + sin(a) * 2)); c[i ? 'lineTo' : 'moveTo'](x + cos(a) * d * 1.3, y + sin(a) * d) } c.fill() } }
+        for (let i = 0; i < 90; i++) chipAt(r() * w, r() < 0.72 ? h - r() * r() * 46 : r() < 0.6 ? r() * r() * 34 : r() * h, 1.6 + r() * r() * 8)
       })
       t.wrapS = t.wrapT = T.RepeatWrapping
-      t.repeat.set(2, 1.4)
-      return new T.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2, vertexColors: true })
+      t.repeat.set(1, 1)
+      return new T.MeshPhysicalMaterial({ map: t, roughness: 0.95, roughnessMap: dulled(), clearcoat: 0.5, clearcoatRoughness: 0.6, clearcoatRoughnessMap: dulled(), vertexColors: true })
     })
-    k.put(tartan, new T.CylinderGeometry(0.0375, 0.0375, 0.165, 56, 1, true), { at: [-0.045, 0.1015, 0] })
-    k.put(steel(), turned([[0, 0.001], [0.034, 0.001], [0.0365, 0.0025], [0.0385, 0.006], [0.0385, 0.018], [0.0377, 0.02]], 56), { at: [-0.045, 0, 0] })
-    k.put(steel(), turned([[0.0377, 0.183], [0.0385, 0.1845], [0.0385, 0.189], [0.036, 0.196], [0.029, 0.203], [0.0272, 0.206], [0.0272, 0.216], [0.026, 0.2175]], 56), { at: [-0.045, 0, 0] })
+    k.put(tartan, new T.CylinderGeometry(0.0375, 0.0375, 0.165, 96, 1, true), { at: [-0.045, 0.1015, 0] })
+    k.put(dullSteel(), turned([[0, 0.001], [0.034, 0.001], [0.0365, 0.0025], [0.0385, 0.006], [0.0385, 0.018], [0.0377, 0.02]], 96), { at: [-0.045, 0, 0] })
+    k.put(dullSteel(), turned([[0.0377, 0.183], [0.0385, 0.1845], [0.0385, 0.189], [0.036, 0.196], [0.029, 0.203], [0.0272, 0.206], [0.0272, 0.216], [0.026, 0.2175]], 96), { at: [-0.045, 0, 0] })
     k.put(plastic(), turned([[0.0258, 0.2165], [0.0258, 0.2235], [0.0245, 0.2255], [0.012, 0.226], [0.0115, 0.2305], [0.01, 0.232], [0, 0.232]], 40), { at: [-0.045, 0, 0], hue: 0x2b2b2d })
-    const cup = [[0, 0.002], [0.024, 0.002], [0.0255, 0.0005], [0.0275, 0.0025], [0.0315, 0.02], [0.034, 0.046], [0.0347, 0.0485], [0.0338, 0.0492], [0.033, 0.0478], [0.0305, 0.02], [0.0262, 0.006], [0, 0.0045]]
-    k.put(steel(), turned(cup, 56), { at: [0.05, 0, 0.018] })
-    k.put(liquid(), drink(0.0322, 0.0385, 0x4a1c06, 0xa0521a), { at: [0.05, 0, 0.018] })
-    k.put(steel(), turned(cup, 56), { at: [0.028, 0, -0.056] })
-    k.put(liquid(), drink(0.0318, 0.0345, 0x4a1c06, 0xa0521a), { at: [0.028, 0, -0.056] })
+    // The two caps that serve as cups: brushed steel gone dull, a rolled lip smooth enough to drink from.
+    const cup = [[0, 0.002], [0.024, 0.002], [0.0255, 0.0005], [0.0275, 0.0025], [0.0315, 0.02], [0.0336, 0.0435], [0.0342, 0.0466], [0.0349, 0.0478], [0.0351, 0.0489], [0.0346, 0.0499], [0.0338, 0.0501], [0.0331, 0.0495], [0.0328, 0.048], [0.0305, 0.02], [0.0262, 0.006], [0, 0.0045]]
+    const worn = (g) => tone(g, (x, y, z) => new T.Color().setScalar(0.72 + 0.28 * step(0.044, 0.0485, y) - 0.2 * noise(x * 160, y * 90, z * 160)))
+    const tea = (r, y, seed) => {
+      // Darker where it is deep; a pale sky in one side of it, the shade of the lip in the other, a few bubbles at the edge.
+      const g = turned([[0, y], ...Array.from({ length: 9 }, (_, i) => [r * (0.12 + i * 0.1), y]), [r * 0.955, y + 0.0002], [r * 0.985, y + 0.0007], [r, y + 0.0014]], 72)
+      k.put(phys('tea', { roughness: 0.12, specularIntensity: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.05, side: T.DoubleSide }), tone(g, (x, _, z) => {
+        const q = hypot(x, z) / r, a = atan2(x, z) - 0.6, c = blend(0x3a1204, 0x9c4714, q ** 3.2)
+        c.lerp(rgb(0xa9a08e), 0.34 * step(0.35, 0.8, q) * step(0.97, 0.86, q) * step(0.55, 0.95, cos(a)))
+        return c.multiplyScalar(1 - 0.45 * step(0.6, 1, q) * step(0.2, 0.9, -cos(a)))
+      }), seed.at)
+      const s = seeded(seed.n)
+      for (let i = 0; i < 9; i++) { const a = 2.2 + s() * 1.5, q = r * (0.93 - s() * 0.07); k.put(glass('bubble', 0xe9c49a, 0.55, 3), ball(0.0006 + s() * 0.0009, 10, 6), { at: [seed.at.at[0] + sin(a) * q, y + 0.0003, seed.at.at[2] + cos(a) * q], size: [1, 0.6, 1] }) }
+    }
+    k.put(dullSteel(), worn(turned(cup, 96)), { at: [0.05, 0, 0.018] }), tea(0.0322, 0.0385, { n: 3, at: { at: [0.05, 0, 0.018] } })
+    k.put(dullSteel(), worn(turned(cup, 96)), { at: [0.028, 0, -0.056] }), tea(0.0318, 0.0345, { n: 8, at: { at: [0.028, 0, -0.056] } })
     return k.done()
   }
   if (id === 'mug') {
@@ -1739,7 +1888,7 @@ function cupThing({ id, label = '', text = '' }) {
       m = mugShape(R, H, { foot: 0.039, wall: 0.0036 })
     const cold = /cold/i.test(label)
     k.put(potted('joke', (c, w, h) => {
-      c.fillStyle = '#ece9e1'
+      c.fillStyle = '#bfb39c'
       c.fillRect(0, 0, w, h)
       const sp = (x) => {
         const o = { font: MONO, bold: 'bold', align: 'center' }
@@ -1750,8 +1899,13 @@ function cupThing({ id, label = '', text = '' }) {
         print(c, '3. counting', x, h * 0.68, 24, { ...o, ink: '#a5452e' })
       }
       sp(w * 0.03 + w), sp(w * 0.03), sp(w * 0.53)
-    }), tone(m.g, (x, y, z, i) => (m.isOut(i) ? 1 : 0.97 - 0.32 * step(H, H * 0.55, y))), { turn: [0, 0.5, 0] })
-    k.put(glaze(), loopHandle(R - 0.002, H * 0.8, H * 0.24, 0.027, 0.0046, 0.0004), { hue: 0xe6e3da })
+    }), tone(m.g, (x, y, z, i) => {
+      // Lip and foot rubbed to the clay, rings inside from every cup that was forgotten.
+      const c = new T.Color().setScalar(m.isOut(i) ? 1 : 0.97 - 0.32 * step(H, H * 0.55, y)), rubbed = max(step(H - 0.006, H - 0.001, y) * step(0.3, 0.65, noise(x * 210 + 9, z * 210)), step(0.008, 0.001, y) * 0.7)
+      if (!m.isOut(i)) for (const ring of [0.058, 0.066, 0.079]) c.lerp(rgb(0x6a4424), 0.75 * max(0, 1 - abs(y - ring + 0.001 * sin(atan2(x, z) * 3)) / 0.003))
+      return c.lerp(rgb(0xb98f64), rubbed * 0.8)
+    }), { turn: [0, 0.5, 0] })
+    k.put(glaze(), loopHandle(R - 0.002, H * 0.8, H * 0.24, 0.027, 0.0046, 0.0004), { hue: 0xb9ad96 })
     const y = cold ? 0.05 : 0.072
     k.put(liquid(), drink(m.inner - 0.0002, y, 0x1d0f08, 0x4a2814))
     if (cold) k.put(matte(), turned([[m.inner - 0.0002, 0.0618], [m.inner - 0.0007, 0.0626], [m.inner - 0.0002, 0.0636]], 48), { hue: 0x7a5636 })
@@ -1788,16 +1942,22 @@ function cupThing({ id, label = '', text = '' }) {
       const r = seeded(6)
       for (let i = 0; i < 900; i++) (c.fillStyle = r() > 0.35 ? 'rgba(20,34,70,.34)' : 'rgba(255,255,255,.4)'), c.beginPath(), c.arc(r() * w, r() * h, 0.6 + r() * r() * 2.8, 0, TAU), c.fill()
       for (let i = 3; i < 26; i++) rule(c, 0, h * (i / 27), w, undefined, 'rgba(30,50,96,.07)', 2 + r() * 3)
+      // Fine cracks in the glaze, tea long since drawn into them
+      for (let i = 0; i < 70; i++) { let x = r() * w, y = r() * h, a = r() * TAU; c.strokeStyle = `rgba(84,54,30,${0.3 + r() * 0.35})`, c.lineWidth = 1.2 + r() * 1.1, c.beginPath(), c.moveTo(x, y); for (let j = 0; j < 7; j++) (a += (r() - 0.5) * 1.3), (x += cos(a) * 15), (y += sin(a) * 11), c.lineTo(x, y); c.stroke() }
     })
     t.wrapS = T.RepeatWrapping
-    return new T.MeshPhysicalMaterial({ map: t, roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.1, vertexColors: true, side: T.DoubleSide })
+    return new T.MeshPhysicalMaterial({ map: t, roughness: 1, roughnessMap: dulled(), clearcoat: 0.45, clearcoatRoughness: 0.7, clearcoatRoughnessMap: dulled(), vertexColors: true, side: T.DoubleSide })
   })
+  // The clay shows through along the lip and the foot, more on the side one drinks from; inside, rings where tea has stood.
   tone(m.g, (x, y, z, i) => {
     const a = atan2(x, z) - chip.at,
       d = hypot(a / chip.wide, (H - y) / chip.deep)
     const base = m.isOut(i) ? (second ? blend(0xe6d9bd, 0xb59a72, step(0.02, 0.0, y)) : blend(0x0a72dc, 0x07489c, step(0.02, 0.0, y))) : blend(0xd9e2ea, 0x9fb3c8, step(H, H * 0.3, y))
     if (y < 0.0012) return rgb(0xc4ab8a)
     if (abs(y - (H - 0.001)) < 0.0022) base.lerp(rgb(0x7d92ad), 0.35)
+    const lip = step(H - 0.0062, H - 0.0012, y) * step(0.25, 0.62, noise(x * 210 + 3, z * 210)) * (0.75 + 0.25 * cos(a)), foot = step(0.0085, 0.002, y) * noise(x * 210, z * 210 + 5)
+    if (m.isOut(i) || lip > 0) base.lerp(rgb(0xc79a68), clamp(max(lip, m.isOut(i) ? foot * 0.8 : 0)))
+    else for (const [ring, much] of second ? [[0.0325, 0.95], [0.041, 0.6], [0.052, 0.4]] : [[0.0645, 0.95]]) base.lerp(rgb(0x8a5a2c), much * max(0, 1 - abs(y - ring + 0.0012 * sin(a * 3)) / 0.0044))
     return y > H * 0.8 ? base.lerp(rgb(0xe3cfae), step(1.12, 0.86, d)) : base
   })
   k.put(speck, m.g)
@@ -2047,30 +2207,46 @@ function clothThing({ id }) {
     return k.done()
   }
   if (id === 'hand') {
-    // The edge of his blanket, turned back, creased where a hand has rested on it.
-    const k = kit(0.1)
-    const cell = cloth('blanket', 'wool', { map: weave('blanket', '#a9bccb', (c, w) => {
-      for (let y = 0; y < w; y += 32) for (let x = 0; x < w; x += 32) {
-        const g = c.createRadialGradient(x + 16, y + 16, 1, x + 16, y + 16, 17)
-        g.addColorStop(0, 'rgba(38,58,78,.34)'), g.addColorStop(1, 'rgba(255,255,255,.12)')
-        c.fillStyle = g
-        c.fillRect(x, y, 32, 32)
+    // His cardigan, folded on the blanket under his hand: thick knitting, a ribbed front, leather buttons, a darned elbow.
+    const k = kit(0.12), S = 8
+    const knitted = (key, base, rib) => once('mat:' + key, () => {
+      const lay = (c, w, h, lit) => {
+        for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) for (const q of [-1, 1]) {
+          c.save(), c.translate(x + S / 2 + q * S * 0.235, y + S / 2), c.rotate(rib ? q * -0.14 : q * -0.46)
+          const g = c.createLinearGradient(-S * 0.25, 0, S * 0.25, 0)
+          lit(g, rib && (x / S) % 4 > 1 ? 0.66 : 1)
+          c.fillStyle = g, c.beginPath(), c.ellipse(0, 0, S * 0.27, S * 0.66, 0, 0, TAU), c.fill(), c.restore()
+        }
       }
-    }), u: 3, normal: 0.8 })
-    cell.map.repeat.set(1.5, 1.2)
-    const folds = [[-0.1, 0.05, 0.35, 0.019, 0.02, 0.1], [-0.035, 0.045, 0.14, 0.024, 0.018, 0.105], [0.03, 0.05, -0.16, 0.02, 0.016, 0.1], [0.095, 0.05, -0.42, 0.017, 0.02, 0.1], [0, 0.11, 1.5, 0.008, 0.02, 0.2]]
-    k.put(cell, hollows(rumpled(0.36, 0.27, folds, { seed: 3 }), 0.026))
-    // The turned-back sheet along the top edge
-    const linen = cloth('sheet', 'linen', { map: weave('bedsheet', '#eeece6'), u: 2 })
-    const roll = skin((u, v) => {
-      const x = (u - 0.5) * 0.365,
-        a = v * PI * 1.15 - 0.3,
-        wob = noise(u * 5, 2) * 0.004
-      const z = -0.095 - cos(a) * 0.036 + wob,
-        y = 0.004 + sin(a) * 0.017
-      return [x, max(0.0008, y + (0.006 + noise(u * 6, v * 2, 3) * 0.006 + noise(u * 14, v * 3, 5) * 0.0025) * step(0, 0.4, v) + (v > 0.6 ? 0.016 * step(0.6, 1, v) : 0)), z + (v > 0.8 ? 0.02 * (v - 0.8) * 5 : 0)]
-    }, 80, 26)
-    k.put(linen, tone(roll, (x, y) => mix(0.6, 1, step(0, 0.02, y))))
+      const map = drawn(key, 128, 128, (c, w, h) => {
+        c.fillStyle = '#' + rgb(base).multiplyScalar(0.62).getHexString(), c.fillRect(0, 0, w, h)
+        lay(c, w, h, (g, q) => [[0, 0.8], [0.45, 1.08], [1, 0.82]].forEach(([t, b]) => g.addColorStop(t, '#' + rgb(base).multiplyScalar(b * q).getHexString())))
+        const r = seeded(9)
+        for (let i = 0; i < 56; i++) { const x = r() * w, y = r() * h; rule(c, x, y, x + (r() - 0.5) * 14, y + (r() - 0.5) * 14, r() > 0.5 ? 'rgba(255,240,220,.16)' : 'rgba(20,10,6,.16)', 0.8) }
+      })
+      map.wrapS = map.wrapT = T.RepeatWrapping, map.anisotropy = 8
+      const bump = relief(key, 128, (c, w, h) => (c.fillStyle = '#101010', c.fillRect(0, 0, w, h), lay(c, w, h, (g, q) => [[0, 40], [0.5, 240], [1, 40]].forEach(([t, b]) => g.addColorStop(t, `rgb(${b * q},${b * q},${b * q})`)))), 1)
+      // A small piece, repeated: painting every stitch of the whole would hold up the ward.
+      for (const t of [map, bump]) (t.wrapS = t.wrapT = T.RepeatWrapping), t.repeat.set(4, 4)
+      return new T.MeshPhysicalMaterial({ map, bumpMap: bump, bumpScale: 0.7, roughness: 1, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0xffe8d8, vertexColors: true, side: T.DoubleSide })
+    })
+    const wool = knitted('cardigan', '#c09a68', false), ribbed = knitted('cardiganrib', '#a98455', true)
+    const y = folded(k, wool, { w: 0.29, d: 0.215, layers: 3, thick: 0.0185, seed: 4, crown: 0.016, slack: 0.018, shift: 0.01, uv: [3.5, 2.6] })
+    const lie = (x, z) => y - 0.011 * (x / 0.145) ** 2 + 0.004 * noise(x * 16, z * 16, 4)
+    // A band of ribbing laid on the folded front, following it over its edge.
+    const band = (pts, wide, n = 40) => {
+      const c = new T.CatmullRomCurve3(pts.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'catmullrom', 0.3)
+      const g = skin((u, v) => { const p = c.getPoint(v), t = c.getTangent(v), e = (u - 0.5) * wide, x = p.x - t.z * e, z = p.z + t.x * e; return [x, lie(x, z) + 0.0052 * (1 - (2 * u - 1) ** 6) - 0.001, z] }, 10, n)
+      for (let i = 0, a = g.attributes.uv; i < a.count; i++) a.setXY(i, a.getX(i) * 0.5, a.getY(i) * n * 0.05)
+      k.put(ribbed, g)
+    }
+    band([[0.018, 0.1], [0.02, 0.02], [0.012, -0.035], [-0.03, -0.08]], 0.03), band([[0.012, -0.03], [0.04, -0.058], [0.058, -0.078]], 0.028, 24)
+    const leather = std('cardiganbutton', { roughness: 0.5 })
+    for (const z of [0.085, 0.035, -0.015]) k.put(leather, tone(turned([[0.0075, 0], [0.0085, 0.001], [0.0075, 0.0036], [0.004, 0.0048], [0, 0.0045]], 24), (x, _, q) => blend(0x2e1c10, 0x6a4226, noise(x * 500, q * 500) * 0.8 + 0.2)), { at: [0.0185, lie(0.0185, z) + 0.0062, z], turn: [0, z * 40, 0] })
+    // One sleeve comes round from behind and lies across, its cuff turned back once.
+    const arm = [[-0.118, -0.045], [-0.112, 0.012], [-0.08, 0.05], [-0.03, 0.064]].map(([x, z], i) => [x, lie(x, z) + [-0.014, 0.001, 0.005, 0.006][i], z])
+    k.put(wool, tone(swept(arm, 0.03, { along: 44, around: 20, flat: 0.34 }), (x, q) => mix(0.55, 1, step(y - 0.004, y + 0.012, q))))
+    k.put(ribbed, swept([[-0.042, lie(-0.042, 0.062) + 0.0065, 0.062], [-0.02, lie(-0.02, 0.065) + 0.0065, 0.065], [0.0, lie(0, 0.066) + 0.0055, 0.066]], 0.032, { along: 16, around: 20, flat: 0.36 }))
     return k.done()
   }
   if (id === 'cap') return capThing()
@@ -2148,8 +2324,7 @@ function capThing() {
       c.strokeStyle = 'rgba(70,48,16,.75)'
       c.lineWidth = 5
       c.beginPath(), c.arc(w / 2, w / 2, w * 0.4, 0, TAU), c.stroke()
-      print(c, 'NIGHT', w / 2, w * 0.4, 30, { font: SERIF, bold: 'bold', align: 'center', ink: 'rgba(80,54,18,.45)' })
-      print(c, 'PORTER', w / 2, w * 0.56, 32, { font: SERIF, bold: 'bold', align: 'center', ink: 'rgba(80,54,18,.42)' })
+      print(c, 'NIGHT PORTER', w / 2, w * 0.4, 30, { font: SERIF, bold: 'bold', align: 'center', ink: 'rgba(80,54,18,.45)', wrap: w * 0.55, max: w * 0.7 })
       print(c, '31', w / 2, w * 0.74, 34, { font: SERIF, bold: 'bold', align: 'center', ink: 'rgba(80,54,18,.7)' })
     })
     return new T.MeshStandardMaterial({ map: t, metalness: 0.85, roughness: 0.3, vertexColors: true })
@@ -2323,12 +2498,52 @@ function knitThing() {
   return k.done()
 }
 // ---------- telephones ----------
+/** Finger marks: ridged ovals and the long smear a thumb leaves. */
+function smudges(c, w, h, ink, a) {
+  const r = seeded(41)
+  c.lineCap = 'round'
+  for (let i = 0; i < 9; i++) {
+    const x = w * (0.2 + r() * 0.65), y = h * (0.3 + r() * 0.6), t = r() * 3, q = w * (0.035 + r() * 0.02)
+    c.lineWidth = q * 0.13
+    c.strokeStyle = ink + a * (0.8 + r()) + ')'
+    for (let j = 1; j < 6; j++) c.beginPath(), c.ellipse(x, y, q * j * 0.2, q * j * 0.27, t, 0.3 * r(), 5.4 + r()), c.stroke()
+  }
+  for (let i = 0; i < 5; i++) (c.strokeStyle = ink + a * 0.55 + ')'), (c.lineWidth = w * (0.05 + r() * 0.05)), c.beginPath(), c.moveTo(w * (0.45 + r() * 0.35), h * (0.85 - r() * 0.1)), c.quadraticCurveTo(w * (0.7 + r() * 0.2), h * 0.6, w * (0.5 + r() * 0.3), h * (0.3 + r() * 0.2)), c.stroke()
+}
+const touched = () => once('touched', () => {
+  const t = paint(256, 530, (c, w, h) => ((c.fillStyle = 'rgb(0,18,0)'), c.fillRect(0, 0, w, h), smudges(c, w, h, 'rgba(0,150,0,', 0.4)))
+  t.colorSpace = T.NoColorSpace
+  return t
+})
+/** Fifty years of being lifted: rubbed pale where hands go, fine scratches, dust that polishing never reached. One tile is 12 cm. */
+const worn = (what = 'map', base = '#5c1319') => once('worn bakelite' + what + base, () => {
+  const rough = what === 'rough', t = paint(512, 512, (c, w) => {
+    const r = seeded(77)
+    c.fillStyle = rough ? 'rgb(0,84,0)' : base
+    c.fillRect(0, 0, w, w)
+    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * w, q = 20 + r() * 70, g = c.createRadialGradient(x, y, 0, x, y, q), up = r() > 0.5; g.addColorStop(0, rough ? `rgba(0,${up ? 170 : 40},0,.28)` : `rgba(${up ? '214,160,130' : '10,4,4'},${up ? 0.13 : 0.3})`), g.addColorStop(1, 'rgba(0,0,0,0)'), (c.fillStyle = g), c.fillRect(x - q, y - q, q * 2, q * 2) }
+    for (let i = 0; i < 130; i++) { const x = r() * w, y = r() * w, a = r() * TAU, l = 8 + r() ** 3 * 120; c.strokeStyle = rough ? 'rgba(0,200,0,.35)' : `rgba(214,170,140,${0.08 + r() * 0.3})`; c.lineWidth = 0.5 + r() * 0.9; c.beginPath(), c.moveTo(x, y), c.lineTo(x + cos(a) * l, y + sin(a) * l), c.stroke() }
+    // Where sleeves, rings and years have dulled it: soft clouds of fine strokes that all run one way.
+    for (let n = 0; n < 11; n++) {
+      const x = r() * w, y = r() * w, a = r() * TAU, wide = 22 + r() * 46
+      for (let i = 0; i < 90; i++) { const u = (r() + r() - 1) * wide, v = (r() + r() - 1) * wide * 0.5, l = 5 + r() * 20, b = a + (r() - 0.5) * 0.5; c.strokeStyle = rough ? 'rgba(0,215,0,.3)' : `rgba(196,146,118,${0.04 + r() * 0.13})`; c.lineWidth = 0.6 + r() * 1.3; c.beginPath(), c.moveTo(x + u, y + v), c.lineTo(x + u + cos(b) * l, y + v + sin(b) * l), c.stroke() }
+    }
+    for (let i = 0; i < 900; i++) (c.fillStyle = rough ? 'rgba(0,220,0,.4)' : `rgba(226,190,160,${0.15 + r() * 0.4})`), c.fillRect(r() * w, r() * w, 0.8 + r() * 1.4, 0.8 + r() * 1.4)
+  })
+  if (rough) t.colorSpace = T.NoColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.repeat.setScalar(8.3)
+  t.anisotropy = 8
+  return t
+})
 function phoneThing({ text = '' }) {
   // Rotary desk telephone. Ana's is burgundy; Olga's is the pale green of her hallway.
   const k = kit(0.12),
     green = /twenty years/.test(text)
-  const shell = phys('bakelite' + green, { roughness: 0.24, clearcoat: 0.5, clearcoatRoughness: 0.12, side: T.DoubleSide }),
-    hue = green ? 0x4a7566 : 0x4c0c12
+  const shell = phys('bakelite' + green, () => ({ map: worn('map', green ? '#4c7566' : undefined), roughness: 1, roughnessMap: worn('rough'), clearcoat: 0.35, clearcoatRoughness: 0.75, clearcoatRoughnessMap: worn('rough'), side: T.DoubleSide })),
+    hue = 0xffffff,
+    // Rubbed through at an edge the colour goes pale and brown, never evenly.
+    bare = (g, much) => tone(g, (x, y, z) => { const q = clamp(much(x, y, z)) * (0.4 + 0.6 * noise(x * 90 + 7, y * 70 + z * 110)); return green ? new T.Color(1 + q * 3.2, 1 + q * 1.7, 1 + q * 1.5) : new T.Color(1 + q * 2.6, 1 + q * 26, 1 + q * 13) })
   const W = 0.196
   // Side profile: broad foot, sloping face, shoulder and cradle shelf
   const side = new T.Shape()
@@ -2344,6 +2559,7 @@ function phoneThing({ text = '' }) {
   side.quadraticCurveTo(-0.105, 0.005, -0.098, 0.004)
   const body = new T.ExtrudeGeometry(side, { depth: W - 0.026, bevelEnabled: true, bevelThickness: 0.013, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 6, curveSegments: 10 })
   body.translate(0, 0, -(W - 0.026) / 2).rotateY(-PI / 2)
+  bare(body, (x, y) => (y > 0.012 ? 1.1 : 0.7) * max(0, 1 - abs((abs(x) - (W / 2 - 0.013)) / 0.013 - 0.62) / 0.42))
   bend(body, (p) => {
     // Waisted sides: narrower toward the cradle
     p.x *= 1 - 0.2 * step(0.02, 0.092, p.y)
@@ -2353,15 +2569,16 @@ function phoneThing({ text = '' }) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) k.put(matte(), rod(0.008, 0.006, 16), { at: [x * 0.07, 0.003, z * 0.075], hue: 0x1c1a1a })
   // Cradle: two pairs of horns with plungers between
   for (const s of [-1, 1]) {
-    k.put(shell, box(0.03, 0.02, 0.062, 0.005), { at: [s * 0.046, 0.0975, -0.046], hue })
+    k.put(shell, bare(box(0.03, 0.02, 0.062, 0.005), (x, y) => (y - 0.004) / 0.006), { at: [s * 0.046, 0.0975, -0.046], hue })
     for (const z of [-1, 1]) k.put(shell, bend(box(0.026, 0.026, 0.011, 0.0045), (p) => (p.z += z * max(0, p.y + 0.004) * 0.35)), { at: [s * 0.046, 0.1135, -0.046 + z * 0.0275], hue })
     k.put(steel(), rod(0.0045, 0.008, 16), { at: [s * 0.046, 0.1085, -0.046] })
   }
   // Handset: a bowed grip with two cups facing down
   const hy = 0.1125
-  k.put(shell, swept([[-0.086, hy + 0.004, -0.046], [-0.066, hy + 0.012, -0.046], [-0.03, hy + 0.021, -0.046], [0, hy + 0.0235, -0.046], [0.03, hy + 0.021, -0.046], [0.066, hy + 0.012, -0.046], [0.086, hy + 0.004, -0.046]], (t) => 0.0118 + 0.005 * (abs(t - 0.5) * 2) ** 3, { along: 48, around: 18, flat: 1.18 }), { hue })
+  k.put(shell, bare(swept([[-0.086, hy + 0.004, -0.046], [-0.066, hy + 0.012, -0.046], [-0.03, hy + 0.021, -0.046], [0, hy + 0.0235, -0.046], [0.03, hy + 0.021, -0.046], [0.066, hy + 0.012, -0.046], [0.086, hy + 0.004, -0.046]], (t) => 0.0118 + 0.005 * (abs(t - 0.5) * 2) ** 3, { along: 48, around: 18, flat: 1.18 }), (x, y) => step(0.058, 0.03, abs(x)) * step(hy + 0.017, hy + 0.033, y) * 0.8), { hue })
   for (const s of [-1, 1]) {
     const cup = turned([[0, 0.02], [0.012, 0.0198], [0.021, 0.0165], [0.0262, 0.0095], [0.0278, 0.0015], [0.028, -0.0085], [0.0272, -0.0112], [0.0245, -0.0125], [0.0215, -0.0128], [0.0205, -0.0112], [0, -0.0112]].reverse(), 40)
+    bare(cup, (x, y, z) => step(0.0255, 0.0276, hypot(x, z)) * step(0.004, -0.004, y))
     k.put(shell, cup, { at: [s * 0.0855, hy - 0.004, -0.046], turn: [0, 0, s * 0.22], hue })
     k.put(steel(), new T.TorusGeometry(0.0279, 0.0006, 6, 40).rotateX(PI / 2), { at: [s * 0.0855 + s * 0.0008, hy - 0.0075, -0.046], turn: [0, 0, s * 0.22] })
     for (let i = 0; i < 13; i++) {
@@ -2500,13 +2717,7 @@ const SCREENS = {
   },
   bubble(c, text, x, y, wrap, mine, fill, ink, size = 28) {
     c.font = `${size}px ${SANS}`
-    const lines = []
-    let now = ''
-    for (const w of text.split(' ')) {
-      if (now && c.measureText(now + ' ' + w).width > wrap) lines.push(now), (now = w)
-      else now = now ? now + ' ' + w : w
-    }
-    lines.push(now)
+    const lines = wrapped(c, t(text), wrap)
     const bw = max(...lines.map((l) => c.measureText(l).width)) + size * 1.3,
       bh = lines.length * size * 1.32 + size * 0.75,
       bx = mine ? x - bw : x
@@ -2542,19 +2753,19 @@ function mobileThing({ id, label = '', text = '' }) {
   const colour = film ? 0xcdb8a4 : id === 'phone' ? (/care home/.test(text) ? 0x2c3038 : 0x9c5f86) : 0x3b4a58
   const lie = (g) => g.rotateX(-PI / 2)
   const frame = slab(roundRect(w, h, 0.0115), d, 0.0022, 5, 10)
-  k.put(std('phoneframe', { metalness: 0.75, roughness: 0.32 }), lie(crease(frame, 0.6)), { hue: colour })
+  k.put(std('phoneframe', () => ({ metalness: 0.75, roughness: 0.95, roughnessMap: dulled() })), lie(crease(frame, 0.6)), { hue: colour })
   const draw = (c, W, H) => {
     const { bar, bubble, head, field } = SCREENS
     const dark = c.createLinearGradient(0, 0, W * 0.4, H)
     const ground = (a, b) => (dark.addColorStop(0, a), dark.addColorStop(1, b), (c.fillStyle = dark), c.fillRect(0, 0, W, H))
     if (film) {
-      ground('#8fb7cf', '#e9c9a6')
-      c.fillStyle = 'rgba(255,255,255,.2)'
+      ground('#274b63', '#8a5a3c')
+      c.fillStyle = 'rgba(255,255,255,.08)'
       for (const [x, y, r] of [[0.25, 0.75, 0.5], [0.85, 0.6, 0.42]]) c.beginPath(), c.arc(x * W, y * H, r * W, 0, TAU), c.fill()
       bar(c, W, '')
       print(c, 'Hello', W / 2, H * 0.3, 92, { align: 'center', ink: '#fff' })
       print(c, 'Szia  ·  Hola  ·  Привіт', W / 2, H * 0.36, 26, { align: 'center', ink: 'rgba(255,255,255,.85)' })
-      c.fillStyle = 'rgba(255,255,255,.92)'
+      c.fillStyle = 'rgba(214,222,226,.8)'
       c.beginPath(), c.roundRect(W * 0.17, H * 0.82, W * 0.66, 76, 38), c.fill()
       print(c, 'Start', W / 2, H * 0.82 + 49, 31, { bold: 'bold', align: 'center', ink: '#3c5a70' })
     } else if (id === 'voicemail') {
@@ -2642,7 +2853,7 @@ function mobileThing({ id, label = '', text = '' }) {
       bar(c, W, sent ? '5:46' : '18:08')
       head(c, W, 'Mum', sent ? 'online' : '2 missed calls', '#a8744e')
       let y = 192
-      if (!sent) for (const t of ['16:12', '17:40']) print(c, 'Missed call  ' + t, W / 2, y + 26, 23, { align: 'center', ink: '#e07a6c' }), (y += 48)
+      if (!sent) for (const time of ['16:12', '17:40']) print(c, t('Missed call') + '  ' + time, W / 2, y + 26, 23, { align: 'center', ink: '#e07a6c' }), (y += 48)
       y = bubble(c, 'Thursday at 9, if you can.', W * 0.06, y + 16, W * 0.62, false, '#2d2b3c', '#eceaf4', 32)
       if (sent || /heart/.test(text)) {
         c.fillStyle = '#e0566a'
@@ -2656,6 +2867,8 @@ function mobileThing({ id, label = '', text = '' }) {
       }
       field(c, W, H, 'Message')
     }
+    // Thumbs have been here all day: a haze where they scroll, a few whole prints.
+    if (!film) smudges(c, W, H, 'rgba(226,232,240,', 0.05)
     c.fillStyle = '#050506'
     c.beginPath(), c.arc(W / 2, 34, 11, 0, TAU), c.fill()
     c.fillStyle = 'rgba(255,255,255,.75)'
@@ -2665,7 +2878,7 @@ function mobileThing({ id, label = '', text = '' }) {
   const lit = once('mat:' + key, () => {
     const t = drawn(key, 512, 1060, draw)
     // The screen gives light of its own under a hard glossy pane.
-    return new T.MeshPhysicalMaterial({ color: 0x0a0a0c, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.92, roughness: 0.1, clearcoat: 0.5, clearcoatRoughness: 0.03 })
+    return new T.MeshPhysicalMaterial({ color: 0x0a0a0c, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.92, roughness: 1, roughnessMap: touched(), clearcoat: 0.5, clearcoatRoughness: 1, clearcoatRoughnessMap: touched() })
   })
   k.put(phys('bezel', { roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.03 }), lie(slab(roundRect(w - 0.0026, h - 0.0026, 0.0103), 0.0008, 0.0003, 2, 10)), { at: [0, d - 0.0004, 0], hue: 0x08080a })
   k.put(lit, lie(facing(new T.ShapeGeometry(roundRect(w - 0.0064, h - 0.0064, 0.0088), 10), w - 0.0064, h - 0.0064)), { at: [0, d + 0.0005, 0] })
@@ -2714,17 +2927,10 @@ function watchFace(key, W, { numerals, name, hour, minute, ground = '#efe6cf', i
         const a = (i / 12) * TAU
         if (numerals === 'all' || i % 3 === 0) {
           if (name === 'seconds' && i === 6) continue
-          print(c, String(i), w / 2 + sin(a) * w * 0.365, w / 2 - cos(a) * w * 0.365 + w * 0.037, w * 0.105, { font: numerals === 'all' ? SANS : SERIF, bold: numerals === 'all' ? 'bold' : '', align: 'center', ink })
-        } else spoke(a, 0.36, 0.425, w * 0.018, '#8a6a30'), spoke(a, 0.362, 0.423, w * 0.007, '#e4c887')
+          print(c, String(i), w / 2 + sin(a) * w * 0.365, w / 2 - cos(a) * w * 0.365 + w * 0.037, w * (numerals === 'all' ? 0.105 : 0.135), { font: numerals === 'all' ? SANS : SERIF, bold: 'bold', align: 'center', ink })
+        } else spoke(a, 0.35, 0.428, w * 0.022, '#2a2018'), spoke(a, 0.355, 0.423, w * 0.008, '#b98f45')
       }
-      if (numerals !== 'all') {
-        print(c, 'AUTOMATIC', w / 2, w * 0.33, w * 0.034, { font: SERIF, align: 'center', ink, space: w * 0.004 })
-        print(c, '21 jewels', w / 2, w * 0.37, w * 0.028, { font: SERIF, align: 'center', ink })
-        c.lineWidth = w * 0.004
-        c.beginPath(), c.arc(w / 2, w * 0.7, w * 0.095, 0, TAU), c.stroke()
-        for (let i = 0; i < 12; i++) rule(c, w / 2 + sin((i / 12) * TAU) * w * 0.08, w * 0.7 - cos((i / 12) * TAU) * w * 0.08, w / 2 + sin((i / 12) * TAU) * w * 0.093, w * 0.7 - cos((i / 12) * TAU) * w * 0.093, ink, w * 0.004)
-        rule(c, w / 2, w * 0.7, w / 2 + w * 0.05, w * 0.64, '#2a3f78', w * 0.006)
-      } else {
+      if (numerals === 'all') {
         // Pulse scale in red
         c.strokeStyle = '#b03a30'
         c.lineWidth = w * 0.006
@@ -2747,6 +2953,13 @@ function watchHand(k, a, l, w, y, material, hue, tail = 0.18) {
   s.lineTo(w * 0.5, -l * tail)
   k.put(material, new T.ExtrudeGeometry(s, { depth: 0.0002, bevelEnabled: true, bevelThickness: 0.00012, bevelSize: 0.0001, bevelSegments: 1 }).rotateX(-PI / 2).rotateY(-a), { at: [0, y, 0], hue })
 }
+/** Watch glass: a rim and one highlight. A dial under it must stay readable, so it neither fogs nor mirrors the whole room. */
+const crystal = () => {
+  const m = glass('crystal watch', 0xeef4f6, 0.03, 3, 0.03)
+  m.envMapIntensity = 0.7
+  m.clearcoat = 0.4
+  return m
+}
 function watchThing({ label = '', text = '' }) {
   if (/fob/i.test(label)) {
     // Nurse's fob: bar pin, short links, and a dial that is right way up only for the wearer.
@@ -2759,7 +2972,7 @@ function watchThing({ label = '', text = '' }) {
     watchHand(k, base + TAU * (52 / 60), 0.0112, 0.00048, 0.008, matte(), 0x1c1c20)
     watchHand(k, base + TAU * (17 / 60), 0.0122, 0.00018, 0.0083, matte(), 0xb03a30, 0.3)
     k.put(steel(), rod(0.0008, 0.0012, 16), { at: [0, 0.0083, 0] })
-    const g = glass('crystal watch', 0xeef4f6, 0.05, 3)
+    const g = crystal()
     k.put(g, turned([[0.0146, 0.0082], [0.0135, 0.0092], [0.009, 0.0099], [0, 0.0102]], 48))
     k.put(steel(), rod(0.0022, 0.0034, 20), { at: [0, 0.0045, 0.0183], turn: [PI / 2, 0, 0] })
     for (let i = 0; i < 16; i++) k.put(steel(), box(0.0004, 0.0028, 0.0004, 0.0001, 1), { at: [cos((i / 16) * TAU) * 0.0022, 0.0045 + sin((i / 16) * TAU) * 0.0022, 0.0186], turn: [PI / 2, 0, 0] })
@@ -2780,20 +2993,53 @@ function watchThing({ label = '', text = '' }) {
   const k = kit(0.3)
   const R = 0.0178
   k.put(brass(), turned([[0, 0.0016], [0.0135, 0.0016], [0.0152, 0.0024], [0.0172, 0.0042], [0.0182, 0.006], [0.0182, 0.0078], [0.0176, 0.0092], [0.0168, 0.0101], [0.0158, 0.0102], [0.0153, 0.0096], [0.0153, 0.008], [0, 0.008]], 72))
-  k.put(watchFace('goldface', 512, { numerals: 'quarters' }), facing(new T.CircleGeometry(0.0153, 56).rotateX(-PI / 2), 0.0306, 0.0306, { flat: true }), { at: [0, 0.00865, 0] })
-  watchHand(k, TAU * (10.3 / 12), 0.0078, 0.00072, 0.00905, brass())
-  watchHand(k, TAU * (18 / 60), 0.0122, 0.00058, 0.0094, brass())
-  k.put(brass(), rod(0.001, 0.0014, 16), { at: [0, 0.0097, 0] })
-  k.put(glass('crystal watch', 0xeef4f6, 0.05, 3), turned([[0.0158, 0.0099], [0.015, 0.0112], [0.011, 0.0121], [0.005, 0.0125], [0, 0.0126]], 56))
+  k.put(watchFace('goldface', 1024, { numerals: 'quarters', ground: '#d9cba9' }), facing(new T.CircleGeometry(0.0153, 56).rotateX(-PI / 2), 0.0306, 0.0306, { flat: true }), { at: [0, 0.00865, 0] })
+  // Four minutes ahead of the clocks in the same places: ten past ten that Sunday, ten to six in the hospital (clock, fixtures.js).
+  const now = /^The watch/.test(label) ? 5 * 60 + 54 : 10 * 60 + 14
+  watchHand(k, TAU * (now / 720), 0.0076, 0.00086, 0.00905, matte(), 0x17171c)
+  watchHand(k, TAU * (now / 60), 0.0122, 0.0006, 0.0094, matte(), 0x17171c)
+  // The seconds go round by themselves (sets.js, `runs`).
+  const seconds = new T.Group()
+  seconds.position.y = 0.0097
+  seconds.userData.runs = true
+  k.inner.add(seconds)
+  k.put(matte(), box(0.00026, 0.00016, 0.0165, 0.00005, 1), { at: [0, 0, -0.0052], hue: 0x9c2f22, into: seconds })
+  k.put(matte(), box(0.0009, 0.00018, 0.0024, 0.00008, 1), { at: [0, 0, 0.0036], hue: 0x9c2f22, into: seconds })
+  k.put(brass(), rod(0.001, 0.0014, 16), { at: [0, 0.0099, 0] })
+  k.put(crystal(), turned([[0.0158, 0.0099], [0.015, 0.0112], [0.011, 0.0121], [0.005, 0.0125], [0, 0.0126]], 56))
   for (const x of [-1, 1]) for (const z of [-1, 1]) k.put(brass(), bend(box(0.0032, 0.0052, 0.0098, 0.0011), (p) => (p.y -= max(0, p.z * z + 0.002) ** 2 * 45)), { at: [x * 0.0108, 0.0058, z * 0.0188] })
   k.put(brass(), rod(0.0026, 0.0032, 24), { at: [R + 0.0024, 0.0068, 0], turn: [0, 0, PI / 2] })
   for (let i = 0; i < 20; i++) k.put(brass(), box(0.0026, 0.0005, 0.0005, 0.0001, 1), { at: [R + 0.0025, 0.0068 + cos((i / 20) * TAU) * 0.0026, sin((i / 20) * TAU) * 0.0026] })
+  // Forty years of door frames: hairlines that show where the light crosses them.
+  k.put(once('mat:hairlines', () => Object.assign(new T.MeshStandardMaterial({ map: drawn('hairlines', 512, 512, (c, w) => {
+    const r = seeded(31)
+    c.clearRect(0, 0, w, w)
+    c.lineCap = 'round'
+    for (let i = 0; i < 46; i++) {
+      const a = r() * TAU, d = sqrt(r()) * w * 0.44, x = w / 2 + cos(a) * d, y = w / 2 + sin(a) * d, t = 0.7 + r() * 0.9, l = (0.02 + r() * r() * 0.26) * w
+      c.strokeStyle = `rgba(255,255,255,${0.1 + r() * 0.3})`
+      c.lineWidth = 0.7 + r() * 1.1
+      c.beginPath(), c.moveTo(x, y), c.quadraticCurveTo(x + cos(t) * l * 0.5 + r() * 6, y + sin(t) * l * 0.5, x + cos(t) * l, y + sin(t) * l), c.stroke()
+    }
+    c.lineWidth = 2.4
+    c.strokeStyle = 'rgba(255,255,255,.55)'
+    c.beginPath(), c.moveTo(w * 0.62, w * 0.2), c.lineTo(w * 0.79, w * 0.36), c.stroke()
+  }), transparent: true, depthWrite: false, roughness: 0.4, vertexColors: true }), { userData: { clear: 4 } })), facing(new T.CircleGeometry(0.0148, 48).rotateX(-PI / 2), 0.0296, 0.0296, { flat: true }), { at: [0, 0.0128, 0] })
   const leather = once('mat:strap', () => new T.MeshPhysicalMaterial({ map: drawn('strap', 256, 1024, (c, w, h) => {
     c.fillStyle = '#54301b'
     c.fillRect(0, 0, w, h)
     const r = seeded(5)
     for (let i = 0; i < 2600; i++) (c.fillStyle = r() > 0.5 ? 'rgba(20,8,2,.16)' : 'rgba(210,150,96,.10)'), c.beginPath(), c.ellipse(r() * w, r() * h, 1 + r() * 5, 1 + r() * 3, r() * 3, 0, TAU), c.fill()
-    for (const y of [0.52, 0.6]) for (let i = 0; i < 6; i++) rule(c, 0, h * y + i * 3 + r() * 6, w, h * y + i * 3 + r() * 6, 'rgba(20,8,2,.35)', 1.6)
+    // Polished pale along the edges, dark with years of skin between, cracked across where the buckle bent it every morning.
+    for (const s of [0, 1]) { const g = c.createLinearGradient(s * w, 0, w * (s ? 0.8 : 0.2), 0); g.addColorStop(0, 'rgba(206,150,98,.75)'), g.addColorStop(0.3, 'rgba(176,118,70,.35)'), g.addColorStop(1, 'rgba(176,118,70,0)'), (c.fillStyle = g), c.fillRect(0, 0, w, h) }
+    for (const y of [0.335, 0.4]) {
+      const g = c.createLinearGradient(0, h * (y - 0.03), 0, h * (y + 0.03))
+      g.addColorStop(0, 'rgba(24,10,4,0)'), g.addColorStop(0.5, 'rgba(24,10,4,.6)'), g.addColorStop(1, 'rgba(24,10,4,0)')
+      c.fillStyle = g
+      c.fillRect(0, h * (y - 0.03), w, h * 0.06)
+      for (let i = 0; i < 9; i++) { const q = h * y + (r() - 0.5) * 34, a = r() * w * 0.4; c.strokeStyle = i % 3 ? 'rgba(14,5,1,.7)' : 'rgba(214,160,110,.6)'; c.lineWidth = 1 + r() * 1.6; c.beginPath(), c.moveTo(a, q), c.bezierCurveTo(a + w * 0.2, q + 5 * (r() - 0.5), a + w * 0.3, q + 9 * (r() - 0.5), a + w * (0.3 + r() * 0.4), q + 6 * (r() - 0.5)), c.stroke() }
+    }
+    for (let i = 0; i < 26; i++) rule(c, r() * w, r() * h, r() * w, r() * h * 0.02 + r() * h, 'rgba(214,160,110,.05)', 1)
     for (const x of [0.09, 0.91]) for (let y = 20; y < h; y += 26) rule(c, x * w, y, x * w, y + 15, '#c79a62', 5)
   }), bumpMap: relief('hide', 256, speckle(7000, 9, 60, 190, 4), 2, 6), bumpScale: 0.7, roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.4, vertexColors: true, side: T.DoubleSide }))
   const wide = (v) => mix(0.0092, 0.0078, v)
@@ -2875,7 +3121,7 @@ function plaqueThing({ text = '' }) {
       c.scale(1, H / 680)
       lines(c, W, 680, '#000')
       c.restore()
-    })
+    }, 1, 1, true)
     return new T.MeshPhysicalMaterial({ map, bumpMap: bump, bumpScale: 2.2, metalness: 0.9, roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.2, vertexColors: true })
   })
   const y = h / 2 + 0.017
@@ -2893,8 +3139,7 @@ function plaqueThing({ text = '' }) {
 function tagThing({ id, label = '', text = '' }) {
   // Door plate: an aluminium holder with a card slid into it. Hangs centred on its origin.
   const k = kit(0)
-  const room = /Room (\d+)/.exec(label)?.[1],
-    name = quoted(text)[0]?.replace(/\.$/, '')
+  const room = /Room (\d+)/.exec(label)?.[1]
   if (room) {
     const w = 0.15,
       h = 0.12
@@ -2915,12 +3160,13 @@ function tagThing({ id, label = '', text = '' }) {
     return k.done()
   }
   const w = 0.23,
-    h = 0.074,
-    said = name ?? 'Quiet, please'
+    h = 0.074
   const alloy = std('alloy', () => ({ color: 0xb9bdc2, metalness: 0.9, roughness: 0.42, bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.1 }))
   k.put(alloy, slab(roundRect(w, h, 0.004), 0.004, 0.0008), { hue: 0xd8dade })
   for (const s of [-1, 1]) k.put(alloy, box(w, 0.0075, 0.0052, 0.0014), { at: [0, s * (h / 2 - 0.0038), 0.0058] })
-  k.put(page('tag' + said, 1024, 290, (c, W, H) => {
+  k.put(page('tag' + text, 1024, 290, (c, W, H) => {
+    const name = quoted(text)[0]?.replace(/[.。]$/, ''),
+      said = name ?? 'Quiet, please'
     stock(c, W, H, '#f7f4ea', seedOf(said), 0.7)
     if (name) {
       hand(c, said, W / 2, H * 0.65, 118, { align: 'centre', ink: '#1f2c4a', weight: 0.105, slant: 0.1, wobble: 0.8 })
@@ -2938,7 +3184,9 @@ function tagThing({ id, label = '', text = '' }) {
     k.put(alloy, box(0.0042, h - 0.012, 0.0052, 0.0012), { at: [s * (w / 2 - 0.0021), 0, 0.0055] })
     k.put(steel(), turned([[0, 0.001], [0.0016, 0.0008], [0.0024, 0]].reverse(), 18).rotateX(PI / 2), { at: [s * (w / 2 - 0.0085), h / 2 - 0.0038, 0.0083] })
   }
-  k.put(glass('acetate', 0xf2f6f7, 0.05, 2), new T.PlaneGeometry(w - 0.006, h - 0.0145), { at: [0, 0, 0.006] })
+  if (name) k.put(glass('acetate', 0xf2f6f7, 0.05, 2), new T.PlaneGeometry(w - 0.006, h - 0.0145), { at: [0, 0, 0.006] })
+  // Without a name it is a house sign: it hangs by a string beside the door.
+  if (!name) for (const s of [-1, 1]) k.put(plastic(), swept([[s * (w / 2 - 0.02), h / 2 - 0.004, 0.0065], [s * 0.045, h / 2 + 0.036, 0.004], [0, 0.099, 0.002]], 0.0011, { along: 14, around: 6 }), { hue: 0xb89a6a })
   return k.done()
 }
 function keysThing() {
@@ -3019,7 +3267,7 @@ function keysThing() {
       c.globalAlpha = 0.25
       c.fill()
       c.globalAlpha = 1
-      print(c, name, W * 0.07, H * 0.42, 52, { bold: 'bold', ink })
+      print(c, name, W * 0.07, H * 0.42, 52, { bold: 'bold', ink, max: W * 0.86 })
       const r = seeded(seedOf(name))
       for (let x = W * 0.07; x < W * 0.7; ) {
         const b = 2 + floor(r() * 3) * 3
@@ -3155,7 +3403,7 @@ function boxThing({ id, label = '', text = '' }) {
     c.fillRect(0, H * 0.24, W, H * 0.42)
     rule(c, 0, H * 0.27, W, undefined, dark, 3), rule(c, 0, H * 0.63, W, undefined, dark, 3)
     const P = 2 * (w + d)
-    for (const x of [w / 2, w + d + w / 2]) print(c, 'GARDEN SEEDS', (x / P) * W, H * 0.505, 33, { font: SERIF, bold: 'bold', align: 'center', ink: dark, space: 2 })
+    for (const x of [w / 2, w + d + w / 2]) print(c, 'GARDEN SEEDS', (x / P) * W, H * 0.505, 33, { font: SERIF, bold: 'bold', align: 'center', ink: dark, space: 2, max: (w / P) * W - 16 })
     for (const x of [w + d / 2, 2 * w + d * 1.5]) print(c, 'keep dry', (x / P) * W, H * 0.5, 30, { font: SERIF, bold: 'italic', align: 'center', ink: dark })
     wear(c, W, H, 9)
   })
@@ -3254,7 +3502,7 @@ function sketchBox() {
         for (let e = 0; e < 3; e++) (c.strokeStyle = 'rgba(150,140,120,.3)'), (c.lineWidth = 3), c.setLineDash([4, 6]), c.strokeRect(12 + e * 9, 12 + e * 9, s - 24 - e * 18, q - 24 - e * 18)
         c.setLineDash([])
       }
-      if (kind === 2) print(c, i === 2 ? 'BUS  2.40' : 'LINE 9', s / 2, 52, 44, { font: MONO, bold: 'bold', align: 'center', ink: '#6a3a30' }), print(c, 'single  no ' + (4471 + i * 88), s / 2, 84, 20, { font: MONO, align: 'center', ink: '#6a3a30' })
+      if (kind === 2) print(c, i === 2 ? 'BUS  2.40' : 'LINE 9', s / 2, 52, 44, { font: MONO, bold: 'bold', align: 'center', ink: '#6a3a30' }), print(c, t('single  no ') + (4471 + i * 88), s / 2, 84, 20, { font: MONO, align: 'center', ink: '#6a3a30' })
       const r = seeded(i + 40),
         ink = [inks.pencil, inks.blue, '#22222a'][i % 3]
       for (let l = 0; l < 3; l++) {
@@ -3862,27 +4110,59 @@ function seedling(k, at, tall, yaw, r, bean) {
   if (bean) for (const s of [-1, 1]) k.put(leafy(), bend(ball(0.0052, 12, 8), (p) => ((p.y *= 0.42), (p.x *= 1.35))), { at: [x + lean * 0.4 + s * 0.006, y + tall * 0.42, z], turn: [0, yaw, s * 0.5], hue: 0xc2c88a })
   k.put(leafy(), petal(0.012, 0.007, { curl: 0.7, tip: 0.8 }), { at: top, turn: [-1.1, yaw + 0.8, 0], order: 'YXZ', hue: 0xa8c86a })
 }
+/** Old terracotta: fired unevenly, watered from below for years. Lime dries in crisp tide lines and crusts; inside, the earth has left its mark. */
+function limed(c, w, h) {
+  const r = seeded(17), noon = (v) => (1 - v) * h // v as in the pot: 0 foot, .5 rim, 1 inside bottom
+  c.fillStyle = '#b4623f'
+  c.fillRect(0, 0, w, h)
+  const dab = (x, y, a, b, ink) => { for (const o of [-w, 0, w]) if (x + o > -a && x + o < w + a) (c.fillStyle = ink), c.beginPath(), c.ellipse(x + o, y, a, b, 0, 0, TAU), c.fill() }
+  for (let i = 0; i < 420; i++) dab(r() * w, r() * h, 30 + r() * 120, 10 + r() * 40, r() > 0.5 ? 'rgba(206,128,86,.07)' : 'rgba(122,54,32,.07)')
+  // Turning marks left by the potter's fingers
+  for (let y = 0; y < h; y += 9 + r() * 9) (c.fillStyle = r() > 0.5 ? 'rgba(90,36,20,.12)' : 'rgba(232,166,120,.10)'), c.fillRect(0, y, w, 1.5 + r() * 2)
+  for (let i = 0; i < 9000; i++) (c.fillStyle = ['rgba(70,28,16,.35)', 'rgba(236,182,138,.35)', 'rgba(140,66,40,.4)'][i % 3]), c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2)
+  // A tide line closes on itself round the pot, so it is built from whole waves.
+  const tide = (v, swing, seed) => { const q = seeded(seed), n = [2, 3, 5, 8, 13, 23].map((k) => [k, q() * TAU, swing / sqrt(k)]); return (x) => noon(v) + n.reduce((s, [k, a, b]) => s + sin((x / w) * TAU * k + a) * b, 0) }
+  const bloom = (line, deep, ink, dots) => {
+    for (let x = 0; x < w; x += 2) {
+      const y = line(x), g = c.createLinearGradient(0, y, 0, y + deep)
+      g.addColorStop(0, `rgba(${ink},.42)`), g.addColorStop(0.4, `rgba(${ink},.2)`), g.addColorStop(1, `rgba(${ink},0)`)
+      c.fillStyle = g
+      c.fillRect(x, y, 2, deep)
+      c.fillStyle = `rgba(${ink},${0.1 + 0.42 * r()})`
+      c.fillRect(x, y - r() * 2, 2, 1 + r() * 3)
+    }
+    for (let i = 0; i < dots; i++) { const x = r() * w, s = r() ** 3 * 5 + 0.8; dab(x, line(x) + r() ** 2.4 * deep, s * (1 + r()), s, `rgba(${ink},${0.35 + r() * 0.5})`) }
+  }
+  bloom(tide(0.33, 6, 3), 70, '236,226,206', 2600)
+  bloom(tide(0.2, 8, 8), 95, '240,232,214', 5200)
+  bloom(tide(0.075, 5, 5), 60, '228,220,200', 2400)
+  // Runs where watering spilled over the rim
+  for (let i = 0; i < 9; i++) { const x = r() * w, l = (0.06 + r() * 0.16) * h; for (let y = 0; y < l; y += 2) dab(x + sin(y * 0.05 + i) * 3, noon(0.485) + y, 2.4 - (1.6 * y) / l + r(), 1.6, `rgba(238,228,208,${0.3 + r() * 0.3})`) }
+  // Moss at the foot
+  for (let i = 0; i < 1500; i++) { const x = r() * w; sin((x / w) * TAU * 3 + 1) > -0.2 && dab(x, noon(r() ** 2 * 0.045), 1.5 + r() * 4, 1 + r() * 2.5, `rgba(${64 + r() * 30},${82 + r() * 34},46,.5)`) }
+  // The rim, rubbed pale by hands
+  c.fillStyle = 'rgba(236,176,134,.28)'
+  c.fillRect(0, noon(0.505), w, h * 0.012)
+  // Inside: damp and dark below the line where last year's earth stood, crusted along it
+  const soil = tide(0.62, 7, 12)
+  for (let x = 0; x < w; x += 2) (c.fillStyle = 'rgba(44,26,16,.62)'), c.fillRect(x, 0, 2, soil(x))
+  for (let i = 0; i < 5200; i++) { const x = r() * w; dab(x, soil(x) - r() ** 2 * h * 0.3, 1 + r() * 4, 1 + r() * 3, `rgba(30,18,11,${0.3 + r() * 0.5})`) }
+  for (let x = 0; x < w; x += 2) (c.fillStyle = `rgba(226,212,186,${0.3 + r() * 0.5})`), c.fillRect(x, soil(x) - 2, 2, 3 + r() * 6)
+}
 function trowelThing({ id }) {
   if (id === 'pot') {
-    // Empty terracotta pot: lime bloom, a chip, last year's dry earth at the bottom, and a packet waiting in it
+    // Empty terracotta pot: lime bloom, the line the earth once stood at, last year's dry earth at the bottom, and a packet waiting in it
     const k = kit(0.3),
       H = 0.118,
       R = 0.069
-    const clay = once('mat:clay', () => new T.MeshStandardMaterial({ roughness: 0.93, bumpMap: relief('clay', 256, (c, w, h) => (speckle(8000, 6, 90, 170, 2)(c, w, h), Array.from({ length: 40 }, (_, i) => rule(c, 0, i * 6.4, w, i * 6.4, i % 3 ? 'rgba(150,150,150,.3)' : 'rgba(90,90,90,.35)', 1.6))), 3, 2), bumpScale: 1, vertexColors: true }))
+    const clay = once('mat:clay', () => new T.MeshStandardMaterial({ map: drawn('clay pot', 2048, 1024, limed), roughness: 0.93, bumpMap: relief('clay', 256, (c, w, h) => (speckle(8000, 6, 90, 170, 2)(c, w, h), Array.from({ length: 40 }, (_, i) => rule(c, 0, i * 6.4, w, i * 6.4, i % 3 ? 'rgba(150,150,150,.3)' : 'rgba(90,90,90,.35)', 1.6))), 3, 2), bumpScale: 1, vertexColors: true }))
     const g = turned(densify([[0.011, 0.0], [0.044, 0], [0.0465, 0.002], [0.0605, 0.086], [0.0608, 0.0885], [0.0672, 0.0895], [0.069, 0.0915], [R + 0.0015, H - 0.004], [R + 0.0006, H - 0.0008], [R - 0.0022, H], [R - 0.0058, H - 0.0012], [R - 0.0068, H - 0.004], [0.0628, 0.0905], [0.0575, 0.086], [0.0435, 0.009], [0.04, 0.0075], [0.011, 0.0075], [0.011, 0]]), 96)
-    bend(g, (p) => {
-      const a = atan2(p.x, p.z) - 0.5,
-        d = hypot(a / 0.17, (H - p.y) / 0.012)
-      if (d < 1 && p.y > 0.09) p.y -= 0.0085 * step(1, 0.2, d)
-    })
-    tone(g, (x, y, z) => {
-      const a = atan2(x, z),
-        deep = hypot(x, z) < mix(0.0425, 0.0605, y / 0.09) - 0.001 && y > 0.008
-      const c = blend(0xa8553a, 0xc27850, 0.5 + 0.5 * fbm(x * 26, y * 26, z * 26))
-      c.lerp(rgb(0xe0d2be), 0.3 * step(-0.1, 0.7, noise(a * 2.2, y * 34, 3) * 0.7 + noise(x * 90, y * 90, z * 90) * 0.4 + (y < 0.03 ? 0.22 : 0)))
-      c.lerp(rgb(0x4e6a3a), 0.4 * step(0.25, 0.6, noise(a * 3, y * 26, 8)) * step(0.06, 0.02, y))
-      return deep ? c.multiplyScalar(mix(0.42, 0.95, step(0.04, H, y))) : c
-    })
+    // The drawing runs up the outside, over the rim and down the inside: v is height, not length of profile.
+    const p = g.attributes.position, uv = g.attributes.uv
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), d = hypot(p.getX(i), p.getZ(i)), inside = y > 0.09 ? d < R - 0.0022 : y > 0.007 && d < mix(0.0425, 0.0585, y / 0.09)
+      uv.setY(i, inside ? 1 - (y / H) * 0.5 : (y / H) * 0.5)
+    }
     k.put(clay, g)
     k.put(soil(), bend(new T.CircleGeometry(0.0475, 40).rotateX(-PI / 2), () => {}, false), { at: [0, 0.029, 0], hue: 0x3e2c1e })
     clods(k, 46, 5, (r, s) => { const a = r() * TAU, d = sqrt(r()) * 0.043; return [cos(a) * d, 0.029 + s * 0.3, sin(a) * d] }, 0.007)
@@ -3991,12 +4271,25 @@ function gavelThing() {
   g.rotation.set(0, 0.42, 0)
   k.inner.add(g)
   const head = [[0, -0.046], [0.0215, -0.046], [0.0248, -0.0448], [0.0262, -0.042], [0.0258, -0.038], [0.0232, -0.0355], [0.0228, -0.034], [0.0252, -0.0325], [0.0256, -0.031], [0.0236, -0.0292], [0.0222, -0.026], [0.0236, -0.016], [0.0243, -0.0125], [0.0243, 0.0125], [0.0236, 0.016], [0.0222, 0.026], [0.0236, 0.0292], [0.0256, 0.031], [0.0252, 0.0325], [0.0228, 0.034], [0.0232, 0.0355], [0.0258, 0.038], [0.0262, 0.042], [0.0248, 0.0448], [0.0215, 0.046], [0, 0.046]]
-  k.put(wal, turned(head, 56).rotateX(PI / 2), { into: g, hue: 0xc8a284 })
+  // Worn a little: pale on the two faces that strike and along the raised rings, darker in the grooves, a few small knocks.
+  const knock = [[0.021, 0.012, -0.043], [-0.017, 0.018, -0.031], [0.008, 0.024, 0.036], [0.02, 0.014, 0.041], [-0.006, 0.0245, 0.02]]
+  const rubbed = (x, y, z) => {
+    const r = Math.hypot(x, y), n = noise(x * 160, z * 130 + y * 90, 2)
+    let t = 0.75 * step(0.0445, 0.0462, abs(z)) * step(-0.5, 0.5, n) + 0.5 * step(0.0247, 0.026, r) * step(-0.35, 0.5, n)
+    for (const [a, b, c] of knock) t = Math.max(t, 0.9 * (1 - step(0.0012, 0.0034, Math.hypot(x - a, y - b, (z - c) * 0.6))))
+    // Bare wood is greyer than the varnish over it.
+    const c = rgb(r < 0.0232 && abs(z) < 0.044 ? 0x9a7860 : 0xc8a284)
+    return new T.Color(mix(c.r, 1.5, t), mix(c.g, 2.1, t), mix(c.b, 2.5, t))
+  }
+  const disc = [0, 0.004, 0.008, 0.012, 0.0155, 0.0185]
+  const round = (g) => { g.deleteAttribute('color'); return g }
+  k.put(wal, tone(round(turned([...disc.map((r) => [r, -0.046]), ...head.slice(1, -1), ...disc.map((r) => [r, 0.046]).reverse()], 110).rotateX(PI / 2)), rubbed), { into: g })
   k.put(brass(), turned([[0.0242, -0.0118], [0.0249, -0.0112], [0.0251, 0], [0.0249, 0.0112], [0.0242, 0.0118]], 64).rotateX(PI / 2), { into: g })
   // Handle: turned grip, falling away to rest its end on the table
   const down = -Math.asin((0.046 - 0.0105) / 0.262)
   const handle = turned([[0, 0], [0.0072, 0], [0.0072, 0.022], [0.0098, 0.0245], [0.0105, 0.028], [0.0082, 0.032], [0.0068, 0.045], [0.0074, 0.09], [0.0092, 0.14], [0.0102, 0.18], [0.0094, 0.215], [0.0078, 0.231], [0.0098, 0.236], [0.0118, 0.244], [0.0112, 0.254], [0.007, 0.2605], [0, 0.262]], 32, 3)
-  k.put(wal, handle, { into: g, turn: [0, 0, -PI / 2 + down], hue: 0xc8a284 })
+  // The grip is paler and drier where hands have closed on it.
+  k.put(wal, tone(round(handle), (x, y, z) => blend(0xc8a284, 0xf6d6b4, 0.75 * step(0.12, 0.165, y) * (1 - step(0.2, 0.228, y)) * (0.7 + 0.3 * noise(x * 200, y * 60 + z * 90, 2))).multiplyScalar(1 + 0.9 * step(0.12, 0.165, y) * (1 - step(0.2, 0.228, y)))), { into: g, turn: [0, 0, -PI / 2 + down] })
   k.put(brass(), turned([[0.0092, 0.0225], [0.0112, 0.0228], [0.0116, 0.0245], [0.0112, 0.0262], [0.0092, 0.0268]], 28), { into: g, turn: [0, 0, -PI / 2 + down] })
   return k.done()
 }
@@ -4068,7 +4361,7 @@ const bookcloth = (key, base, W, H, draw, more = {}) => once('mat:' + key, () =>
     c.beginPath(), c.ellipse(x, y, 0.6 + r() * 2, 0.6 + r() * 1.6, r() * 3, 0, TAU), c.fill()
 
   }
-}), roughness: more.gloss ? 0.28 : 0.78, clearcoat: more.gloss ? 0.5 : 0, clearcoatRoughness: 0.12, bumpMap: more.gloss ? null : relief('buckram', 256, (c, w, h) => {
+}), specularIntensity: more.gloss ? 0.5 : 0.1, roughness: more.gloss ? 0.36 : 0.86, clearcoat: more.gloss ? 0.5 : 0, clearcoatRoughness: 0.12, bumpMap: more.gloss ? null : relief('buckram', 256, (c, w, h) => {
   c.fillStyle = '#808080'
   c.fillRect(0, 0, w, h)
   for (let i = 0; i < h; i += 4) rule(c, 0, i, w, undefined, '#a8a8a8', 1.6), rule(c, i, 0, i, h, '#606060', 1.2)
@@ -4253,7 +4546,7 @@ function bookThing({ id, label = '', text = '' }) {
   const many = /three colours|underlined/i.test(text + label)
   const W = 680,
     H = 1024,
-    base = many ? '#7d2f28' : '#33504a',
+    base = many ? '#7d2f28' : '#2f4c30',
     gold = '#dcbc74'
   const cover = bookcloth('ben' + many, base, W, H, (c) => {
     c.strokeStyle = gold
@@ -4278,6 +4571,29 @@ function bookThing({ id, label = '', text = '' }) {
       for (let i = 0; i < 5; i++) c.beginPath(), c.arc(-22 + i * 11, -34 + abs(i - (a < 0 ? 3.4 : 0.6)) * 5, 7 - abs(i - 2) * 0.6, 0, TAU), c.fill()
       c.restore()
     }
+    if (!many) {
+      // His father's copy lived in a shed: damp has drawn a tide line, and a tin stood on it.
+      const r = seeded(63)
+      c.strokeStyle = 'rgba(214,206,170,.28)', c.lineWidth = 6, c.beginPath(), c.moveTo(0, H * 0.86)
+      for (let i = 1; i <= 24; i++) c.lineTo((W * i) / 24, H * (0.86 + 0.02 * sin(i * 0.9) + 0.012 * r()))
+      c.stroke(), (c.fillStyle = 'rgba(12,24,20,.2)'), c.fillRect(0, H * 0.87, W, H * 0.13)
+      c.strokeStyle = 'rgba(120,70,34,.4)', c.lineWidth = 7, c.beginPath(), c.arc(W * 0.24, H * 0.52, 74, 0.4, 5.6), c.stroke()
+    }
+    // Read for years: a cup stood on it, the cloth faded by a window, corners worn to the board by thumbs.
+    const r = seeded(51)
+    const sun = c.createLinearGradient(0, 0, W, H * 0.5)
+    sun.addColorStop(0, 'rgba(232,186,150,.26)'), sun.addColorStop(0.6, 'rgba(232,186,150,0)'), (c.fillStyle = sun), c.fillRect(0, 0, W, H)
+    for (const [at, thick, ink] of [[0, 9, 'rgba(48,20,10,.42)'], [0.4, 4, 'rgba(48,20,10,.5)']]) c.strokeStyle = ink, c.lineWidth = thick, c.beginPath(), c.ellipse(W * 0.7 + at * 6, H * 0.83, 104, 101, 0.2, 0.35 + at, 6.0 + at * 0.4), c.stroke()
+    for (const [x, y, q] of [[0, 0, 84], [W, 0, 128], [0, H, 92], [W, H, 158]]) {
+      const g = c.createRadialGradient(x, y, 0, x, y, q * 1.5)
+      g.addColorStop(0, 'rgba(222,196,152,1)'), g.addColorStop(0.34, 'rgba(208,164,124,.86)'), g.addColorStop(1, 'rgba(170,96,76,0)'), (c.fillStyle = g), c.fillRect(x - q * 1.5, y - q * 1.5, q * 3, q * 3)
+      for (let i = 0; i < 150; i++) { const a = r() * TAU, d = r() * r() * q * 1.5; rule(c, x + cos(a) * d, y + sin(a) * d, x + cos(a) * d + (r() - 0.5) * 16, y + sin(a) * d + (r() - 0.5) * 16, `rgba(236,214,176,${0.2 + r() * 0.4})`, 1 + r()) }
+    }
+    for (let i = 0; i < 1300; i++) { const e = i % 4, l = r() * (e < 2 ? H : W), d = r() * r() * 26 * (0.4 + noise(l * 0.013, e)); c.fillStyle = `rgba(226,196,156,${0.12 + r() * 0.34})`, e < 2 ? c.fillRect(e ? W - d - 2 : d, l, 2 + r() * 3, 3 + r() * 9) : c.fillRect(l, e > 2 ? H - d - 2 : d, 3 + r() * 9, 2 + r() * 3) }
+    // Where the thumb lies, the cloth has gone dark and smooth.
+    for (const [x, y] of [[W * 0.95, H * 0.6], [W * 0.9, H * 0.66]]) { const g = c.createRadialGradient(x, y, 0, x, y, 84); g.addColorStop(0, 'rgba(38,10,8,.4)'), g.addColorStop(1, 'rgba(38,10,8,0)'), (c.fillStyle = g), c.fillRect(x - 84, y - 84, 168, 168) }
+    // One long crease where it is always bent open
+    rule(c, 58, 0, 66, H, 'rgba(34,8,8,.38)', 5), rule(c, 63, 0, 71, H, 'rgba(236,196,160,.3)', 2.5)
   })
   const back = bookcloth('benback' + many, base, 256, 384, () => {})
   const spine = bookcloth('benspine' + many, base, 1024, 160, (c, SW, SH) => {

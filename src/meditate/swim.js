@@ -1,4 +1,5 @@
 import { reef, coast } from './reef.js'
+import { hold, pad } from '../shared/touch.js'
 import { engrave } from '../shared/ornaments.js'
 import { t } from '../shared/locale.js'
 import { tex } from '../base.js'
@@ -373,7 +374,8 @@ export function createSwim(T, onExit, music) {
   ui.innerHTML = `<div class="cove-head"><div><small>BLUE RESERVOIR</small><h2>Dolphin cove</h2></div><div><button data-player>Music</button><button data-mode="menu">Menu</button></div></div>
  <div class="cove-tools"><p role="status"></p><div>
  <button data-mode="shore">Shore</button><button data-mode="window">Underwater window</button><button data-mode="float">Float</button><button data-mode="swim">Swim</button><button data-mode="surface">Surface</button></div>
- <div class="cove-pad"><button data-key="KeyW">Forward</button><button data-key="KeyS">Back</button><button data-key="Space">Rise</button><button data-key="KeyC">Dive</button></div></div>`
+ </div>
+ <div class="thumbs cove-pad"><button data-key="Space">Rise</button><button data-key="KeyC">Dive</button></div>`
   ui.querySelector('[data-player]').onclick = music
   engrave(ui.querySelector('[data-player]'), 'Music')
   engrave(ui.querySelector('[data-mode=menu]'), 'Menu')
@@ -410,8 +412,13 @@ export function createSwim(T, onExit, music) {
     )
     for (const b of ui.querySelectorAll('button[data-mode]'))
       b.setAttribute('aria-pressed', String(mode === b.dataset.mode))
-    ui.querySelector('.cove-pad').hidden = mode !== 'swim'
+    stroke.name()
+    for (const el of ui.querySelectorAll('.cove-pad')) el.hidden = mode !== 'swim'
   }
+  const stroke = pad(keys, t)
+  stroke.el.classList.add('cove-pad')
+  ui.append(stroke.el)
+  hold(ui.querySelector('.thumbs'), keys)
   ui.onclick = (e) => {
     if (e.target.dataset.mode) {
       choose(e.target.dataset.mode)
@@ -420,12 +427,11 @@ export function createSwim(T, onExit, music) {
   }
   ui.onpointerdown = (e) => {
     if (e.target.dataset.mode || e.target.hasAttribute('data-player')) return
+    if (drag || e.target.closest('[data-key]')) return
     e.target.setPointerCapture(e.pointerId)
-    if (e.target.dataset.key) keys.add(e.target.dataset.key)
-    else drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   }
   ui.onlostpointercapture = (e) => {
-    if (e.target.dataset.key) keys.delete(e.target.dataset.key)
     if (e.pointerId === drag?.id) drag = null
   }
   ui.onpointermove = (e) => {

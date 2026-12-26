@@ -53,7 +53,11 @@ const spanish = { Lia: ['lola', 0.95], Jo: ['giovanni', 0.95] }
 const women = ['Dana', 'Nurse', 'Ilse', 'Mrs Okafor', 'Young nurse', 'Ward sister', 'Priya', 'Marguerite', 'Your daughter', 'Lia']
 const children = ['Kofi', 'Lena', 'Boy', 'Girl next door']
 const jobs = new Map()
-const put = (role, text, lang = 'en') => text && role && !text.startsWith('(') && jobs.set(key(text), [role, text, lang])
+// Portuguese, Chinese, Japanese and French dialogue ships caption-only until a voice passes audition: no clip is rendered for these languages.
+const captionOnly = (lang) => ['pt', 'zh', 'ja', 'fr'].includes(lang)
+// Jobs are keyed by text alone: a caption-only line must never overwrite a voiced job with identical text (its clip would then be deleted as stale).
+const put = (role, text, lang = 'en') =>
+  text && role && !text.startsWith('(') && !(captionOnly(lang) && jobs.has(key(text))) && jobs.set(key(text), [role, text, lang])
 const voice = (name) => (children.includes(name) ? null : name)
 let life
 const add = (role, text) => {
@@ -79,7 +83,7 @@ for (const p of presets)
 for (const [k, v] of ((life = null), Object.entries(common))) for (const l of k === 'farewell' ? Object.values(v) : [v].flat()) add(k === 'farewell' ? 'Lia' : 'narrator', l)
 for (life of presets) {
   add('Lia', life.greet)
-  for (const l of [...life.leaving, life.beheld, life.far, life.gate, life.second.act.text, life.second.leave.text]) add('narrator', l)
+  for (const l of [...life.leaving, life.beheld, life.far, life.gate, life.going, life.scenes.at(-1).passing.loved && life.unheard, life.second.act.text, life.second.leave.text]) add('narrator', l)
   for (const way of [life.turn.act, life.turn.leave]) {
     add('narrator', way.text)
     add('narrator', way.later)
@@ -90,7 +94,7 @@ life = null
 for (const [, reply] of Object.values(concepts)) add('Lia', reply)
 add('Lia', 'I am Lia. I have been keeping this lamp. You may come through when you wish, or stay. I will not follow unless you signal.')
 for (const story of Object.values(overtures)) for (const [text] of story) put('narrator', text)
-for (const [actor, ...said] of Object.values(lines)) said.forEach((text, i) => put(actor, text, ['en', 'es', 'hu'][i]))
+for (const [actor, ...said] of Object.values(lines)) said.forEach((text, i) => put(actor, text, ['en', 'es', 'hu', 'pt', 'zh', 'ja', 'fr'][i]))
 for (const [actor, text] of Object.values(studies)) put(actor, text)
 
 const PIPER = {
@@ -101,8 +105,8 @@ const PIPER = {
 const forced = process.argv.find((a) => a.startsWith('--force'))
 const force = (name) => forced && (forced === '--force' || forced.slice(8).split(',').includes(name))
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7)
-const pocketOf = ([role, , lang]) => (lang === 'hu' ? null : (lang === 'es' ? spanish : cast)[role])
-for (const job of jobs.values()) if (job[2] !== 'hu' && !pocketOf(job)) throw new Error(`No voice is cast for ${job[0]}.`)
+const pocketOf = ([role, , lang]) => (lang === 'hu' || captionOnly(lang) ? null : (lang === 'es' ? spanish : cast)[role])
+for (const job of jobs.values()) if (job[2] !== 'hu' && !captionOnly(job[2]) && !pocketOf(job)) throw new Error(`No voice is cast for ${job[0]}.`)
 // Curly quotes and dashes read better as plain pauses.
 const spoken = (text) => text.replace(/[“”]/g, '"').replace(/[’]/g, "'").replace(/…/g, '... ').replace(/ — |—/g, ', ').replace(/\s+/g, ' ').trim()
 mkdirSync('public/data/narration/piper', { recursive: true })
@@ -118,6 +122,7 @@ try {
   for (const [id, job] of jobs) {
     const [role, text, lang] = job,
       mine = pocketOf(job)
+    if (captionOnly(lang)) continue
     if (mine && only !== 'piper' && (!existsSync(`public/data/narration/${id}.mp3`) || force(mine[0]))) todo.push({ out: join(tmp, id + '.wav'), id, text: spoken(text), voice: mine[0], tempo: mine[1], lang })
     const [file, scale, rest] = PIPER[lang](role),
       out = `public/data/narration/${mine ? 'piper/' : ''}${id}.mp3`
@@ -157,7 +162,7 @@ try {
   // Clips whose line no longer exists are removed, so nothing stale ships.
   for (const [dir, wanted] of [['public/data/narration', () => true], ['public/data/narration/piper', (id) => pocketOf(jobs.get(id))]])
     for (const f of readdirSync(dir)) if (f.endsWith('.mp3') && !(jobs.has(f.slice(0, -4)) && wanted(f.slice(0, -4)))) rmSync(join(dir, f))
-  writeFileSync('data/narration/index.json', JSON.stringify(Object.fromEntries([...jobs].map(([id, job]) => [id, [pocketOf(job)?.[0] ?? PIPER[job[2]](job[0])[0], job[1]]])), null, 1))
+  writeFileSync('data/narration/index.json', JSON.stringify(Object.fromEntries([...jobs].map(([id, job]) => [id, [captionOnly(job[2]) ? '' : pocketOf(job)?.[0] ?? PIPER[job[2]](job[0])[0], job[1]]])), null, 1))
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

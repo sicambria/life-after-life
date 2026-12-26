@@ -473,10 +473,33 @@ const MATS = {
   linen: () => cloth('linen', 2.4, 0x55504a),
   wool: () => cloth('wool', 3.4, 0x6a625a, { normal: 1.2 }),
   tweed: () => cloth('wool', 3, 0x4a4640, { plain: false }),
+  /** The open weave of a hospital blanket: small raised squares round a hollow, seven millimetres apart. */
+  cellular: () => {
+    const draw = (bump) => paint(256, 256, (c) => {
+      const d = c.createImageData(256, 256), r = seeded('cellular')
+      for (let i = 0; i < 65536; i++) {
+        const x = i % 256, y = Math.floor(i / 256), a = (x % 64) / 64, b = (y % 64) / 64, e = min(a, 1 - a, b, 1 - b) * 2,
+          over = (Math.floor(x / 5) + Math.floor(y / 5)) % 2, v = bump ? 60 + 170 * (1 - e) ** 0.8 + 22 * over : 255 * (0.86 + 0.13 * (1 - e) ** 0.8) - 8 * over + r() * 8
+        d.data.set([v, v, v, 255], i * 4)
+      }
+      c.putImageData(d, 0, 0)
+    })
+    const [map, bumpMap] = [draw(false), draw(true)]
+    bumpMap.colorSpace = T.NoColorSpace
+    for (const t of [map, bumpMap]) (t.wrapS = t.wrapT = T.RepeatWrapping), t.repeat.setScalar(36), (t.anisotropy = 8)
+    return new T.MeshPhysicalMaterial({ map, bumpMap, bumpScale: 0.6, roughness: 1, vertexColors: true, side: T.DoubleSide, sheen: 0.3, sheenRoughness: 0.6, sheenColor: 0x6a7276 })
+  },
   leather: () => surface('plaster', { u: 3, plain: true, rough: 0.55, normal: 0.5, vertexColors: true, side: T.DoubleSide }),
   book: () => new T.MeshStandardMaterial({ map: spines(), roughness: 0.62, vertexColors: true }),
   sheet: () => new T.MeshStandardMaterial({ map: sheets(), roughness: 0.9, vertexColors: true, side: T.DoubleSide }),
   glow: () => new T.MeshBasicMaterial({ vertexColors: true }),
+  // Clear glass with body to it: the middle clears and the edges read.
+  crystal: () => {
+    const m = new T.MeshPhysicalMaterial({ color: 0xe6f0f1, roughness: 0.04, envMapIntensity: 1.6, transparent: true, opacity: 0.055, depthWrite: false, vertexColors: true, side: T.DoubleSide })
+    m.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = clamp( diffuseColor.a + 0.5 * pow( 1.0 - abs( dot( normalize( vViewPosition ), normal ) ), 2.4 ), 0.0, 0.8 );\n#include <opaque_fragment>'))
+    m.customProgramCacheKey = () => 'crystal'
+    return m
+  },
   glass: () => new T.MeshPhysicalMaterial({ color: 0xdfe9ea, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, vertexColors: true, side: T.DoubleSide }),
 }
 export const mat = (name) => (typeof name === 'string' ? once('mat ' + name, MATS[name]) : name)
@@ -488,35 +511,65 @@ const shadeMat = (colour) =>
     const s = surface('linen', { u: 5, v: 1.4, plain: true, tint: colour, side: T.DoubleSide }),
       glow = paint(8, 128, (c) => {
         const g = c.createLinearGradient(0, 0, 0, 128)
-        for (const [k, v] of [[0, 90], [0.3, 170], [0.55, 255], [0.8, 180], [1, 96]]) g.addColorStop(k, `rgb(${v},${(v * 0.94) | 0},${(v * 0.86) | 0})`)
+        for (const [k, v] of [[0, 88], [0.22, 124], [0.42, 196], [0.58, 255], [0.74, 206], [0.9, 136], [1, 104]]) g.addColorStop(k, `rgb(${v},${(v * 0.94) | 0},${(v * 0.86) | 0})`)
         c.fillStyle = g
         c.fillRect(0, 0, 8, 128)
       })
-    s.emissive.set(colour).lerp(new T.Color(0xffa040), 0.62)
+    // Lit from within: the cloth answers little to the bulb's own light, which would bleach it, and gives back a glow of
+    // its own, brightest where the bulb is and falling away to the rims and round the sides.
+    s.color.multiplyScalar(0.16)
+    s.emissive.set(colour).lerp(new T.Color(0xff8a2a), 0.7)
     s.emissiveMap = glow
-    s.emissiveIntensity = 1.35
+    s.emissiveIntensity = 1.05
+    s.onBeforeCompile = (h) => (h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float across = abs( dot( normalize( vViewPosition ), normal ) );
+      totalEmissiveRadiance *= mix( vec3( 0.5, 0.4, 0.3 ), vec3( 1.0 ), across * across ) * ( 0.72 + 0.28 * diffuseColor.g / max( diffuse.g, 0.001 ) );`))
+    s.customProgramCacheKey = () => 'shade'
     return s
   })
 
-/** Reeded glass in a door, lit from the hall behind it: a lamp, a coat, the floor, all softened. One picture serves every door. */
+/** Reeded glass in a door, with the lit hall behind it: far wall, lamp on its table, a coat, the way on, the boards of the
+ * floor. The hall lies deeper than the glass, so it moves against the door as one walks. One picture serves every door. */
 const hallGlass = (wall, sky) =>
   once('hall glass ' + wall + sky, () => {
-    const map = once('hall glass', () => paint(128, 192, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 192)
-      for (const [t, v] of [[0, 150], [0.35, 190], [0.7, 128], [0.78, 74], [1, 58]]) g.addColorStop(t, `rgb(${v},${(v * 0.95) | 0},${(v * 0.88) | 0})`)
-      c.fillStyle = g
-      c.fillRect(0, 0, 128, 192)
-      c.filter = 'blur(9px)'
-      c.fillStyle = 'rgba(255,236,200,.95)'
-      c.beginPath(), c.ellipse(90, 52, 24, 28, 0, 0, 7), c.fill()
-      c.fillStyle = 'rgba(52,42,38,.55)'
-      c.beginPath(), c.ellipse(34, 104, 15, 48, 0, 0, 7), c.fill()
-      c.filter = 'none'
-      // The reeds each hold a little of what lies behind.
-      for (let x = 0; x < 128; x += 4) (c.fillStyle = 'rgba(255,255,255,.11)'), c.fillRect(x, 0, 1.4, 192), (c.fillStyle = 'rgba(30,20,12,.1)'), c.fillRect(x + 2.6, 0, 1.4, 192)
-    }))
+    const map = once('hall glass', () => {
+      const t = paint(256, 256, (c) => {
+        const wash = (x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [q, v] of stops) g.addColorStop(q, v); return g }
+        c.fillStyle = '#171310', c.fillRect(0, 0, 256, 256)
+        c.filter = 'blur(2.2px)'
+        // Ceiling, side walls and floor run back to the far wall.
+        const quad = (f, ...p) => { c.fillStyle = f, c.beginPath(), p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)), c.closePath(), c.fill() }
+        quad(wash(0, 0, 0, 50, [[0, '#6a5a48'], [1, '#b39a78']]), [-4, -4], [260, -4], [206, 46], [50, 46])
+        quad(wash(0, 0, 50, 0, [[0, '#4a3c30'], [1, '#a98c68']]), [-4, -4], [50, 46], [50, 190], [-4, 260])
+        quad(wash(256, 0, 206, 0, [[0, '#43372d'], [1, '#8f775a']]), [260, -4], [206, 46], [206, 190], [260, 260])
+        quad(wash(0, 260, 0, 190, [[0, '#3a281a'], [1, '#94683e']]), [-4, 260], [50, 190], [206, 190], [260, 260])
+        quad('rgba(150,74,58,.8)', [74, 260], [104, 192], [150, 192], [176, 260])
+        c.fillStyle = wash(50, 0, 206, 0, [[0, '#b99a70'], [0.62, '#f3d8a4'], [1, '#c8a878']]), c.fillRect(50, 46, 156, 144)
+        // A room further on with its light left burning, and somebody's coat beside it.
+        c.fillStyle = '#e9dcc4', c.fillRect(64, 72, 48, 118)
+        c.fillStyle = wash(0, 78, 0, 190, [[0, '#fff0cc'], [1, '#d99c58']]), c.fillRect(70, 78, 36, 112)
+        c.fillStyle = '#5c4636', c.beginPath(), c.ellipse(128, 124, 8, 30, 0, 0, 7), c.fill(), c.fillStyle = '#6f4f38', c.fillRect(116, 90, 28, 4)
+        const g = c.createRadialGradient(174, 116, 4, 174, 116, 50)
+        g.addColorStop(0, 'rgba(255,238,196,.95)'), g.addColorStop(1, 'rgba(255,220,150,0)'), (c.fillStyle = g), c.fillRect(124, 60, 82, 112)
+        c.fillStyle = '#fff6de', c.beginPath(), c.moveTo(164, 106), c.lineTo(184, 106), c.lineTo(189, 126), c.lineTo(159, 126), c.fill()
+        c.fillStyle = '#4f3524', c.fillRect(172, 126, 4, 20), c.fillRect(154, 146, 44, 5), c.fillRect(157, 150, 4, 40), c.fillRect(191, 150, 4, 40)
+        c.fillStyle = '#5a6f6a', c.fillRect(160, 66, 30, 22)
+      })
+      t.wrapS = t.wrapT = T.ClampToEdgeWrapping
+      return t
+    })
     const warm = new T.Color(wall ?? 0xd8cbb4).lerp(new T.Color({ day: 0xfff4e2, dawn: 0xffe6c6, dusk: 0xffd6a0, night: 0xffca8a }[sky] ?? 0xffe0b8), 0.8)
-    return new T.MeshStandardMaterial({ color: 0x2c2e2c, roughness: 0.22, emissive: warm, emissiveMap: map, emissiveIntensity: { day: 0.62, dawn: 0.62, dusk: 0.6, night: 0.55 }[sky] ?? 0.6, vertexColors: true })
+    const m = new T.MeshStandardMaterial({ color: 0x1c1e1c, roughness: 0.2, emissive: warm, emissiveMap: map, emissiveIntensity: { day: 0.7, dawn: 0.75, dusk: 0.8, night: 0.85 }[sky] ?? 0.75, vertexColors: true })
+    m.onBeforeCompile = (h) => (h.fragmentShader = h.fragmentShader.replace('#include <emissivemap_fragment>', `
+      // Follow the look through the glass to a wall 1.3 m on; each upright reed bends it a little to its own side.
+      vec3 look = normalize( vViewPosition ), upward = viewMatrix[ 1 ].xyz, along = normalize( cross( upward, normal ) );
+      float through = max( dot( look, normal ), 0.2 ), reed = vEmissiveMapUv.x * 30.0, fine = 1.0 - smoothstep( 0.25, 0.6, fwidth( reed ) );
+      float bend = fract( reed ) - 0.5;
+      vec2 hall = vec2( ( vEmissiveMapUv.x - 0.5 ) * 0.62 - clamp( dot( look, along ) / through, -1.2, 1.2 ) * 1.3 + bend * 0.2 * fine, ( vEmissiveMapUv.y - 0.5 ) * 0.9 + 0.12 - clamp( dot( look, upward ) / through, -1.0, 1.0 ) * 1.3 );
+      vec3 seen = texture2D( emissiveMap, 0.5 + hall / vec2( 2.9, 2.6 ) ).rgb;
+      totalEmissiveRadiance *= seen * ( 0.3 + seen ) * ( 1.0 + fine * ( 0.22 - 1.5 * bend * bend ) );`))
+    m.customProgramCacheKey = () => 'hall glass'
+    return m
   })
 /** A glazed light, w by h round (x, y), in a leaf whose face is at z; `bars` across and up. */
 function light(k, m, w, h, x, y, z, c, glass, [cols, rows]) {
@@ -576,6 +629,41 @@ const ring = (w, d, r, y, n = 5) => {
   const p = []
   for (const [cx, cz, a] of [[w - r, d - r, 0], [r - w, d - r, 1], [r - w, r - d, 2], [w - r, r - d, 3]]) for (let i = 0; i <= n; i++) p.push([cx + r * cos((a + i / n) * PI * 0.5), y, cz + r * sin((a + i / n) * PI * 0.5)])
   return p
+}
+/** One picture for every such shade: a close dark one on its left half, a wide faint one on its right. */
+export const resting = () => once('mat resting', () => {
+  const map = paint(256, 128, (c) => {
+    const d = c.createImageData(256, 128)
+    for (let i = 0; i < 32768; i++) {
+      const x = i % 256, a = abs((x % 128) - 63.5) / 61, b = abs(Math.floor(i / 256) - 63.5) / 61, r = Math.min(1, (a ** 3 + b ** 3) ** (1 / 3)),
+        t = clamp((1 - r) / 0.62, 0, 1)
+      d.data[i * 4 + 3] = 255 * (x < 128 ? 0.36 : 0.22) * t * t * (3 - 2 * t) + (i * 0.618) % 1
+    }
+    c.putImageData(d, 0, 0)
+  })
+  return new T.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+})
+/** The same for a keepsake, which may be a single sheet of paper: drawn after the table and before the thing, so it never lies on top of it. */
+export const restingUnder = () => once('mat resting under', () => {
+  const m = resting().clone()
+  m.transparent = false
+  m.blending = T.CustomBlending
+  return m
+})
+/** Lays one: foot [x0, x1, z0, z1], how far it spreads, the board's height and edges; never over the edge into the air. */
+export function restOn(k, [x0, x1, z0, z1], spread, y, on, half) {
+  const L = x0 - spread, R = x1 + spread, N = z0 - spread, S = z1 + spread,
+    l = max(L, on.min.x), r = min(R, on.max.x), n = max(N, on.min.z), s = min(S, on.max.z)
+  if (r - l < 0.01 || s - n < 0.01) return
+  const g = new T.PlaneGeometry(r - l, s - n).rotateX(-PI / 2), p = g.attributes.position, u = g.attributes.uv
+  for (let i = 0; i < 4; i++) {
+    const x = p.getX(i) + (l + r) / 2, z = p.getZ(i) + (n + s) / 2
+    u.setXY(i, half + 0.5 * clamp((x - L) / (R - L), 0.02, 0.98), (z - N) / (S - N))
+  }
+  const old = k.frame
+  k.frame = new T.Matrix4()
+  k.add(resting(), g, [(l + r) / 2, y + (half ? 0.0009 : 0.0014), (n + s) / 2], 0xffffff, { uv: 'keep' })
+  k.frame = old
 }
 export class Kit {
   constructor(seed) {
@@ -659,7 +747,7 @@ export class Kit {
     return this.add(m, new T.TubeGeometry(curve, o.steps ?? 24, r, o.seg ?? 8), [0, 0, 0], colour, o)
   }
   lathe(m, profile, x, y, z, colour, o = {}) {
-    return this.add(m, new T.LatheGeometry(profile.map(([a, b]) => new T.Vector2(a, b)), o.seg ?? 28), [x, y, z], colour, o)
+    return this.add(m, new T.LatheGeometry(profile.map(([a, b]) => new T.Vector2(a, b)), o.seg ?? (profile.some(([a]) => a > 0.03) ? 44 : 28)), [x, y, z], colour, o)
   }
   /** Skin over closed rings of points, bottom to top. */
   loft(m, rings, colour, o = {}) {
@@ -782,8 +870,32 @@ export class Kit {
       if (step.done) return step.value
     }
   }
+  /** Whatever stands on a board, a shelf, a sill or a table darkens it: closely round its foot, faintly under the whole of it.
+   * A small part counts as standing where its underside meets the top of a broader one, or one of `levels`. */
+  rest() {
+    const all = [], q = new T.Vector3()
+    for (const [m, list] of this.parts) {
+      if (m === resting() || m.isMeshBasicMaterial && m.transparent) continue
+      for (const g of list) g.computeBoundingBox(), all.push([g, g.boundingBox, m])
+    }
+    const broad = all.filter(([, b]) => (b.max.x - b.min.x) * (b.max.z - b.min.z) > 0.03 && min(b.max.x - b.min.x, b.max.z - b.min.z) > 0.07)
+    for (const [g, b, m] of all) {
+      const w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y, y = b.min.y
+      if (h < 0.012 || y < 0.1 || max(w, d) > 0.5 || min(w, d) < 0.012 || m === kept.get('mat book')) continue
+      const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
+      const on = broad.find(([o, t]) => o !== g && abs(t.max.y - y) < 0.0045 && t.min.x < cx && t.max.x > cx && t.min.z < cz && t.max.z > cz && (t.max.x - t.min.x) * (t.max.z - t.min.z) > w * d * 1.8)?.[1] ?? (this.levels?.some((l) => abs(l - y) < 0.0045) ? { min: { x: -9, z: -9 }, max: { x: 9, z: 9 } } : null)
+      if (!on) continue
+      // Its foot: what lies within a finger's breadth of the board.
+      const p = g.attributes.position, f = [9, -9, 9, -9]
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < y + 0.012) q.fromBufferAttribute(p, i), (f[0] = min(f[0], q.x)), (f[1] = max(f[1], q.x)), (f[2] = min(f[2], q.z)), (f[3] = max(f[3], q.z))
+      const top = on.max.y ?? y
+      restOn(this, f, 0.035, top, on, 0)
+      if (h > 0.03 && h < 0.45) restOn(this, [b.min.x, b.max.x, b.min.z, b.max.z], 0.03 + h * 0.22, top, on, 0.5)
+    }
+  }
   /** The same, giving way between materials: a furnished wall is too much for one frame. */
   *merging(foot = null, lamps = [], y = null) {
+    this.rest()
     const group = new T.Group()
     for (const [m, list] of this.parts) {
       const g = mergeGeometries(list)
@@ -833,7 +945,40 @@ export const STEEL = 0xc9ccd0,
   BRASS = 0xd8b064,
   IRON = 0x24262b,
   WHITE = 0xf1ede4
+/** A profile given by a few points, drawn as the one curve a potter's hand makes of them. */
+const thrown = (pts, n = 28) => new T.SplineCurve(pts.map((p) => new T.Vector2(...p))).getPoints(n).map((p) => [p.x, p.y])
 const bowl = (r, h, t = 0.004) => [[0, 0.002], [r * 0.45, 0], [r * 0.5, 0.006], [r * 0.85, h * 0.5], [r, h], [r - t, h], [r * 0.82, h * 0.52], [r * 0.45, 0.012], [0, 0.01]]
+/** One piece of fruit, resting on y: dimpled at both ends, a stem in the hollow, its colour uneven, no two alike. */
+const FRUIT = {
+  orange: { r: 0.037, tall: 0.93, dip: 0.12, inks: [0xe58a24, 0xd06a18, 0xe9a840] },
+  apple: { r: 0.036, tall: 0.92, dip: 0.34, inks: [0xb5322a, 0x8f1f22, 0xd9a648], stem: true },
+  green: { r: 0.036, tall: 0.95, dip: 0.34, inks: [0x7f9f3c, 0x5f8a30, 0xc2b85a], stem: true },
+}
+const fruit = (k, kind, x, y, z, i = 0) => {
+  const { r, tall, dip, inks, stem } = FRUIT[kind],
+    R = r * (0.9 + 0.2 * abs(noise(i * 3.7, 1.3))),
+    [base, deep, sunny] = inks.map((c) => new T.Color(c)),
+    profile = Array.from({ length: 23 }, (_, j) => {
+      const a = (j / 22) * PI, end = Math.exp(-((sin(a) / 0.34) ** 2))
+      // An apple is widest above its middle; the ends sink in.
+      return [sin(a) * R * (1 + (stem ? 0.07 * -cos(a) : 0)), R * (1 - cos(a) * tall * (1 - dip * end))]
+    })
+  profile[0][0] = profile[22][0] = 0
+  k.at(x, y, z, [i * 2.1, 0.32 * sin(i * 2.3), 0.3 * cos(i * 1.7)], () => {
+    k.lathe('satin', profile, 0, 0, 0, 0xffffff, {
+      seg: 28,
+      dim: (px, py, pz) => {
+        const t = py / (2 * R), side = 0.5 + 0.5 * sin(Math.atan2(pz, px) + i),
+          c = base.clone().lerp(sunny, 0.55 * side * side * (0.6 + 0.4 * noise(px * 90 + i, py * 60)))
+        c.lerp(deep, min(1, 0.35 * max(0, noise(px * 260 + i * 5, pz * 260 + py * 130)) + 0.7 * Math.exp(-(((1 - t) / 0.1) ** 2)) + 0.3 * Math.exp(-((t / 0.2) ** 2))))
+        return c.toArray()
+      },
+    })
+    const top = R * (1 + tall * (1 - dip))
+    if (stem) k.tube('wood', [[0, top - 0.002, 0], [0.001, top + 0.009, 0], [0.005, top + 0.019, 0.002]], 0.0013, 0x5a3a20, { steps: 6, seg: 5 })
+    else k.lathe('matte', [[0, 0.0016], [0.003, 0.0014], [0.0042, 0]], 0, top - 0.0004, 0, 0x6f7a3a, { seg: 6 })
+  })
+}
 export const THINGS = {
   bowl: (k, x, y, z, c = 0x4f7fa8) => k.lathe('gloss', bowl(0.075, 0.06), x, y, z, c),
   brassBowl: (k, x, y, z) => {
@@ -841,7 +986,7 @@ export const THINGS = {
     k.lathe('metal', bowl(0.07, 0.065, 0.003), x, y + 0.026, z, 0xc99a4a)
     k.rod('wood', 0.008, 0.13, x + 0.02, y + 0.1, z + 0.03, 0x9a6a44, { rz: 1.25, seg: 8 })
   },
-  vase: (k, x, y, z, c = 0x9fb4c8) => k.lathe('gloss', [[0, 0], [0.032, 0], [0.05, 0.05], [0.048, 0.09], [0.022, 0.14], [0.027, 0.165], [0.022, 0.163], [0.016, 0.14], [0, 0.1]], x, y, z, c),
+  vase: (k, x, y, z, c = 0x9fb4c8) => k.lathe('gloss', [[0, 0], [0.03, 0], ...thrown([[0.032, 0.002], [0.044, 0.024], [0.0505, 0.055], [0.047, 0.09], [0.034, 0.118], [0.0235, 0.138], [0.0225, 0.15], [0.027, 0.165]]), [0.0262, 0.167], [0.024, 0.166], [0.0195, 0.15], [0.016, 0.13], [0, 0.1]], x, y, z, c, { seg: 64 }),
   jug: (k, x, y, z, c = 0xe9dcc0) => {
     k.lathe('gloss', [[0, 0], [0.05, 0], [0.066, 0.05], [0.056, 0.12], [0.044, 0.15], [0.052, 0.18], [0.047, 0.178], [0.04, 0.15], [0, 0.03]], x, y, z, c)
     k.tube('gloss', [[x + 0.05, y + 0.165, z], [x + 0.1, y + 0.14, z], [x + 0.095, y + 0.08, z], [x + 0.06, y + 0.055, z]], 0.006, c, { steps: 14 })
@@ -870,16 +1015,23 @@ export const THINGS = {
     k.box('gloss', 0.07, 0.15, 0.018, x, y + 0.095, z, 0xb9cfd6, { r: 0.003 })
     k.box('metal', 0.045, 0.03, 0.002, x, y + 0.08, z + 0.0095, BRASS, { r: 0 })
   },
-  photo: (k, x, y, z, name = ['snapshot', 'postcard', 'drawing'][(k.shots = (k.shots ?? -1) + 1) % 3], s = 1) =>
+  photo: (k, x, y, z, name = ['snapshot', 'postcard', 'drawing'][(k.shots = (k.shots ?? -1) + 1) % 3], s = 1, wide = false) =>
     k.at(x, y, z, [(k.r() - 0.5) * 0.4, -0.16], () => {
       const c = k.pick([0x5a3a26, 0xc9a86a, 0x2b2b2e])
-      const [w, h] = [0.13 * s, 0.17 * s]
+      const [w, h] = wide ? [0.17 * s, 0.132 * s] : [0.13 * s, 0.17 * s]
       for (const e of [-1, 1]) {
         k.box('wood', 0.014, h + 0.014, 0.014, (e * w) / 2, h / 2 + 0.007, 0, c, { r: 0.003 })
         k.box('wood', w, 0.014, 0.014, 0, h / 2 + 0.007 + (e * h) / 2, 0, c, { r: 0.003 })
       }
-      k.page(name, w, h, 0, h / 2 + 0.007, 0.001)
-      k.box('matte', w, h, 0.004, 0, h / 2 + 0.007, -0.004, 0x4a4038, { r: 0 })
+      typeof name === 'string' ? k.page(name, w, h, 0, h / 2 + 0.007, 0.001) : k.add(name, new T.PlaneGeometry(w, h), [0, h / 2 + 0.007, 0.001], 0xffffff, { uv: 'keep' })
+      // Behind: a pressed board held by four turned clips, a hanging ring, and the strut it leans on.
+      const Y = h / 2 + 0.007
+      k.box('matte', w - 0.006, h - 0.006, 0.004, 0, Y, -0.004, 0x8a6f52, { r: 0 })
+      for (const e of [-1, 1]) for (const f of [-1, 1]) k.box('metal', 0.016, 0.0045, 0.0012, e * (w / 2 - 0.007), Y + f * h * 0.28, -0.0074, BRASS, { r: 0, rz: e * f * 0.3 })
+      k.add('metal', new T.TorusGeometry(0.006, 0.0009, 6, 16), [0, Y + h * 0.4, -0.0072], BRASS)
+      k.box('matte', 0.05, 0.012, 0.0035, 0, Y + h * 0.17, -0.0085, 0x6d5540, { r: 0 })
+      const top = Y + h * 0.15, foot = 0.004, out = 0.05, long = hypot(top - foot, out)
+      k.box('matte', 0.042, long, 0.003, 0, (top + foot) / 2 - out * 0.08, -0.009 - out / 2, 0x7d6248, { r: 0.0006, rx: Math.atan2(out, top - foot) })
     }),
   bear: (k, x, y, z, c = 0xb98a5a) => {
     k.ball('wool', 0.062, x, y + 0.058, z, c, { s: [1, 1.05, 0.9] })
@@ -948,9 +1100,12 @@ export const THINGS = {
     for (let i = 0; i < 6; i++) k.lathe('glass', [[0.03, 0], [0.028, 0.003], [0.004, 0.006], [0.003, 0.07], [0.02, 0.085], [0.034, 0.12], [0.028, 0.17]], x + (i % 3) * 0.078, y, z - whole(i / 3) * 0.08, 0xffffff, { seg: 16 })
   },
   decanter: (k, x, y, z) => {
-    k.lathe('gloss', [[0, 0], [0.045, 0], [0.048, 0.05], [0.03, 0.08], [0, 0.082]], x, y + 0.002, z, 0x9a4a1c)
-    k.lathe('glass', [[0.05, 0], [0.053, 0.06], [0.03, 0.11], [0.014, 0.14], [0.02, 0.19]], x, y, z, 0xffffff)
-    k.ball('glass', 0.02, x, y + 0.205, z, 0xffffff)
+    // Clear glass on a thick foot, and water in it that fills its whole width up to a level surface.
+    const wall = [[0.044, 0.006], [0.052, 0.02], [0.056, 0.045], [0.053, 0.072], [0.042, 0.097], [0.027, 0.117], [0.0165, 0.134], [0.0145, 0.15], [0.0155, 0.168], [0.022, 0.18]]
+    k.lathe('crystal', [[0.041, 0.001], [0.044, 0.002], ...thrown(wall, 16)], x, y, z, 0xffffff, { seg: 44 })
+    k.lathe('crystal', [[0, 0.009], ...thrown([[0.041, 0.009], [0.0495, 0.022], [0.0535, 0.045], [0.0505, 0.072], [0.0435, 0.09]], 9), [0.0425, 0.0905], [0, 0.0905]], x, y, z, 0x9fc4cc, { seg: 44 })
+    k.add('crystal', new T.TorusGeometry(0.0432, 0.0011, 4, 44), [x, y + 0.0905, z], 0xf4fbff, { rx: PI / 2 })
+    k.lathe('crystal', [[0, 0.158], [0.012, 0.16], [0.0145, 0.181], ...thrown([[0.012, 0.187], [0.02, 0.2], [0.023, 0.215], [0.018, 0.229], [0, 0.235]], 10)], x, y, z, 0xffffff, { seg: 28 })
   },
   mug: (k, x, y, z, c = 0xd9654a) => {
     k.lathe('gloss', [[0, 0], [0.036, 0], [0.039, 0.004], [0.039, 0.088], [0.036, 0.088], [0.035, 0.01], [0, 0.008]], x, y, z, c)
@@ -1083,10 +1238,10 @@ const drape = (x, half, top, low) => {
 }
 /** Bed clothes with soft folds. `person` is a height in metres when someone lies beneath, else 0. */
 const crease = (x, y) => (1 - abs(noise(x, y))) ** 3
-function cover(k, material, c, { half, top, low, z0, z1, person = 0, shift = 0, thick = 1, nu = 64, nv = 52, quilted = 0, dim, uv }) {
+function cover(k, material, c, { half, top, low, z0, z1, person = 0, shift = 0, thick = 1, nu = 64, nv = 52, quilted = 0, dim, uv, hem, fine = 0 }) {
   const reach = half + (top - low),
     head = 0.86 - person + shift
-  k.sheet(material, nu, nv, (u, v) => {
+  const at = (u, v) => {
     const across = (u * 2 - 1) * reach,
       z = mix(z0, z1, v),
       f = 0.55 * crease(across * 1.7 + z * 1.1 + 3, z * 1.5 - across * 0.8) + 0.3 * crease(across * 3.4 - z * 2.1, z * 2.6 + 7) + 0.25 * noise(across * 7, z * 7),
@@ -1103,12 +1258,18 @@ function cover(k, material, c, { half, top, low, z0, z1, person = 0, shift = 0, 
       y += (person / 1.75) ** 0.7 * (body - between) * Math.exp(-(abs(x / broad) ** 4)) * (1 - fall) * (1 - ease(z, 0.95, 1.0))
     }
     const end = ease(v, 0, 0.03) * ease(v, 1, 0.97)
-    y += thick * (0.008 + 0.042 * f + 0.024 * seam) * (1 - fall) * (0.35 + 0.65 * end)
+    y += thick * (0.008 + 0.042 * f + 0.024 * seam) * (1 - fall) * (0.35 + 0.65 * end) + fine * (1 - fall) * end * (0.6 * crease(across * 6 + z * 2, z * 4.4 - across * 1.5 + 9) + 0.4 * crease(across * 3 - z * 5, z * 3 + 4))
     const wave = sin(z * 21 + 3 * noise(z * 3, 1)) * (0.6 + 0.4 * noise(z * 5, 4))
     x += Math.sign(across) * fall * thick * (0.02 + 0.016 * wave + 0.012 * seam)
     if (fall > 0.9) y += 0.01 * wave
     return [x, y, z + (f - 0.4) * 0.02 * end]
-  }, c, { dim, uv })
+  }
+  k.sheet(material, nu, nv, at, c, { dim, uv })
+  // A bound edge all round, as thick as the cloth is.
+  if (hem) {
+    const run = (n, f) => k.tube('linen', Array.from({ length: n }, (_, i) => f(i / (n - 1))), 0.0065, hem, { steps: n * 2, seg: 8 })
+    run(40, (t) => at(0.001, t)), run(40, (t) => at(0.999, t)), run(56, (t) => at(t, 0.998)), run(56, (t) => at(t, 0.002))
+  }
 }
 /** A printed counterpane: patchwork or stars, over the linen's own weave. */
 const counterpane = (kind) =>
@@ -1341,8 +1502,8 @@ const MAKE = {
     if (/kitchen|dinner|supper/i.test(w.place)) {
       put((x, z) => {
         k.lathe('gloss', bowl(0.13, 0.075), x, top, z, w.life === 'samuel' ? 0xc9b896 : 0xb9ad9a)
-        const fruit = w.life === 'samuel' ? 0x6f9a3a : 0xe08a2e
-        for (let i = 0; i < 6; i++) k.ball('satin', 0.036, x + 0.055 * cos(i * 1.26) * (i ? 1 : 0), top + 0.068 + (i ? 0 : 0.03), z + 0.055 * sin(i * 1.26) * (i ? 1 : 0), i % 3 ? fruit : 0xc23f2c, { seg: 14, rows: 10, s: [1, 0.94, 1] })
+        const main = w.life === 'samuel' ? 'green' : 'orange'
+        for (let i = 0; i < 6; i++) fruit(k, i % 3 ? main : 'apple', x + 0.057 * cos(i * 1.26) * (i ? 1 : 0), top + (i ? 0.03 : 0.066), z + 0.057 * sin(i * 1.26) * (i ? 1 : 0), i + 1)
       })
       put((x, z) => {
         for (const s of [-1, 1]) {
@@ -1383,6 +1544,7 @@ const MAKE = {
         extra = new Kit(w.seed + 'desk')
       group.add(baked('metal_office_desk', 0.8, 0.84))
       dressDesk(extra, w, free, 0.78)
+      extra.levels = [0.78]
       const top = extra.done()
       group.add(...top.group.children)
       return { group, foot: [0.86, 0.48], lamps: [], y: 0.8 }
@@ -1420,18 +1582,19 @@ const MAKE = {
     k.add(screen(kind, DISPLAY[kind]), face, [0, Y + 0.004, 0.0122], new T.Color(1.15, 1.18, 1.25), { uv: 'keep' })
     k.box('metal', 0.05, 0.24, 0.014, 0, 0.93, -0.035, 0x8d9298)
     k.box('metal', 0.24, 0.008, 0.17, 0, 0.8045, -0.02, 0x8d9298, { r: 0.003 })
-    const dark = kind !== 'week' ? 0x26282d : 0xe6e4e8
+    const dark = kind !== 'week' ? 0x26282d : 0x9a96a4, cap = kind === 'week' ? 0xbdb9c4 : 0x3a3d44
     k.box('satin', 0.42, 0.014, 0.125, -0.02, 0.8085, 0.225, dark, { r: 0.005, rx: 0.03 })
     for (let r = 0; r < 5; r++)
       for (let i = 0; i < 15; i++) {
         if (r === 4 && i > 3 && i < 10) continue
-        k.box('satin', 0.0225, 0.006, 0.0185, -0.02 + (i - 7) * 0.0266, 0.8175 - (r - 2) * 0.0007, 0.178 + r * 0.0232, kind === 'week' ? 0xfaf9fb : 0x3a3d44, { r: 0.0015 })
+        k.box('satin', 0.0225, 0.006, 0.0185, -0.02 + (i - 7) * 0.0266, 0.8175 - (r - 2) * 0.0007, 0.178 + r * 0.0232, new T.Color(cap).multiplyScalar(0.9 + ((i * 7 + r * 5) % 4) * 0.05), { r: 0.0015 }), k.box('matte', 0.005 + ((i + r) % 3) * 0.0015, 0.0006, 0.0055, -0.024 + (i - 7) * 0.0266, 0.8209 - (r - 2) * 0.0007, 0.174 + r * 0.0232, kind === 'week' ? 0x3a3644 : 0xb8bcc4, { r: 0 })
       }
-    k.box('satin', 0.155, 0.006, 0.0185, -0.033, 0.816, 0.178 + 4 * 0.0232, kind === 'week' ? 0xfaf9fb : 0x3a3d44, { r: 0.0015 })
+    k.box('satin', 0.155, 0.006, 0.0185, -0.033, 0.816, 0.178 + 4 * 0.0232, new T.Color(cap).multiplyScalar(1.08), { r: 0.0015 })
     k.ball('satin', 0.031, 0.27, 0.806, 0.23, dark, { s: [0.9, 0.7, 1.5], seg: 16 })
     if (w.life === 'david') k.page('sticky', 0.05, 0.05, 0.27, Y - 0.14, 0.013, { curl: 0.12, rz: 0.08 })
     if (w.life === 'nina') k.page('sticky', 0.05, 0.05, -0.27, Y + 0.13, 0.013, { curl: 0.12, colour: 0xffa8c8 })
-    return k.done(null, [{ at: [0, 1.12, 0.5], colour: 0x9fc0ff, power: 2.2, range: 4 }], null)
+    // From the screen itself: further out it would burn out whatever is held up before it.
+    return k.done(null, [{ at: [0, 1.24, 0.28], colour: 0x9fc0ff, power: 1.7, range: 4 }], null)
   },
 
   counter(k, w) {
@@ -1447,15 +1610,19 @@ const MAKE = {
       THINGS.canister(k, -0.24, 0.945, -0.11, 0xf0ece0)
       return k.done([0.9, 0.33], [], 0.945)
     }
-    ;[0, 1, 2].forEach((i) => THINGS.canister(k, -0.8 + i * 0.135, 0.945, z - 0.02, w.life === 'ana' ? 0xe6d9bd : 0x3f6f86, 1.15 - i * 0.14))
+    // Where the window is straight behind, nothing stands in its curtains or leans on its glass.
+    const sill = w.life === 'samuel'
+    ;[0, 1, 2].forEach((i) => THINGS.canister(k, (sill ? -0.545 : -0.8) + i * 0.135, 0.945, z - 0.02, w.life === 'ana' ? 0xe6d9bd : 0x3f6f86, 1.15 - i * 0.14))
     // Boards leaning on the upstand, and a jar of spoons.
-    k.box('wood', 0.28, 0.4, 0.018, 0.68, 1.145, -back + 0.075, 0xb9824e, { rx: -0.13, r: 0.006, seg: 2 })
-    k.box('wood', 0.2, 0.3, 0.016, 0.57, 1.094, -back + 0.105, 0xe2bd8c, { rx: -0.16, r: 0.006, seg: 2 })
-    k.lathe('gloss', [[0, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.13], [0.046, 0.13], [0.045, 0.012], [0, 0.01]], 0.34, 0.945, z, home.accent)
+    // They stand clear of the window's curtain, whichever kitchen it is.
+    const by = 0.52
+    if (sill) k.box('wood', 0.4, 0.018, 0.28, 0.6, 0.955, 0.0, 0xb9824e, { ry: 0.12, r: 0.006, seg: 2 }), k.box('wood', 0.3, 0.016, 0.2, 0.585, 0.972, 0.01, 0xe2bd8c, { ry: -0.06, r: 0.006, seg: 2 })
+    else k.box('wood', 0.28, 0.4, 0.018, by, 1.145, -back + 0.075, 0xb9824e, { rx: -0.13, r: 0.006, seg: 2 }), k.box('wood', 0.2, 0.3, 0.016, by - 0.08, 1.094, -back + 0.105, 0xe2bd8c, { rx: -0.16, r: 0.006, seg: 2 })
+    k.lathe('gloss', [[0, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.13], [0.046, 0.13], [0.045, 0.012], [0, 0.01]], 0.2, 0.945, z, home.accent)
     for (let i = 0; i < 6; i++) {
       const a = i * 1.05
-      k.rod(i % 3 ? 'wood' : 'metal', 0.0042, 0.25, 0.34 + cos(a) * 0.026, 1.085, z + sin(a) * 0.026, i % 3 ? 0xd3a673 : STEEL, { rz: -cos(a) * 0.14, rx: sin(a) * 0.14, seg: 7 })
-      k.ball(i % 3 ? 'wood' : 'metal', 0.021, 0.34 + cos(a) * 0.046, 1.215, z + sin(a) * 0.046, i % 3 ? 0xd3a673 : STEEL, { s: [0.9, 1.4, 0.35], ry: a, seg: 10, rows: 7 })
+      k.rod(i % 3 ? 'wood' : 'metal', 0.0042, 0.25, 0.2 + cos(a) * 0.026, 1.085, z + sin(a) * 0.026, i % 3 ? 0xd3a673 : STEEL, { rz: -cos(a) * 0.14, rx: sin(a) * 0.14, seg: 7 })
+      k.ball(i % 3 ? 'wood' : 'metal', 0.021, 0.2 + cos(a) * 0.046, 1.215, z + sin(a) * 0.046, i % 3 ? 0xd3a673 : STEEL, { s: [0.9, 1.4, 0.35], ry: a, seg: 10, rows: 7 })
     }
     if (w.life === 'samuel') THINGS.radio(k, -0.12, 0.945, z + 0.02)
     else if (free(-0.24, 0, 0.1)) THINGS.jar(k, -0.3, 0.945, z), THINGS.jar(k, -0.2, 0.945, z + 0.03, 0x8a3a2a)
@@ -1505,10 +1672,26 @@ const MAKE = {
         return r > 0.07 && r < 0.085 && y > 0.007 ? 0.82 : r < 0.067 ? 0.95 : 1
       } })
     }
-    k.lathe('gloss', [[0, 0], [0.028, 0], [0.03, 0.09], [0.012, 0.115], [0.011, 0.13], [0, 0.13]], -0.8, 0.945, -0.1, 0x7fae5a)
+    k.lathe('gloss', [[0, 0], [0.026, 0], [0.029, 0.006], [0.0275, 0.03], [0.029, 0.055], [0.029, 0.088], [0.022, 0.105], [0.012, 0.115], [0.011, 0.13], [0, 0.13]], -0.8, 0.945, -0.1, 0x5f8a48, { dim: (x, y) => (y < 0.062 ? 0.82 : 1.25) }) // half used
+    k.add(print('soap', () => paint(256, 128, (c) => {
+      const r = seeded('soap')
+      c.fillStyle = '#e6dcc0', c.fillRect(0, 0, 256, 128), c.fillStyle = '#3f6a3a', c.fillRect(0, 0, 256, 16), c.fillRect(0, 112, 256, 16)
+      c.fillStyle = '#d9a83a', c.beginPath(), c.ellipse(128, 62, 26, 32, 0.5, 0, 7), c.fill(), c.strokeStyle = '#8a6a1a', c.lineWidth = 2, c.stroke()
+      c.fillStyle = '#5f8a48', c.beginPath(), c.ellipse(158, 36, 18, 7, -0.5, 0, 7), c.fill()
+      for (const x of [22, 190]) for (let i = 0; i < 5; i++) c.fillStyle = 'rgba(50,60,40,.6)', c.fillRect(x, 32 + i * 14, 28 + r() * 16, 3)
+      for (let i = 0; i < 26; i++) c.fillStyle = `rgba(120,96,50,${r() * 0.25})`, c.beginPath(), c.ellipse(r() * 256, 96 + r() * 32, 3 + r() * 14, 2 + r() * 7, 0, 0, 7), c.fill()
+    })), new T.CylinderGeometry(0.0296, 0.0288, 0.046, 28, 1, true, -1.7, 3.4), [-0.8, 0.945 + 0.058, -0.1], 0xffffff, { uv: 'keep' })
     k.rod('satin', 0.006, 0.03, -0.8, 1.085, -0.1, WHITE, { seg: 8 })
     k.box('satin', 0.034, 0.008, 0.012, -0.79, 1.1, -0.1, WHITE)
-    k.box('matte', 0.09, 0.028, 0.06, -0.8, 0.959, 0.06, 0xe6c64a, { r: 0.006, seg: 2, ry: 0.3 })
+    // A sponge with its pores, green on the scouring side, one corner worn away, set down in its own wet ring.
+    const pores = print('sponge', () => paint(256, 256, (c) => {
+      const r = seeded('sponge')
+      c.fillStyle = '#d2aa3c', c.fillRect(0, 0, 256, 256)
+      for (let i = 0; i < 520; i++) { const x = r() * 256, y = r() * 256, q = 1 + r() ** 3 * 9; c.fillStyle = `rgba(${96 + r() * 40},${62 + r() * 24},14,${0.45 + r() * 0.4})`, c.beginPath(), c.ellipse(x, y, q, q * (0.6 + r() * 0.4), r() * 3, 0, 7), c.fill(), c.strokeStyle = 'rgba(246,214,120,.5)', c.lineWidth = 1, c.stroke() }
+      for (let i = 0; i < 14; i++) c.fillStyle = 'rgba(110,86,40,.13)', c.beginPath(), c.ellipse(r() * 256, r() * 256, 20 + r() * 40, 14 + r() * 24, 0, 0, 7), c.fill()
+    }), { roughness: 1 })
+    const block = (h, y0, worn) => { const g = new T.BoxGeometry(0.092, h, 0.062, 12, 3, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), e = max(0, x / 0.046 + z / 0.031 - 1.25); p.setXYZ(i, x - e * 0.012 + 0.0011 * noise(z * 300, p.getY(i) * 300), p.getY(i) * (1 - 0.24 * worn * e) + (p.getY(i) > 0 ? worn * 0.0018 * noise(x * 170, z * 170) : 0) + y0, z - e * 0.01 + 0.001 * noise(x * 280, 3)) } g.computeVertexNormals(); return g }
+    k.add(pores, block(0.024, 0, 1), [-0.8, 0.968, 0.06], 0xffffff, { ry: 0.3, uv: 'keep' }), k.add('wool', block(0.007, 0, 0), [-0.8, 0.9525, 0.06], 0x4a6a3a, { ry: 0.3 })
     k.sheet('linen', 6, 14, (u, v) => [-0.02 + (u - 0.5) * 0.2 + 0.006 * sin(v * 6), v < 0.12 ? 0.665 : 0.665 - (v - 0.12) * 0.42, 0.333 + 0.007 * sin(u * 15) * v + (v < 0.12 ? -0.02 + v * 0.16 : 0)], w.home.soft, { dim: (x, y) => (abs(((y * 14) % 1) - 0.5) < 0.14 ? [0.75, 0.7, 0.6] : 1) })
     pull(k, -0.02, 0.66, 0.3, 0.24, w.care ? STEEL : BRASS)
     return k.done([0.9, 0.33], [], 0.95)
@@ -1801,7 +1984,17 @@ const MAKE = {
         k.box('satin', 0.018, 0.026, 0.05, x, 0.844, -0.082, WHITE)
       })
       for (let i = 0; i < 4; i++) k.lathe('matte', [[0.018, 0], [0.052, 0], [0.054, 0.005], [0.054, 0.098], [0.05, 0.1], [0.018, 0.1]], 0.3 + (i % 2) * 0.09, 0.431, -0.09 + whole(i / 2) * 0.15, 0xf4f1ea, { seg: 20 })
-      ;[0xe9b0c0, 0xa9c8e0, 0xf0dc90].forEach((c, i) => k.box('wool', 0.16, 0.02, 0.13, 0.345, 0.891 + i * 0.02, 0.04, c, { r: 0.008, seg: 2, ry: i * 0.06 }))
+      ;[0xe9b0c0, 0xa9c8e0, 0xf0dc90].forEach((c, i) => k.box('wool', 0.16, 0.02, 0.13, 0.345, 0.891 + i * 0.02, 0.035, c, { r: 0.008, seg: 2, ry: i * 0.06 }))
+      if (w.life === 'samuel') {
+        // His own two things among the ward's: the striped mug from home and a pocket radio for the scores.
+        k.at(0.33, 0.881, 0.158, 0.7, () => { THINGS.mug(k, 0, 0, 0, 0x2f5f9a), k.lathe('gloss', [[0.0393, 0.034], [0.0396, 0.036], [0.0396, 0.056], [0.0393, 0.058]], 0, 0, 0, 0xf0ede2, { seg: 24 }), k.lathe('gloss', [[0, 0.07], [0.0352, 0.07]], 0, 0, 0, 0x4a2412, { seg: 20 }) })
+        k.at(0.33, 0.881, -0.115, [-0.55, -0.14, 0], () => {
+          k.box('satin', 0.125, 0.082, 0.034, 0, 0.042, 0, 0xc9563a, { r: 0.009, seg: 3 }), k.box('metal', 0.062, 0.058, 0.003, -0.024, 0.041, 0.0172, STEEL, { r: 0.002 })
+          for (let i = 0; i < 6; i++) k.box('matte', 0.054, 0.0026, 0.002, -0.024, 0.02 + i * 0.0085, 0.0188, 0x3a3430, { r: 0 })
+          k.rod('satin', 0.0135, 0.006, 0.037, 0.03, 0.019, 0xf0e6cc, { axis: 'z', seg: 18 }), k.box('satin', 0.036, 0.016, 0.003, 0.037, 0.062, 0.0172, 0xf4ecd4, { r: 0 }), k.box('satin', 0.0016, 0.014, 0.002, 0.044, 0.062, 0.0192, 0xc23f2c, { r: 0 })
+          k.rod('metal', 0.0015, 0.19, 0.078, 0.17, -0.01, STEEL, { rz: -0.2, seg: 5 })
+        })
+      }
       return k.done([0.5, 0.25], [], null)
     }
     const medical = /ward/i.test(w.place)
@@ -1993,7 +2186,7 @@ const MAKE = {
     k.rod('metal', 0.0012, 0.17, 0.045, 1.38, 0.02, BRASS, { seg: 4 })
     k.ball('metal', 0.006, 0.045, 1.293, 0.02, BRASS, { seg: 8, rows: 6 })
     const main = !w.scene?.props.some((p) => p[0] === 'pendant')
-    const out = k.done([0.15, 0.15], [{ at: [0, 1.56, 0], colour: 0xffc98a, power: 9, range: 9, ...GOLD[w.life], ...(main && { key: true }) }], null)
+    const out = k.done([0.15, 0.15], [{ at: [0, 1.56, 0], colour: 0xffc98a, power: 9, range: 9, shade: 1, ...GOLD[w.life], ...(main && { key: true }) }], null)
     // Its own light sits inside the shade: trims and pull chain would throw giant shadows over the walls.
     for (const m of out.group.children) m.castShadow = false
     return out
@@ -2083,13 +2276,12 @@ const MAKE = {
     k.page('chart', 0.17, 0.23, 0, 0.66, 1.0475)
     k.box('satin', 0.2, 0.26, 0.006, 0, 0.665, 1.043, 0x8a9aa2, { r: 0.002 })
     k.box('metal', 0.07, 0.02, 0.012, 0, 0.785, 1.05, STEEL)
-    const lying = guests(w, 'cot', (w.scene?.people ?? []).filter((p) => p.pose === 'lie'))[0],
-      weave = (x, y, z) => 0.94 + 0.06 * Math.sign(sin(z * 170) * sin(x * 170))
+    const lying = guests(w, 'cot', (w.scene?.people ?? []).filter((p) => p.pose === 'lie'))[0]
     const make = (kit, person, shift) => {
       // Folded to the waist for someone awake, whose arms lie on top of it.
       const z0 = person ? (lying && !lying.line.startsWith('(') ? -0.14 : -0.4) : -0.36
-      cover(kit, 'wool', w.life === 'esther' ? 0x9fc6cf : 0xa9c2d8, { half: 0.462, top: 0.547, low: 0.36, z0: z0 + 0.12, z1: 0.99, person, shift, thick: 0.55, dim: weave })
-      cover(kit, 'linen', 0xf7f8f6, { half: 0.468, top: 0.553, low: 0.39, z0: z0 - 0.02, z1: z0 + 0.18, person, shift, thick: 0.6, nv: 9 })
+      cover(kit, 'cellular', w.life === 'esther' ? 0x9fc6cf : 0xa9c2d8, { half: 0.462, top: 0.547, low: 0.36, z0: z0 + 0.12, z1: 0.99, person, shift, thick: 0.6, nu: 96, nv: 84, fine: 0.022, hem: w.life === 'esther' ? 0x7fb0ba : 0x8aa8c4 })
+      cover(kit, 'linen', 0xf7f8f6, { half: 0.468, top: 0.553, low: 0.39, z0: z0 - 0.02, z1: z0 + 0.18, person, shift, thick: 0.6, nv: 14, fine: 0.012, hem: 0xe9ebe8 })
     }
     return blanket(k, w, make, lying, [0.52, 1.06], 0.55)
   },
@@ -2208,7 +2400,10 @@ const MAKE = {
     })
     // The holder faces the corridor squarely, so a card on it lies flat.
     const tag = guests(w, 'doorway').find((p) => abs(p.x) < 0.2)
-    if (tag) {
+    if (tag && !care && !w.office) {
+      // A private house has no card holder: a brass hook in the door, and the sign hangs from it by its string.
+      k.rod('metal', 0.0045, 0.07, tag.x, tag.y + 0.1, 0.07, BRASS, { axis: 'z', seg: 10 }), k.ball('metal', 0.009, tag.x, tag.y + 0.103, 0.107, BRASS, { seg: 12, rows: 8 }), k.lathe('metal', [[0, 0], [0.018, 0], [0.018, 0.003], [0, 0.004]], tag.x, tag.y + 0.091, 0.05, BRASS)
+    } else if (tag) {
       k.box('satin', 0.27, 0.105, 0.05, tag.x, tag.y, 0.0685, care ? 0x5f8a92 : 0x8a6a4a, { r: 0.004 })
       k.box('metal', 0.27, 0.008, 0.016, tag.x, tag.y - 0.0485, 0.099, STEEL)
     }
@@ -2368,7 +2563,7 @@ const MAKE = {
         k.lathe('gloss', [[0, 0], [0.03, 0.002], [0.039, 0.065], [0.036, 0.065], [0.028, 0.008], [0, 0.006]], 0, -0.03, 0, tone[(i + 1) % 4], { seg: 20 })
         k.add('gloss', new T.TorusGeometry(0.02, 0.0045, 6, 14, PI), [0.034, 0, 0], tone[(i + 1) % 4], { rz: -PI / 2 })
       }),
-        k.tube('metal', [[-0.33 + i * 0.22, Y0 - 0.008, 0.1], [-0.33 + i * 0.22, Y0 - 0.03, 0.1], [-0.322 + i * 0.22, Y0 - 0.04, 0.1], [-0.312 + i * 0.22, Y0 - 0.028, 0.1]], 0.002, BRASS, { steps: 10, seg: 5 })
+        k.tube('metal', [[-0.341 + i * 0.22, Y0 - 0.008, 0.092], [-0.341 + i * 0.22, Y0 - 0.024, 0.094], [-0.341 + i * 0.22, Y0 - 0.0295, 0.106], [-0.341 + i * 0.22, Y0 - 0.02, 0.118]], 0.0022, BRASS, { steps: 10, seg: 5 })
     return k.done(null, [], null)
   },
 
@@ -2471,6 +2666,45 @@ function dressDesk(k, w, free, half) {
     k.at(x + 0.115, Y + 0.37, z + 0.06, [0.6, 0.25], () => k.lathe('gloss', [[0.018, 0.05], [0.03, 0.045], [0.068, -0.03], [0.066, -0.032], [0.028, 0.04]], 0, 0, 0, home.paint))
   })
   const kind = w.life
+  if (kind === 'nina' && w.office) {
+    if (w.index) {
+      // The other desk is cleared for the weekend: a cable coiled, a cloth, nothing to come back to.
+      put(half - 0.2, -0.2, 0.1, (x, z) => (k.tube('satin', Array.from({ length: 26 }, (_, i) => [x + cos(i * 0.9) * (0.05 + i * 0.0006), Y + 0.005 + i * 0.0006, z + sin(i * 0.9) * (0.05 + i * 0.0006)]), 0.003, 0x2a2c32, { steps: 120, seg: 6 }), k.box('linen', 0.16, 0.008, 0.11, x - 0.3, Y + 0.004, z, 0x9fb4c0, { r: 0.003, ry: 0.2 })))
+      return
+    }
+    // Hers is lived at: post nobody has opened, a birthday card the whole floor has signed, badges, tokens, the ring of every cup.
+    put(half - 0.2, -0.22, 0.1, (x, z) => {
+      for (let i = 0; i < 6; i++) k.box('matte', 0.22, 0.003, 0.11, x + 0.02 * sin(i * 2.3), Y + 0.002 + i * 0.0036, z + 0.012 * cos(i * 3.1), [0xe6dcc4, 0xd3dbe0, 0xe0c8b0][i % 3], { r: 0, ry: 0.5 * sin(i * 1.9) })
+      k.page('stamp', 0.02, 0.024, x + 0.08, Y + 0.0232, z - 0.03, { rx: -PI / 2 })
+      const card = print('signed', () => paint(384, 512, (c) => {
+        const r = seeded('signed')
+        c.fillStyle = '#efdfe0', c.fillRect(0, 0, 384, 512)
+        for (let i = 0; i < 24; i++) {
+          c.strokeStyle = ['#2a3f78', '#23262e', '#8a2f4a', '#2f6a4a'][i % 4], c.lineWidth = 2 + r() * 1.6, c.beginPath()
+          let x = 24 + (i % 3) * 118 + r() * 14, y = 40 + whole(i / 3) * 58 + r() * 14
+          c.moveTo(x, y)
+          for (let j = 0; j < 7; j++) c.quadraticCurveTo(x + 5, y - 22 + r() * 30, (x += 8 + r() * 6), y + (r() - 0.5) * 12)
+          c.stroke()
+        }
+      }))
+      const front = print('cardfront', () => paint(256, 340, (c) => {
+        c.fillStyle = '#7d74a8', c.fillRect(0, 0, 256, 340)
+        for (const [x, y, q, ink] of [[84, 120, 42, '#e58ab0'], [160, 92, 46, '#e0b060'], [186, 176, 36, '#6fa8a0'], [112, 196, 34, '#f0e6d8']]) c.strokeStyle = 'rgba(255,255,255,.6)', c.lineWidth = 2, c.beginPath(), c.moveTo(x, y + q), c.quadraticCurveTo(140, 260, 130, 330), c.stroke(), c.fillStyle = ink, c.beginPath(), c.ellipse(x, y, q * 0.84, q, 0, 0, 7), c.fill(), c.fillStyle = 'rgba(255,255,255,.35)', c.beginPath(), c.ellipse(x - q * 0.3, y - q * 0.4, q * 0.18, q * 0.28, 0.5, 0, 7), c.fill()
+      }))
+      for (const [s, m] of [[-1, front], [1, card]]) k.add(m, new T.PlaneGeometry(0.14, 0.19), [x - 0.29 + s * 0.066, Y + 0.095, z - 0.02], 0xffffff, { uv: 'keep', ry: s * 0.45 })
+    })
+    put(half - 0.1, 0.12, 0.05, (x, z) => (THINGS.mug(k, x, Y, z, 0xb5506b), THINGS.mug(k, x - 0.13, Y, z - 0.15, 0xd9d2c4)))
+    put(-half + 0.3, -0.02, 0.08, (x, z) => {
+      for (let i = 0; i < 3; i++) k.tube('linen', Array.from({ length: 14 }, (_, j) => [x + cos(j * 0.52) * (0.05 + i * 0.012) + i * 0.02, Y + 0.004 + i * 0.003, z + sin(j * 0.52) * (0.03 + i * 0.01)]), 0.0032, [0xe58ab0, 0x7d74a8, 0xe0b060][i], { steps: 40, seg: 5 }), k.box('satin', 0.06, 0.003, 0.085, x + 0.03 + i * 0.05, Y + 0.004 + i * 0.002, z + 0.09, [0xf2ead8, 0xdfe6ea, 0xf0dcd8][i], { r: 0.001, ry: 0.4 - i * 0.5 })
+    })
+    const rings = once('mat rings', () => new T.MeshStandardMaterial({ map: paint(256, 256, (c) => {
+      const r = seeded('rings')
+      c.clearRect(0, 0, 256, 256)
+      for (const [x, y] of [[80, 90], [150, 130], [112, 176], [186, 70]]) for (let i = 0; i < 46; i++) { const a = r() * 6.28; c.strokeStyle = `rgba(74,42,22,${0.08 + r() * 0.24})`, c.lineWidth = 1 + r() * 2, c.beginPath(), c.arc(x, y, 30 + (r() - 0.5) * 2.4, a, a + 0.3 + r() * 1.2), c.stroke() }
+    }), transparent: true, depthWrite: false, roughness: 0.6, vertexColors: true }))
+    k.add(rings, new T.PlaneGeometry(0.36, 0.36).rotateX(-PI / 2), [half - 0.26, Y + 0.0012, 0.1], 0xffffff, { uv: 'keep' })
+    return
+  }
   if (kind === 'rosa') put(half - 0.16, -0.24, 0.1, (x, z) => THINGS.letters(k, x, Y, z, 16))
   else if (kind === 'ben') put(half - 0.22, -0.2, 0.1, (x, z) => (k.stack(6, x - 0.08, Y, z + 0.08, FULL, 0.24), k.stack(4, x - 0.32, Y, z + 0.02, FULL, 0.22)))
   else if (kind === 'peter') put(half - 0.17, -0.26, 0.1, (x, z) => (THINGS.photo(k, x, Y, z, 'snapshot', 1.1), k.stack(2, x - 0.32, Y, z + 0.04, LEATHER, 0.27)))

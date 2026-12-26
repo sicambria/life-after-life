@@ -135,7 +135,19 @@ function finish() {
     normalMap: tex.normal,
     normalScale: new T.Vector2(0.12, 0.12),
   })
-  m.glow = mat(0xfff7ce, { emissive: 0xffb150, emissiveIntensity: 4 })
+  // Opal glass round a flame: brightest where one looks through to it, amber and dimmer toward the edge.
+  m.glow = mat(0x9a7444, { emissive: 0xffb150, emissiveIntensity: 4, roughness: 0.2 })
+  m.glow.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float through=saturate(dot(normalize(normal),normalize(vViewPosition)));
+      // The flame stands a little below the middle; the glass around it carries only what it can spread.
+      vec2 off=normalize(normal).xy-normalize(vViewPosition).xy+vec2(0.,.2);
+      float flame=exp(-(off.x*off.x*16.+off.y*off.y*5.));
+      totalEmissiveRadiance*=mix(vec3(.05,.03,.02),vec3(.2,.21,.3),pow(through,1.6))+vec3(.95,1.15,1.7)*flame;`,
+    )
+  }
   m.velvet = mat(0xffffff, { roughness: 0.9 })
   m.dark = mat(0x4a281b)
   m.leaves = mat(0xffffff, { map: tex.fern, alphaMap: tex.mask, alphaTest: 0.46, side: T.DoubleSide })
@@ -957,7 +969,9 @@ export function fountain() {
 export function show(p, acts) {
   if (!light.parent) {
     light.castShadow = true
-    light.shadow.mapSize.set(512, 512)
+    light.shadow.mapSize.set(1024, 1024)
+    light.shadow.radius = 3
+    light.shadow.camera.near = 1.7 // the chandelier it hangs in throws no bars across the walls
     light.shadow.normalBias = 0.027
     light.shadow.bias = -0.001
     light.shadow.camera.far = 20
