@@ -14,7 +14,7 @@ Go at your own pace. Nothing here has to be finished, and you can leave at any m
 |---|---|
 | **Start** | Live the last day of a fictional life, then cross over. A good place to begin. Spoken in English. |
 | **Load** | Continue a saved story. It appears once you have one. |
-| **Explore** | Fly over the valley and visit other worlds. |
+| **Explore** | Fly over the valley, visit other worlds, and meet a hundred people from history. |
 | **Meditate** | Sit with a view and classical music, or swim with dolphins. |
 | **Learn** | Practise small acts of care. |
 | **Settings** | Language, sound, comfort and graphics. |
@@ -53,6 +53,14 @@ On screen you can also hold **Hold to walk**.
 | P | Music |
 
 Scroll to zoom. **Settings → On-screen movement buttons** adds buttons on the screen.
+
+### Meeting someone
+
+In **Explore**, walk up to anyone and face them, and the conversation begins. To choose a person and arrive
+beside them, press **T**, or open the menu and choose **Meet someone**. Answer with the number keys or by clicking, or press **Enter** and write what you
+want to say in your own words. What you write stays on your computer and is not kept. If the person has no
+answer to it, the game says so. **Sources** shows what a conversation is based on.
+The words are imagined, drawn from each person's life and published words. **Goodbye** ends it at any time.
 
 ### Dolphin cove
 

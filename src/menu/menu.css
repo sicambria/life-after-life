@@ -492,6 +492,11 @@ body.gentle dialog.early {
     top: 24px;
   }
 }
+@media (max-width: 350px) {
+  #beta {
+    letter-spacing: normal;
+  }
+}
 /* A note from whoever is playing (shared/note.js). */
 dialog.note{margin:auto auto 9vh;width:min(720px,92vw);padding:18px 24px;border:1px solid #ffd68c65;border-radius:16px;background:#06171cf2;color:#fff3d6}
 dialog.note::backdrop{background:none}

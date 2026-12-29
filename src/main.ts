@@ -6,6 +6,10 @@ import { library } from './menu/library.js'
 import { t, languageMenu } from './shared/locale.js'
 import { planetaryReef } from './meditate/reef.js'
 import { living, wrap } from './valley/living.js'
+import { residents } from './valley/residents.js'
+import { meeting } from './valley/meeting.js'
+import { named } from './valley/named.js'
+import { people, sources } from './menu/people.js'
 import { choose as readBy, voices } from './shared/voice.js'
 import { hush, speech } from './learn/conversation.js'
 import { compass } from './valley/compass.js'
@@ -39,6 +43,7 @@ import {
   hypot,
   abs,
   max,
+  min,
   rnd,
 } from './base.js'
 import { lighting, rain, mood, time } from './light.js'
@@ -85,6 +90,7 @@ async function start() {
     sound = atmosphere()
   city()
   const life = living()
+  const neighbors = residents(scene)
   const navigate = compass(hubs, roads)
   let trees: number[][] = []
   const cup = welcomeTable(scene)
@@ -409,6 +415,7 @@ async function start() {
         row(lights[(mood.value + 1) % 3], light)
         row(rain.value ? 'Clear sky' : 'Rain', weather)
       }
+      row('Meet someone · T', meetPeople)
       row('Go home', home)
       row('Overlook', overlook)
       row('Studio', editor)
@@ -551,6 +558,7 @@ async function start() {
     if (document.hidden) {
       if (screen === 'walk') journey.interrupt()
       sound.pause()
+      hush()
       rest.resetAmbience()
       nature = false
       keys.clear()
@@ -625,6 +633,7 @@ async function start() {
     const go = t(orbit ? 'Descend' : fly ? 'Land' : 'Fly')
     if (travel.textContent !== go) (travel.textContent = go), (travel.dataset.label = orbit ? 'Descend' : fly ? 'Land' : 'Fly')
     let next = '',
+      name = '',
       doIt = () => {}
     if (seated) {
       next = 'Stand up'
@@ -674,23 +683,19 @@ async function start() {
         doIt = () => visit(r)
       }
     }
-    if (
-      !inside &&
-      !planet &&
-      !orbit &&
-      !seated &&
-      Math.abs(p.y - deck) < 4 &&
-      hubs.some((h) => hypot(abs(p.x - h.x) - 6, p.z - h.z - 40) < 3)
-    ) {
-      next = 'Visit the reading circle'
-      doIt = browse
+    const near = !inside && !planet && !orbit && !seated && neighbors.nearest(p, fly ? 11 : 5)
+    if (near) {
+      next = fly ? 'Land beside {name}' : 'Talk with {name}'
+      name = named(near.who.id).name
+      doIt = fly ? () => beside(near.who.id) : () => talk.begin(near.who)
     }
     action = doIt
-    if (label !== next || $('prompt').dataset.room !== String(inside?.id)) {
+    const shown = next.replace('{name}', name)
+    if (label !== shown || $('prompt').dataset.room !== String(inside?.id)) {
       $('prompt').dataset.room = String(inside?.id)
-      label = next
+      label = shown
       $('prompt').replaceChildren()
-      if (next) button($('prompt'), bare('E　' + t(next)), () => action(), true)
+      if (next) button($('prompt'), bare('E　' + t(next).replace('{name}', name)), () => action(), true)
       if (inside?.job[0] === 'Music' && !next.includes('organ'))
         button($('prompt'), next.includes('chime') ? 'Chime library · P' : 'Organ · P', music)
     }
@@ -734,6 +739,8 @@ async function start() {
     }
     if (screen !== 'fly') return
     if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
+    const answer = talk.with && !e.repeat ? /^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1] : null
+    if (answer && talk.reply(+answer - 1)) return
     keys.add(e.code)
     if (e.repeat) return
     switch (e.code) {
@@ -753,7 +760,11 @@ async function start() {
         map()
         break
       case 'KeyE':
-        action()
+        if (talk.with) talk.reply(0)
+        else action()
+        break
+      case 'KeyT':
+        meetPeople()
         break
       case 'KeyX':
         home()
@@ -1044,7 +1055,49 @@ async function start() {
     })
   }
   const markMenu = menu({ button, story, choose, settings })
-  const browse = () =>
+  /** Beside someone, on foot and facing them. */
+  function beside(id: string) {
+    const who = neighbors.byId.get(id)!
+    if (screen !== 'fly') choose('fly')
+    talk.close()
+    const [x, z, a] = neighbors.before(who)
+    view(x, deck + 1.68, z, a, 0.02, false)
+    talk.expect(who)
+  }
+  const meetPeople = () => people({ dialog, open, text, button, visit: beside, others: readers })
+  const talk = meeting({
+    residents: neighbors,
+    root: $('meeting'),
+    sources: (name: string, data: any) => sources({ dialog, open, text }, name, data),
+    free: () => !fly && !inside && !seated && !orbit && !planet && !$('hud').hidden,
+    tell: say,
+  })
+  const browse = meetPeople
+  // Two who talk look at each other: the view turns to the other's face once and comes a little closer, and is free again after that.
+  let attending: any = null,
+    held = 0,
+    lens = 0
+  function attend(dt: number) {
+    const who = talk.with
+    if (who !== attending) {
+      if (who && !lens) lens = cam.fov
+      attending = who
+      held = 1.3
+    }
+    if (held <= 0 || !lens) return
+    held -= dt
+    const k = gentle ? 1 : 1 - Math.exp(-dt * 5)
+    if (who?.figure) {
+      const head = who.figure.head.getWorldPosition(new T.Vector3()),
+        a = Math.atan2(p.x - head.x, p.z - head.z) - yaw
+      yaw += Math.atan2(sin(a), cos(a)) * k
+      pitch += (Math.atan2(head.y - p.y, hypot(p.x - head.x, p.z - head.z)) - 0.2 - pitch) * k
+    }
+    cam.fov += ((who ? min(lens, 46) : lens) - cam.fov) * k
+    cam.updateProjectionMatrix()
+    if (!who && held <= 0) lens = 0
+  }
+  const readers = () =>
     library({
       dialog,
       open,
@@ -1096,7 +1149,7 @@ async function start() {
       overlook()
       // How to move, said once on taking off, then out of the way. The menu keeps it.
       const help = $('help')
-      help.textContent = printed(t('Move with W A S D and drag to look. F lands, M opens the map, Esc the menu.'))
+      help.textContent = printed(t('Move with W A S D and drag to look. F lands, T takes you to someone, M opens the map, Esc the menu.'))
       help.classList.remove('told')
       void help.offsetWidth
       help.classList.add('told')
@@ -1171,6 +1224,8 @@ async function start() {
       if (now % 180 < ms) sound.update(p, inside, away)
       navigate(p, yaw, screen === 'fly' && !away, bearing, inside)
       if (away) {
+        talk.tick(p, yaw, false)
+        attend(dt)
         if (screen === 'fly') offer()
         $('title').textContent = t(worlds[planet])
         $('direction').textContent = orbit
@@ -1190,6 +1245,12 @@ async function start() {
         if (screen === 'fly') offer()
         const district = nearby(p.x, p.z)
         life.update(p, time.value, dt)
+        const roaming = screen === 'fly'
+        neighbors.update(p, time.value, dialog.open ? 0 : dt, roaming && !fly, roaming)
+        if (!dialog.open) {
+          talk.tick(p, yaw, roaming && !fly && !inside && !seated)
+          attend(dt)
+        }
         wildlife(p, inside, district)
         birds(screen === 'entry', time.value, gentle, mood.value === 2)
         jets(district, time.value, p)
@@ -1287,6 +1348,9 @@ async function start() {
         journey,
         presets,
         live,
+        neighbors,
+        talk,
+        beside,
       },
     })
   requestAnimationFrame(frame)

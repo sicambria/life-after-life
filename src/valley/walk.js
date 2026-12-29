@@ -537,11 +537,11 @@ export function walking({
           (plan.guide === 'A question' ? t('Where would you like to begin?') : body) +
           ' ' +
           Object.values(plan).map(t).join(' · ')
-        options = [['Free Fly', 'fly'], ['Lives of care', 'browse'], ...actions, ['Council', 'council']]
+        options = [['Free Fly', 'fly'], ['People of the valley', 'browse'], ...actions, ['Council', 'council']]
         break
       case 'library':
       case 'school':
-        options = [...actions, ['Lives of care', 'browse']]
+        options = [...actions, ['People of the valley', 'browse']]
         break
       case 'plan':
       case 'threshold':

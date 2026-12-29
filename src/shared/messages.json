@@ -212,7 +212,7 @@
     "hu": "Folytatás",
     "pt": "Continuar",
     "zh": "继续",
-    "ja": "続き",
+    "ja": "続ける",
     "fr": "Continuer"
   },
   "Life after Life": {
@@ -654,14 +654,6 @@
     "zh": "返回风景",
     "ja": "風景に戻る",
     "fr": "Retour au décor"
-  },
-  "Lives of care": {
-    "es": "Vidas solidarias",
-    "hu": "A gondoskodás példaképei",
-    "pt": "Vidas de cuidado",
-    "zh": "关怀的人生",
-    "ja": "ケアに生きる人々",
-    "fr": "Vies de soin"
   },
   "Find a name": {
     "es": "Buscar un nombre",
@@ -1694,14 +1686,6 @@
     "zh": "触摸控制",
     "ja": "タッチ操作",
     "fr": "Commandes tactiles"
-  },
-  "Visit the reading circle": {
-    "es": "Visitar el círculo de lectura",
-    "hu": "Az olvasókörhöz",
-    "pt": "Visitar o círculo de leitura",
-    "zh": "去读书圈看看",
-    "ja": "読書の輪を訪れる",
-    "fr": "Visiter le cercle de lecture"
   },
   "Rain": {
     "es": "Lluvia",
@@ -3244,7 +3228,7 @@
     "hu": "Folytatás · ",
     "pt": "Continuar · ",
     "zh": "继续 · ",
-    "ja": "続き · ",
+    "ja": "続ける · ",
     "fr": "Continuer · "
   },
   "Stay awhile": {
@@ -6688,14 +6672,6 @@
     "ja": "選んだ録音を再生します",
     "fr": "Lire l'enregistrement sélectionné"
   },
-  "Explore one action from a person’s life. The exercises are fictional. No one speaks for the people named here.": {
-    "es": "Explora una acción de la vida de una persona. Los ejercicios son ficticios. Nadie habla en nombre de las personas mencionadas aquí.",
-    "hu": "Ismerj meg egy tettet valakinek az életéből. A gyakorlatok kitaláltak. Senki sem beszél a megnevezett emberek nevében.",
-    "pt": "Explore uma ação da vida de uma pessoa. Os exercícios são fictícios. Ninguém fala pelas pessoas nomeadas aqui.",
-    "zh": "探索一个人生命中的一个行动。这些练习是虚构的。没有人为这里提到的人发声。",
-    "ja": "ある人の人生の1つの行為を探ってください。演習は架空です。ここに名前が出る人々の代わりに語る者はいません。",
-    "fr": "Explore une action de la vie d'une personne. Les exercices sont fictifs. Personne ne parle au nom des personnes nommées ici."
-  },
   "Clear destination": {
     "es": "Borrar destino",
     "hu": "Úti cél törlése",
@@ -7367,14 +7343,6 @@
     "zh": "屏幕上的移动按钮",
     "ja": "画面上の移動ボタン",
     "fr": "Boutons de déplacement à l’écran"
-  },
-  "Move with W A S D and drag to look. F lands, M opens the map, Esc the menu.": {
-    "es": "Muévete con W A S D y arrastra para mirar. F aterriza, M abre el mapa y Esc el menú.",
-    "hu": "Mozogj a W A S D gombokkal, húzással nézz körül. F: leszállás, M: térkép, Esc: menü.",
-    "pt": "Mova-se com W A S D e arraste para olhar. F pousa, M abre o mapa, Esc o menu.",
-    "zh": "用 W A S D 移动，拖动查看。F 着陆，M 开地图，Esc 开菜单。",
-    "ja": "W A S Dで移動し、ドラッグして見回してください。Fで着陸、Mで地図、Escでメニューを開きます。",
-    "fr": "Déplace-toi avec W A S D et fais glisser pour regarder. F te fait atterrir, M ouvre la carte, Échap le menu."
   },
   "Through the gate, when you are ready": {
     "es": "Por la verja, cuando quieras",
@@ -23582,7 +23550,7 @@
     "pt": "Escutar com atenção",
     "zh": "仔细听",
     "ja": "じっくり聞く",
-    "fr": "Écouter de près"
+    "fr": "Écouter attentivement"
   },
   "Last boat, I stood there smiling. I couldn’t even remember which bank it came from.": {
     "es": "En la última barca me quedé allí sonriendo. Ni siquiera recordaba de qué orilla venía.",
@@ -39959,5 +39927,253 @@
     "zh": "浮到水面",
     "ja": "水面に上がります",
     "fr": "Remonter à la surface"
+  },
+  "Talk with {name}": {
+    "es": "Hablar con {name}",
+    "hu": "Beszélgetés: {name}",
+    "pt": "Conversar com {name}",
+    "zh": "和{name}聊聊",
+    "ja": "{name}と話す",
+    "fr": "Parler avec {name}"
+  },
+  "Land beside {name}": {
+    "es": "Aterrizar junto a {name}",
+    "hu": "Leszállás ide: {name}",
+    "pt": "Pousar perto de {name}",
+    "zh": "降落到{name}身边",
+    "ja": "{name}のそばに降りる",
+    "fr": "Atterrir près de {name}"
+  },
+  "Meet someone · T": {
+    "es": "Conocer a alguien · T",
+    "hu": "Találkozás valakivel · T",
+    "pt": "Encontrar alguém · T",
+    "zh": "去见一个人 · T",
+    "ja": "誰かに会う · T",
+    "fr": "Rencontrer quelqu’un · T"
+  },
+  "People of the valley": {
+    "es": "La gente del valle",
+    "hu": "A völgy lakói",
+    "pt": "As pessoas do vale",
+    "zh": "山谷里的人们",
+    "ja": "谷に暮らす人々",
+    "fr": "Les gens de la vallée"
+  },
+  "Choose someone, and you will arrive beside them. They are where they like to be.": {
+    "es": "Elige a alguien y llegarás a su lado. Cada persona está donde le gusta estar.",
+    "hu": "Válassz valakit, és mellé érkezel. Mindenki ott van, ahol lenni szeret.",
+    "pt": "Escolha alguém e você chegará ao lado dessa pessoa. Cada uma está onde gosta de estar.",
+    "zh": "选一个人，你就会来到TA身边。每个人都在自己喜欢的地方。",
+    "ja": "会いたい人を選ぶと、その人のそばに着きます。みんな、それぞれ好きな場所にいます。",
+    "fr": "Choisis quelqu’un et tu arriveras à ses côtés. Chaque personne est là où elle aime être."
+  },
+  "Practices you have learned": {
+    "es": "Prácticas que has aprendido",
+    "hu": "Amit eddig tanultál",
+    "pt": "Práticas que você aprendeu",
+    "zh": "你学到的练习",
+    "ja": "覚えた実践",
+    "fr": "Les pratiques que tu as apprises"
+  },
+  "Kept in your practices": {
+    "es": "Guardada entre tus prácticas",
+    "hu": "Bekerült a gyakorlataid közé",
+    "pt": "Guardada entre as suas práticas",
+    "zh": "已收入你的练习",
+    "ja": "あなたの実践に加えました",
+    "fr": "Ajoutée à tes pratiques"
+  },
+  "Others to read about": {
+    "es": "Otras personas sobre las que leer",
+    "hu": "Akikről olvashatsz",
+    "pt": "Outras pessoas sobre quem ler",
+    "zh": "可以读一读的其他人",
+    "ja": "読んで知る人々",
+    "fr": "D’autres vies à lire"
+  },
+  "Sources": {
+    "es": "Fuentes",
+    "hu": "Források",
+    "pt": "Fontes",
+    "zh": "资料来源",
+    "ja": "出典",
+    "fr": "Sources"
+  },
+  "This conversation is imagined. It is drawn from what they did, wrote and said, and from what others recorded.": {
+    "es": "Esta conversación es imaginada. Parte de lo que esta persona hizo, escribió y dijo, y de lo que otros dejaron registrado.",
+    "hu": "Ez a beszélgetés képzeletbeli. Arra épül, amit ez az ember tett, írt és mondott, és amit mások feljegyeztek róla.",
+    "pt": "Esta conversa é imaginada. Parte do que a pessoa fez, escreveu e disse, e do que outros registraram.",
+    "zh": "这段对话出自想象，依据是此人做过、写过、说过的事，以及他人留下的记录。",
+    "ja": "この会話は想像によるものです。本人の行い、書いたもの、語ったこと、そして周りの人々の記録をもとにしています。",
+    "fr": "Cette conversation est imaginée. Elle s’appuie sur ce que cette personne a fait, écrit et dit, et sur ce que d’autres ont rapporté."
+  },
+  "Imagined conversation, drawn from their life and published words": {
+    "es": "Conversación imaginada a partir de su vida y sus palabras publicadas",
+    "hu": "Képzeletbeli beszélgetés az élete és megjelent szavai alapján",
+    "pt": "Conversa imaginada a partir da sua vida e das suas palavras publicadas",
+    "zh": "想象的对话，依据其生平与公开发表的言论",
+    "ja": "生涯と公にされた言葉をもとにした、想像上の会話",
+    "fr": "Conversation imaginée d’après sa vie et ses paroles publiées"
+  },
+  "Most of these people are living, so they speak for themselves. Read about one thing they did, then try a fictional exercise.": {
+    "es": "La mayoría de estas personas viven, así que hablan por sí mismas. Lee sobre algo que hicieron y prueba un ejercicio ficticio.",
+    "hu": "Legtöbbjük ma is él, ezért a saját nevükben szólnak. Olvasd el, mit tett valamelyikük, aztán próbálj ki egy kitalált gyakorlatot.",
+    "pt": "A maioria dessas pessoas está viva e fala por si. Leia sobre algo que fizeram e experimente um exercício fictício.",
+    "zh": "这些人大多仍在世，会自己发声。先读一读他们做过的一件事，再试一个虚构的练习。",
+    "ja": "多くは今も生きている人々で、自分の言葉で語っています。その行いを一つ読んで、架空の演習を試してみてください。",
+    "fr": "La plupart de ces personnes sont vivantes et parlent en leur propre nom. Lis une chose qu’elles ont faite, puis essaie un exercice fictif."
+  },
+  "Move with W A S D and drag to look. F lands, T takes you to someone, M opens the map, Esc the menu.": {
+    "es": "Muévete con W A S D y arrastra para mirar. F aterriza, T te lleva junto a alguien, M abre el mapa y Esc el menú.",
+    "hu": "Mozogj a W A S D gombokkal, húzással nézz körül. F: leszállás, T: találkozás valakivel, M: térkép, Esc: menü.",
+    "pt": "Mova-se com W A S D e arraste para olhar. F pousa, T leva você até alguém, M abre o mapa, Esc o menu.",
+    "zh": "用 W A S D 移动，拖动查看。F 着陆，T 去见一个人，M 开地图，Esc 开菜单。",
+    "ja": "W A S Dで移動し、ドラッグして見回してください。Fで着陸、Tで誰かに会いに行き、Mで地図、Escでメニューを開きます。",
+    "fr": "Déplace-toi avec W A S D et fais glisser pour regarder. F te fait atterrir, T te mène à quelqu’un, M ouvre la carte, Échap le menu."
+  },
+  "Face and hair shaped from this portrait": {
+    "es": "Rostro y cabello modelados a partir de este retrato",
+    "hu": "Az arc és a haj e portré alapján készült",
+    "pt": "Rosto e cabelo modelados a partir deste retrato",
+    "zh": "面部与头发依据这幅肖像塑造",
+    "ja": "顔と髪はこの肖像をもとに造形",
+    "fr": "Visage et cheveux modelés d’après ce portrait"
+  },
+  "Goodbye": {
+    "es": "Adiós",
+    "hu": "Viszlát",
+    "pt": "Até logo",
+    "zh": "再见",
+    "ja": "さようなら",
+    "fr": "Au revoir"
+  },
+  "This conversation could not be opened. It will try again in a moment.": {
+    "es": "No se pudo abrir esta conversación. Se intentará de nuevo en un momento.",
+    "hu": "Ezt a beszélgetést nem sikerült megnyitni. Mindjárt újra megpróbáljuk.",
+    "pt": "Não foi possível abrir esta conversa. Vamos tentar de novo em instantes.",
+    "zh": "这段对话没能打开，稍后会再试一次。",
+    "ja": "この会話を開けませんでした。少し待って、もう一度試します。",
+    "fr": "Cette conversation n’a pas pu s’ouvrir. Un nouvel essai aura lieu dans un instant."
+  },
+  "Public domain": {
+    "es": "Dominio público",
+    "hu": "Közkincs",
+    "pt": "Domínio público",
+    "zh": "公有领域",
+    "ja": "パブリックドメイン",
+    "fr": "Domaine public"
+  },
+  "Attribution": {
+    "es": "Reconocimiento de autoría",
+    "hu": "Forrásmegjelölés",
+    "pt": "Atribuição",
+    "zh": "署名",
+    "ja": "クレジット表示",
+    "fr": "Mention de la source"
+  },
+  "Copyrighted free use": {
+    "es": "Obra protegida de libre uso",
+    "hu": "Szerzői jog védi, szabadon felhasználható",
+    "pt": "Obra protegida de uso livre",
+    "zh": "受版权保护，可自由使用",
+    "ja": "著作権あり・自由に使用可",
+    "fr": "Œuvre protégée, utilisation libre"
+  },
+  "Not known. Photo is held by the Dominican order in Belgium": {
+    "es": "Autoría desconocida. La Orden de los Dominicos en Bélgica conserva la foto.",
+    "hu": "A fotós ismeretlen. A fényképet a belgiumi domonkos rend őrzi.",
+    "pt": "Autoria desconhecida. A Ordem Dominicana na Bélgica guarda a foto.",
+    "zh": "摄影者不详。照片由比利时的多明我会收藏。",
+    "ja": "撮影者不明。ベルギーのドミニコ会所蔵。",
+    "fr": "Photographe inconnu. Photo conservée par les dominicains de Belgique."
+  },
+  "What were you like as a child?": {
+    "es": "¿Cómo era usted en la infancia?",
+    "hu": "Milyen gyerek volt?",
+    "pt": "Como você era quando criança?",
+    "zh": "您小时候是什么样的？",
+    "ja": "子どもの頃は、どんな人でしたか",
+    "fr": "Comment étiez-vous dans votre enfance ?"
+  },
+  "Will you tell me about your family?": {
+    "es": "¿Me habla de su familia?",
+    "hu": "Mesélne a családjáról?",
+    "pt": "Você me conta sobre a sua família?",
+    "zh": "能说说您的家人吗？",
+    "ja": "ご家族のことを聞かせてくれますか",
+    "fr": "Vous me parlez de votre famille ?"
+  },
+  "Who taught you the most?": {
+    "es": "¿Quién le enseñó más?",
+    "hu": "Kitől tanulta a legtöbbet?",
+    "pt": "Quem mais ensinou você?",
+    "zh": "谁教给您的最多？",
+    "ja": "いちばん多くを教えてくれたのは誰ですか",
+    "fr": "Qui vous a le plus appris ?"
+  },
+  "Who was a good friend to you?": {
+    "es": "¿Con quién tuvo una buena amistad?",
+    "hu": "Kihez fűzte igaz barátság?",
+    "pt": "Quem foi uma boa amizade na sua vida?",
+    "zh": "谁是您的好朋友？",
+    "ja": "よい友人は誰でしたか",
+    "fr": "Avec qui aviez-vous une belle amitié ?"
+  },
+  "What was an ordinary day like?": {
+    "es": "¿Cómo era un día cualquiera?",
+    "hu": "Milyen volt egy átlagos napja?",
+    "pt": "Como era um dia comum?",
+    "zh": "您平常的一天是怎么过的？",
+    "ja": "普段の一日は、どんなふうでしたか",
+    "fr": "À quoi ressemblait une journée ordinaire ?"
+  },
+  "What made you happy?": {
+    "es": "¿Qué le daba alegría?",
+    "hu": "Mi tette boldoggá?",
+    "pt": "O que fazia você feliz?",
+    "zh": "什么让您快乐？",
+    "ja": "何が幸せでしたか",
+    "fr": "Qu’est-ce qui vous donnait de la joie ?"
+  },
+  "Did you ever laugh at yourself?": {
+    "es": "¿Alguna vez se rio de sí?",
+    "hu": "Nevetett valaha saját magán?",
+    "pt": "Você já riu de si?",
+    "zh": "您笑过自己吗？",
+    "ja": "自分のことを笑ったことはありますか",
+    "fr": "Avez-vous déjà ri de vous ?"
+  },
+  "Who saw things differently?": {
+    "es": "¿Quién veía las cosas de otra manera?",
+    "hu": "Ki látta másként a dolgokat?",
+    "pt": "Quem via as coisas de outro modo?",
+    "zh": "谁有不同的看法？",
+    "ja": "違う見方をしていたのは誰ですか",
+    "fr": "Qui voyait les choses autrement ?"
+  },
+  "What helped you through a hard time?": {
+    "es": "¿Qué le ayudó en un momento difícil?",
+    "hu": "Mi segítette át egy nehéz időszakon?",
+    "pt": "O que ajudou você num momento difícil?",
+    "zh": "艰难的时候，是什么帮了您？",
+    "ja": "つらい時、何が助けになりましたか",
+    "fr": "Qu’est-ce qui vous a donné de la force dans un moment difficile ?"
+  },
+  "What were your last years like?": {
+    "es": "¿Cómo fueron sus últimos años?",
+    "hu": "Milyenek voltak az utolsó évei?",
+    "pt": "Como foram os seus últimos anos?",
+    "zh": "您的晚年是怎样的？",
+    "ja": "晩年は、どんなふうでしたか",
+    "fr": "Comment ont été vos dernières années ?"
+  },
+  "Is there something I could practise?": {
+    "es": "¿Hay algo que yo pueda practicar?",
+    "hu": "Van valami, amit gyakorolhatnék?",
+    "pt": "Há algo que eu possa praticar?",
+    "zh": "有什么我可以练习的吗？",
+    "ja": "私が練習できることはありますか",
+    "fr": "Y a-t-il quelque chose que je pourrais pratiquer ?"
   }
 }

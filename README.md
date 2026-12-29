@@ -50,7 +50,7 @@ Choose from the main menu. You can leave any of them at any moment.
 | Mode | What you do |
 |---|---|
 | **Start** | Choose one of twelve fictional people, or create your own character. Live a few moments of their last day, then cross over. You can skip any part. |
-| **Explore** | Walk or fly through the valley, and travel to other worlds such as Saffron Sea and Vesper Ice. |
+| **Explore** | Walk or fly through the valley, and travel to other worlds such as Saffron Sea and Vesper Ice. Press T to meet one of a hundred people from history, from Marie Curie to Kofi Annan. The conversations are imagined, drawn from their lives and published words. |
 | **Meditate** | Rest in a view such as the lake, the tea room or the turtle lagoon, with classical music or silence, and a timer if you like. In Dolphin cove you can watch, float or swim. |
 | **Learn** | Practise small acts of care with others: listening, setting a boundary, making amends, sharing gratitude and more. |
 | **Load** | Continue a saved story. It appears once you have one. |
@@ -60,7 +60,7 @@ Choose from the main menu. You can leave any of them at any moment.
 1. Open **[the game](https://sicambria.github.io/life-after-life/)** on a desktop or laptop computer with a recent web browser.
 2. Give the first load a few minutes.
 3. Choose your language in **Settings**, under **More**.
-4. On the main menu, choose **Start** (live a last day), **Explore** (fly freely), **Meditate** (rest with scenery and music), **Learn** (practise care) or **Load** (continue a saved visit; it appears once you have one).
+4. On the main menu, choose **Start** (live a last day), **Explore** (fly freely, or press T to meet someone from history in an imagined conversation), **Meditate** (rest with scenery and music), **Learn** (practise care) or **Load** (continue a saved visit; it appears once you have one).
 
 **Moving around:** drag or move the mouse to look, **W A S D** to walk, **E** to answer or use something, **M** for the map, **Esc** to pause, change settings or leave. You can stop or go back at any time.
 
@@ -73,7 +73,7 @@ This is a **public beta test**: some things are still rough, and your feedback i
 1. Abre **[el juego](https://sicambria.github.io/life-after-life/)** en un ordenador de sobremesa o portátil con un navegador reciente.
 2. La primera carga puede tardar unos minutos.
 3. Elige tu idioma en **Ajustes**, dentro de **Más**.
-4. En el menú principal, elige **Empezar** (vivir un último día), **Explorar** (volar libremente), **Meditar** (descansar con paisajes y música), **Aprender** (practicar el cuidado) o **Cargar** (seguir una visita guardada; aparece cuando ya tienes una).
+4. En el menú principal, elige **Empezar** (vivir un último día), **Explorar** (volar libremente, o pulsar T para conocer a alguien de la historia en una conversación imaginada), **Meditar** (descansar con paisajes y música), **Aprender** (practicar el cuidado) o **Cargar** (seguir una visita guardada; aparece cuando ya tienes una).
 
 **Para moverte:** arrastra o mueve el ratón para mirar, **W A S D** para caminar, **E** para responder o usar algo, **M** para el mapa, **Esc** para hacer una pausa, cambiar ajustes o salir. Puedes parar o volver atrás en cualquier momento.
 
@@ -86,7 +86,7 @@ Esta es una **prueba beta pública**: algunas cosas aún están sin pulir y tus 
 1. Nyisd meg **[a játékot](https://sicambria.github.io/life-after-life/)** asztali vagy hordozható számítógépen, friss böngészőben.
 2. Az első betöltés eltarthat néhány percig.
 3. A nyelvet a **Beállítások** menü **Továbbiak** részében választhatod ki.
-4. A főmenüben választhatsz: **Kezdés** (egy utolsó nap átélése), **Felfedezés** (szabad repülés), **Meditáció** (pihenés tájakkal és zenével), **Tanulás** (a gondoskodás gyakorlása) vagy **Betöltés** (elmentett látogatás folytatása; akkor jelenik meg, ha már van mentésed).
+4. A főmenüben választhatsz: **Kezdés** (egy utolsó nap átélése), **Felfedezés** (szabad repülés, vagy a T billentyűvel elképzelt beszélgetés valakivel a történelemből), **Meditáció** (pihenés tájakkal és zenével), **Tanulás** (a gondoskodás gyakorlása) vagy **Betöltés** (elmentett látogatás folytatása; akkor jelenik meg, ha már van mentésed).
 
 **Mozgás:** húzd vagy mozgasd az egeret a körülnézéshez, **W A S D** a járáshoz, **E** a válaszadáshoz vagy használathoz, **M** a térképhez, **Esc** a szünethez, a beállításokhoz vagy a kilépéshez. Bármikor megállhatsz vagy visszafordulhatsz.
 
@@ -99,7 +99,7 @@ Ez egy **nyilvános bétateszt**: néhány dolog még kidolgozatlan, és szíves
 1. Abra **[o jogo](https://sicambria.github.io/life-after-life/)** em um computador de mesa ou laptop com um navegador recente.
 2. A primeira abertura pode levar alguns minutos.
 3. Escolha seu idioma em **Configurações**, em **Mais**.
-4. No menu principal, escolha **Começar** (viva um último dia), **Explorar** (voe livremente), **Meditar** (descanse com paisagens e música), **Aprender** (pratique o cuidado) ou **Carregar** (continue uma visita salva; ela aparece quando você já tem uma).
+4. No menu principal, escolha **Começar** (viva um último dia), **Explorar** (voe livremente ou pressione T para encontrar alguém da história em uma conversa imaginada), **Meditar** (descanse com paisagens e música), **Aprender** (pratique o cuidado) ou **Carregar** (continue uma visita salva; ela aparece quando você já tem uma).
 
 **Como se mover:** arraste ou mova o mouse para olhar, **W A S D** para caminhar, **E** para responder ou usar algo, **M** para o mapa, **Esc** para pausar, mudar configurações ou sair. Você pode parar ou voltar a qualquer momento.
 
@@ -112,7 +112,7 @@ Este é um **beta público**: algumas coisas ainda estão incompletas ou podem n
 1. 在装有近期浏览器的台式机或笔记本电脑上打开**[游戏](https://sicambria.github.io/life-after-life/)**。
 2. 第一次加载可能需要几分钟。
 3. 在**设置**的**更多**中选择你的语言。
-4. 在主菜单选择**开始**（度过最后一天）、**探索**（自由飞行）、**冥想**（伴着风景和音乐安坐）、**学习**（练习关爱）或**读取**（继续一次已保存的访问；保存后会出现）。
+4. 在主菜单选择**开始**（度过最后一天）、**探索**（自由飞行，或按 T 去见一位历史人物，对话是想象的）、**冥想**（伴着风景和音乐安坐）、**学习**（练习关爱）或**读取**（继续一次已保存的访问；保存后会出现）。
 
 **移动方式：**拖动或移动鼠标环视，**W A S D** 行走，**E** 回答或使用物品，**M** 打开地图，**Esc** 暂停、更改设置或离开。你随时可以停下或返回。
 
@@ -125,7 +125,7 @@ Este é um **beta público**: algumas coisas ainda estão incompletas ou podem n
 1. 最近のブラウザを搭載したデスクトップまたはノートパソコンで**[ゲーム](https://sicambria.github.io/life-after-life/)**を開いてください。
 2. 初回の読み込みには数分かかることがあります。
 3. **設定**の**もっと見る**で言語を選んでください。
-4. メインメニューで、**始める**（最後の一日を生きる）、**探索する**（自由に飛ぶ）、**瞑想する**（景色と音楽で休む）、**学ぶ**（慈しみを実践する）、**読み込む**（保存した訪問を続ける。保存があると表示されます）を選んでください。
+4. メインメニューで、**始める**（最後の一日を生きる）、**探索する**（自由に飛ぶ。T キーで歴史上の人に会う。会話は想像によるものです）、**瞑想する**（景色と音楽で休む）、**学ぶ**（慈しみを実践する）、**読み込む**（保存した訪問を続ける。保存があると表示されます）を選んでください。
 
 **移動方法：**ドラッグするかマウスを動かして見回し、**W A S D** で歩き、**E** で答えたり使ったり、**M** でマップを、**Esc** で一時停止・設定変更・終了を行います。いつでも止まったり戻ったりできます。
 
@@ -138,7 +138,7 @@ Este é um **beta público**: algumas coisas ainda estão incompletas ou podem n
 1. Ouvre **[le jeu](https://sicambria.github.io/life-after-life/)** sur un ordinateur de bureau ou portable avec un navigateur récent.
 2. Le premier chargement peut prendre quelques minutes.
 3. Choisis ta langue dans **Paramètres**, sous **Plus**.
-4. Dans le menu principal, choisis **Commencer** (vivre un dernier jour), **Explorer** (voler librement), **Méditer** (te reposer avec des paysages et de la musique), **Apprendre** (pratiquer le soin) ou **Charger** (continuer une visite sauvegardée ; elle apparaît quand tu en as une).
+4. Dans le menu principal, choisis **Commencer** (vivre un dernier jour), **Explorer** (voler librement, ou appuyer sur T pour rencontrer quelqu’un de l’histoire, dans une conversation imaginée), **Méditer** (te reposer avec des paysages et de la musique), **Apprendre** (pratiquer le soin) ou **Charger** (continuer une visite sauvegardée ; elle apparaît quand tu en as une).
 
 **Pour te déplacer :** glisse ou déplace la souris pour regarder, **W A S D** pour marcher, **E** pour répondre ou utiliser quelque chose, **M** pour la carte, **Échap** pour faire une pause, changer les paramètres ou partir. Tu peux t’arrêter ou revenir à tout moment.
 

@@ -1,9 +1,10 @@
 import { portrait } from './portraits.js'
 import { caseId } from '../valley/inquiries.js'
 import lives from './lives.json'
+import residents from '../valley/people/index.json'
 import { t, locale } from '../shared/locale.js'
 
-// Historical context is distinct from fictional exercises. Never impersonate a source.
+// Those who are living, or have no openly licensed portrait, are read about here and never given words.
 const shelf = [
   [
     'Socrates',
@@ -41,7 +42,7 @@ const shelf = [
     'https://www.hollows.org/who-we-are/',
   ],
   ...lives,
-]
+].filter(([name, , , , id]) => !residents.some((r) => r.id === id || r.name === name))
 const prompts = {
   q: [
     'A friend calls a decision fair. How could you examine that together?',
@@ -72,8 +73,8 @@ const prompts = {
 export function library({ dialog, open, text, button, study }) {
   let filter = ''
   function browse() {
-    open('Lives of care')
-    text('Explore one action from a person’s life. The exercises are fictional. No one speaks for the people named here.')
+    open('Others to read about')
+    text('Most of these people are living, so they speak for themselves. Read about one thing they did, then try a fictional exercise.')
     const search = document.createElement('input')
     search.type = 'search'
     search.value = filter

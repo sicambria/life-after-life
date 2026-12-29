@@ -228,7 +228,7 @@ export function portrait(id, panel) {
     href, textContent: text, target: '_blank', rel: 'noopener noreferrer',
   })
   const caption = document.createElement('figcaption')
-  caption.append(link(url, credit || 'Wikimedia Commons'), ' · ', terms ? link(terms, licence) : licence, ' · ', t('Resized for WebP'))
+  caption.append(link(url, credit ? t(credit) : 'Wikimedia Commons'), ' · ', terms ? link(terms, licence) : t(licence), ' · ', t('Resized for WebP'))
   if (id === '560') {
     const details = document.createElement('details')
     details.append(Object.assign(document.createElement('summary'), { textContent: 'Los Alamos National Laboratory' }), "Unless otherwise indicated, this information has been authored by an employee or employees of the Los Alamos National Security, LLC (LANS), operator of the Los Alamos National Laboratory under Contract No. DE-AC52-06NA25396 with the U.S. Department of Energy. The U.S. Government has rights to use, reproduce, and distribute this information. The public may copy and use this information without charge, provided that this Notice and any statement of authorship are reproduced on all copies. Neither the Government nor LANS makes any warranty, express or implied, or assumes any liability or responsibility for the use of this information.")

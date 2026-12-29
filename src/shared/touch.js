@@ -13,7 +13,7 @@ const BY_FINGER = {
     'Choose an orbit, then tap Land. Each world has one landing region. Menu brings you back.',
   'Every hall and house has a front entrance. Follow the aisle to the flower vase. Press E to use a nearby object. Rest in any chair with an interaction prompt. Nothing requires completion.':
     'Every hall and house has a front entrance. Follow the aisle to the flower vase. Tap the button that appears beside a nearby object. Rest in any chair that offers it. Nothing requires completion.',
-  'Move with W A S D and drag to look. F lands, M opens the map, Esc the menu.':
+  'Move with W A S D and drag to look. F lands, T takes you to someone, M opens the map, Esc the menu.':
     'Hold the arrows to move and drag to look. Land is on screen. The map and more are in Menu.',
   'Walk with W A S D and look around with the mouse. Things and people answer when you come close. E and Q answer a choice. Esc opens the menu.':
     'Hold the arrows to walk and drag to look around. Things and people answer when you come close. Tap an answer to choose. Menu holds everything else.',
@@ -30,7 +30,7 @@ const BY_FINGER = {
 }
 export const worded = (message) => (touchy && BY_FINGER[message]) || message
 /** A label without the key that does the same: "Menu · Esc", "M · Choose a destination", "E　Sit". */
-export const bare = (label) => (touchy ? label.replace(/ ?· ?(?:[WEQMHPF]|Esc)$/, '').replace(/^(?:[EMQ] ?[·›] ?|E　|Space ?· ?)/, '') : label)
+export const bare = (label) => (touchy ? label.replace(/ ?· ?(?:[WEQMHPFT]|Esc)$/, '').replace(/^(?:[EMQ] ?[·›] ?|E　|Space ?· ?)/, '') : label)
 
 const downs = new Map()
 addEventListener('pointerdown', (e) => e.pointerType === 'touch' && !e.isPrimary && downs.set(e.pointerId, e.target.closest?.('button')), true)

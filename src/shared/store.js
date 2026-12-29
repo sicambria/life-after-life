@@ -33,16 +33,25 @@ const once = (id, make) => {
   return pending.get(id)
 }
 export const glb = (id) => once(id, (url) => gltf.loadAsync(url))
-const image = (id, colour) =>
-  once(id, async (url) => {
-    // Decoded away from the main thread; an <img> would be decoded at the moment it is first drawn.
-    const bitmap = await fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null)
-    const t = bitmap ? Object.assign(new T.Texture(bitmap), { flipY: false, needsUpdate: true }) : await images.loadAsync(url)
-    t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 8
-    if (colour) t.colorSpace = T.SRGBColorSpace
-    return t
-  })
+/** What one person says in a conversation (tools/people.mjs). */
+export const life = (id) => data('people/' + id)
+/** One person's own face (tools/faces.py): kept by whoever asks for it, not here. */
+export const likeness = async (id) => {
+  const face = await data('faces/' + id)
+  const hair = face.style && (await once('faces/hair-' + face.style, async (h) => ({ ...h, map: await picture(h.map, true, 'none') })))
+  return { ...face, skin: await picture(face.skin, true, 'none'), hair3: hair }
+}
+const image = (id, colour) => once(id, (url) => picture(url, colour))
+const picture = async (url, colour, imageOrientation = 'flipY') => {
+  // Decoded away from the main thread; an <img> would be decoded at the moment it is first drawn.
+  const bitmap = await fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { imageOrientation, premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null)
+  const t = bitmap ? Object.assign(new T.Texture(bitmap), { flipY: false, needsUpdate: true }) : await images.loadAsync(url)
+  if (!bitmap && imageOrientation === 'none') t.flipY = false
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.anisotropy = 8
+  if (colour) t.colorSpace = T.SRGBColorSpace
+  return t
+}
 
 // ---------- surfaces (CC0, Poly Haven). Load once, then build materials synchronously. ----------
 export const SURFACES = {

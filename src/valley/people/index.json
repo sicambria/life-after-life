@@ -1,0 +1,607 @@
+[
+{
+"id": "555",
+"name": "Nelson Mandela",
+"hub": 0,
+"act": "beds"
+},
+{
+"id": "749",
+"name": "Kofi Annan",
+"hub": 0,
+"act": "stroll"
+},
+{
+"id": "520",
+"name": "Dag Hammarskjöld",
+"hub": 0,
+"act": "book"
+},
+{
+"id": "526",
+"name": "René Cassin",
+"hub": 0,
+"act": "bench"
+},
+{
+"id": "Eleanor_Roosevelt",
+"name": "Eleanor Roosevelt",
+"hub": 0,
+"act": "stroll"
+},
+{
+"id": "Abraham_Lincoln",
+"name": "Abraham Lincoln",
+"hub": 0,
+"act": "book"
+},
+{
+"id": "524",
+"name": "Martin Luther King Jr.",
+"hub": 0,
+"act": "stroll"
+},
+{
+"id": "516",
+"name": "Lester Bowles Pearson",
+"hub": 0,
+"act": "bench"
+},
+{
+"id": "484",
+"name": "Léon Bourgeois",
+"hub": 0,
+"act": "stroll"
+},
+{
+"id": "511",
+"name": "Ralph Bunche",
+"hub": 0,
+"act": "pair",
+"with": "749"
+},
+{
+"id": "480",
+"name": "Elihu Root",
+"hub": 0,
+"act": "bench"
+},
+{
+"id": "505",
+"name": "Cordell Hull",
+"hub": 0,
+"act": "stroll"
+},
+{
+"id": "475",
+"name": "Auguste Beernaert",
+"hub": 0,
+"act": "book"
+},
+{
+"id": "502",
+"name": "Robert Cecil, Viscount Cecil of Chelwood",
+"hub": 0,
+"act": "water"
+},
+{
+"id": "528",
+"name": "Norman Borlaug",
+"hub": 1,
+"act": "beds"
+},
+{
+"id": "510",
+"name": "Lord Boyd Orr",
+"hub": 1,
+"act": "beds"
+},
+{
+"id": "496",
+"name": "Jane Addams",
+"hub": 1,
+"act": "stroll"
+},
+{
+"id": "512",
+"name": "Léon Jouhaux",
+"hub": 1,
+"act": "bench"
+},
+{
+"id": "517",
+"name": "Georges Pire",
+"hub": 1,
+"act": "stroll"
+},
+{
+"id": "499",
+"name": "Arthur Henderson",
+"hub": 1,
+"act": "bench"
+},
+{
+"id": "Leo_Tolstoy",
+"name": "Leo Tolstoy",
+"hub": 1,
+"act": "beds"
+},
+{
+"id": "762",
+"name": "Jimmy Carter",
+"hub": 1,
+"act": "beds"
+},
+{
+"id": "466",
+"name": "Randal Cremer",
+"hub": 1,
+"act": "stroll"
+},
+{
+"id": "506",
+"name": "Emily Greene Balch",
+"hub": 1,
+"act": "book"
+},
+{
+"id": "519",
+"name": "Albert Lutuli",
+"hub": 1,
+"act": "beds"
+},
+{
+"id": "507",
+"name": "John R. Mott",
+"hub": 1,
+"act": "stroll"
+},
+{
+"id": "Socrates",
+"name": "Socrates",
+"hub": 2,
+"act": "stroll"
+},
+{
+"id": "Albert_Einstein",
+"name": "Albert Einstein",
+"hub": 2,
+"act": "water"
+},
+{
+"id": "Marie_Curie",
+"name": "Marie Curie",
+"hub": 2,
+"act": "book"
+},
+{
+"id": "217",
+"name": "Linus Pauling",
+"hub": 2,
+"act": "stroll"
+},
+{
+"id": "492",
+"name": "Ferdinand Buisson",
+"hub": 2,
+"act": "bench"
+},
+{
+"id": "Maria_Montessori",
+"name": "Maria Montessori",
+"hub": 2,
+"act": "stroll"
+},
+{
+"id": "497",
+"name": "Nicholas Murray Butler",
+"hub": 2,
+"act": "book"
+},
+{
+"id": "472",
+"name": "Louis Renault",
+"hub": 2,
+"act": "book"
+},
+{
+"id": "478",
+"name": "Tobias Asser",
+"hub": 2,
+"act": "bench"
+},
+{
+"id": "493",
+"name": "Ludwig Quidde",
+"hub": 2,
+"act": "stroll"
+},
+{
+"id": "Frederick_Douglass",
+"name": "Frederick Douglass",
+"hub": 2,
+"act": "book"
+},
+{
+"id": "481",
+"name": "Henri La Fontaine",
+"hub": 2,
+"act": "book"
+},
+{
+"id": "560",
+"name": "Joseph Rotblat",
+"hub": 2,
+"act": "stroll"
+},
+{
+"id": "498",
+"name": "Sir Norman Angell",
+"hub": 2,
+"act": "bench"
+},
+{
+"id": "Florence_Nightingale",
+"name": "Florence Nightingale",
+"hub": 3,
+"act": "stroll"
+},
+{
+"id": "462",
+"name": "Henry Dunant",
+"hub": 3,
+"act": "water"
+},
+{
+"id": "Clara_Barton",
+"name": "Clara Barton",
+"hub": 3,
+"act": "stroll"
+},
+{
+"id": "540",
+"name": "Mother Teresa",
+"hub": 3,
+"act": "stroll"
+},
+{
+"id": "513",
+"name": "Albert Schweitzer",
+"hub": 3,
+"act": "beds"
+},
+{
+"id": "Viktor_Frankl",
+"name": "Viktor Frankl",
+"hub": 3,
+"act": "water"
+},
+{
+"id": "487",
+"name": "Fridtjof Nansen",
+"hub": 3,
+"act": "water"
+},
+{
+"id": "Jesus",
+"name": "Jesus",
+"hub": 3,
+"act": "stroll"
+},
+{
+"id": "Helen_Keller",
+"name": "Helen Keller",
+"hub": 3,
+"act": "beds"
+},
+{
+"id": "463",
+"name": "Frédéric Passy",
+"hub": 3,
+"act": "bench"
+},
+{
+"id": "Thich_Nhat_Hanh",
+"name": "Thích Nhất Hạnh",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "546",
+"name": "Desmond Tutu",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "566",
+"name": "John Hume",
+"hub": 4,
+"act": "pair",
+"with": "567"
+},
+{
+"id": "567",
+"name": "David Trimble",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "548",
+"name": "Elie Wiesel",
+"hub": 4,
+"act": "bench"
+},
+{
+"id": "535",
+"name": "Betty Williams",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "725",
+"name": "Kim Dae-jung",
+"hub": 4,
+"act": "beds"
+},
+{
+"id": "833",
+"name": "Martti Ahtisaari",
+"hub": 4,
+"act": "bench"
+},
+{
+"id": "556",
+"name": "F.W. de Klerk",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "Rosa_Parks",
+"name": "Rosa Parks",
+"hub": 4,
+"act": "bench"
+},
+{
+"id": "495",
+"name": "Nathan Söderblom",
+"hub": 4,
+"act": "stroll"
+},
+{
+"id": "539",
+"name": "Menachem Begin",
+"hub": 4,
+"act": "book"
+},
+{
+"id": "538",
+"name": "Anwar al-Sadat",
+"hub": 4,
+"act": "pair",
+"with": "539"
+},
+{
+"id": "783",
+"name": "Wangari Maathai",
+"hub": 5,
+"act": "beds"
+},
+{
+"id": "Jane_Goodall",
+"name": "Jane Goodall",
+"hub": 5,
+"act": "beds"
+},
+{
+"id": "Rachel_Carson",
+"name": "Rachel Carson",
+"hub": 5,
+"act": "water"
+},
+{
+"id": "Rabindranath_Tagore",
+"name": "Rabindranath Tagore",
+"hub": 5,
+"act": "bench"
+},
+{
+"id": "Buddha",
+"name": "Buddha",
+"hub": 5,
+"act": "bench"
+},
+{
+"id": "Mahatma_Gandhi",
+"name": "Mahatma Gandhi",
+"hub": 5,
+"act": "stroll"
+},
+{
+"id": "518",
+"name": "Philip Noel-Baker",
+"hub": 5,
+"act": "stroll"
+},
+{
+"id": "488",
+"name": "Sir Austen Chamberlain",
+"hub": 5,
+"act": "beds"
+},
+{
+"id": "529",
+"name": "Willy Brandt",
+"hub": 5,
+"act": "stroll"
+},
+{
+"id": "474",
+"name": "Fredrik Bajer",
+"hub": 5,
+"act": "bench"
+},
+{
+"id": "514",
+"name": "George C. Marshall",
+"hub": 5,
+"act": "beds"
+},
+{
+"id": "Pablo_Casals",
+"name": "Pablo Casals",
+"hub": 6,
+"act": "water"
+},
+{
+"id": "489",
+"name": "Charles G. Dawes",
+"hub": 6,
+"act": "stroll"
+},
+{
+"id": "543",
+"name": "Alva Myrdal",
+"hub": 6,
+"act": "book"
+},
+{
+"id": "465",
+"name": "Albert Gobat",
+"hub": 6,
+"act": "stroll"
+},
+{
+"id": "491",
+"name": "Gustav Stresemann",
+"hub": 6,
+"act": "pair",
+"with": "490"
+},
+{
+"id": "490",
+"name": "Aristide Briand",
+"hub": 6,
+"act": "water"
+},
+{
+"id": "486",
+"name": "Christian Lange",
+"hub": 6,
+"act": "book"
+},
+{
+"id": "476",
+"name": "Paul Henri d'Estournelles de Constant",
+"hub": 6,
+"act": "stroll"
+},
+{
+"id": "544",
+"name": "Alfonso García Robles",
+"hub": 6,
+"act": "bench"
+},
+{
+"id": "533",
+"name": "Eisaku Satō",
+"hub": 6,
+"act": "stroll"
+},
+{
+"id": "494",
+"name": "Frank B. Kellogg",
+"hub": 6,
+"act": "water"
+},
+{
+"id": "464",
+"name": "Élie Ducommun",
+"hub": 6,
+"act": "stroll"
+},
+{
+"id": "468",
+"name": "Bertha von Suttner",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "479",
+"name": "Alfred Fried",
+"hub": 7,
+"act": "pair",
+"with": "468"
+},
+{
+"id": "471",
+"name": "Ernesto Teodoro Moneta",
+"hub": 7,
+"act": "bench"
+},
+{
+"id": "500",
+"name": "Carl von Ossietzky",
+"hub": 7,
+"act": "book"
+},
+{
+"id": "855",
+"name": "Liu Xiaobo",
+"hub": 7,
+"act": "water"
+},
+{
+"id": "534",
+"name": "Andrei Sakharov",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "532",
+"name": "Seán MacBride",
+"hub": 7,
+"act": "bench"
+},
+{
+"id": "Harriet_Tubman",
+"name": "Harriet Tubman",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "Sojourner_Truth",
+"name": "Sojourner Truth",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "Ida_B_Wells",
+"name": "Ida B. Wells",
+"hub": 7,
+"act": "book"
+},
+{
+"id": "473",
+"name": "Klas Pontus Arnoldson",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "485",
+"name": "Hjalmar Branting",
+"hub": 7,
+"act": "bench"
+},
+{
+"id": "552",
+"name": "Mikhail Gorbachev",
+"hub": 7,
+"act": "stroll"
+},
+{
+"id": "501",
+"name": "Carlos Saavedra Lamas",
+"hub": 7,
+"act": "water"
+}
+]

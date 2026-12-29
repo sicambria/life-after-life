@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { glb } from './store.js'
+import { glb, likeness } from './store.js'
 import { finishNow } from './ahead.js'
 
 // People for every scene. Bodies, faces and motion: Microsoft Rocketbox (MIT), see
@@ -122,6 +122,254 @@ export async function loadCast(faces) {
     if (/Child/.test(face)) youthen(scene, grown.has(face) ? 0.3 : 1)
     ready.set(face, scene)
   }))
+}
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+/** The same cloth on another body: `girth` in metres round the waist, `slim` how much narrower the shoulders are, `cloth`
+ *  what the weave is multiplied by, `trim` the colour of a woven border and `sash` of a band round the waist, `legs` what trousers are
+ *  dyed, however dark they were, `plain` a garment from before buttons: no placket, no standing collar. Hands, and with
+ *  `bare` arms or legs, take the colour of the face. */
+function dress(mesh, { girth = 0, slim = 0, plain, cloth, trim, sash, legs, tone, bare = '', wears }) {
+  const g = (mesh.geometry = mesh.geometry.clone()),
+    { position, skinIndex, skinWeight } = g.attributes,
+    out = mesh.skeleton.bones[0].matrixWorld.clone().multiply(mesh.skeleton.boneInverses[0]).multiply(mesh.bindMatrix),
+    back = out.clone().invert(),
+    p = V(),
+    flesh = new Float32Array(position.count),
+    place = new Float32Array(position.count * 3),
+    pos = new T.BufferAttribute(new Float32Array(position.count * 3), 3),
+    names = mesh.skeleton.bones.map((b) => b.name),
+    shown = new RegExp('Hand|Finger' + (bare.includes('arms') ? '|Forearm|ForeTwist' : '') + (bare.includes('legs') ? '|Calf|Foot|Toe' : '')),
+    limb = /Clavicle|UpperArm|UpArm|Fore|Hand|Finger/
+  for (let i = 0; i < position.count; i++) {
+    let hand = 0, arm = 0
+    for (let j = 0; j < 4; j++) {
+      const w = skinWeight.getComponent(i, j), n = names[skinIndex.getComponent(i, j)]
+      if (w && shown.test(n)) hand += w
+      if (w && limb.test(n)) arm += w
+    }
+    flesh[i] = T.MathUtils.smoothstep(hand, 0.7, 0.95)
+    p.fromBufferAttribute(position, i).applyMatrix4(out)
+    place.set([p.y, p.z > 0 ? p.x : p.x < 0 ? -9 : 9, arm], i * 3)
+    if (slim) p.x -= Math.sign(p.x) * min(Math.abs(p.x), 0.2) * slim * T.MathUtils.smoothstep(p.y, 0.9, 1.3) * (1 - T.MathUtils.smoothstep(p.y, 1.46, 1.52))
+    if (plain && p.y > 1.47) {
+      // The standing collar lies down, and its edge rests on the neck.
+      const k = T.MathUtils.smoothstep(p.y, 1.47, 1.51) * (1 - min(1, arm * 1.6))
+      p.x *= 1 - 0.3 * k
+      p.z = -0.02 + (p.z + 0.02) * (1 - 0.3 * k)
+      p.y -= (p.y - 1.47) * 0.6 * k
+    }
+    if (girth) {
+      const h = p.y, k = girth * (1 - min(1, arm * 1.6)) * T.MathUtils.smoothstep(h, 0.72, 1.02) * (1 - 0.72 * T.MathUtils.smoothstep(h, 1.12, 1.42)) * (1 - T.MathUtils.smoothstep(h, 1.4, 1.5)),
+        r = Math.hypot(p.x, p.z - 0.01) || 1, front = 0.55 + 0.75 * max(0, (p.z - 0.01) / r)
+      p.x += (p.x / r) * k * 0.6
+      p.z += ((p.z - 0.01) / r) * k * front
+    }
+    pos.setXYZ(i, ...p.applyMatrix4(back).toArray())
+  }
+  g.setAttribute('position', pos)
+  g.setAttribute('flesh', new T.BufferAttribute(flesh, 1))
+  g.setAttribute('place', new T.BufferAttribute(place, 3))
+  g.computeBoundingSphere()
+  mesh.material = mesh.material.clone()
+  mesh.material.userData.dress = { cloth: cloth ?? '#ffffff', trim, sash, legs, tone, plain: !!plain, white: /Business/.test(wears ?? '') } // plain values: a material's copy keeps nothing else
+}
+/** The cloth that hung from a head, from the shoulders down: a shawl, a mantle or a cape. */
+function drape(mesh, { shawl: colour, slim = 0 }) {
+  const g = (mesh.geometry = mesh.geometry.clone()), { position } = g.attributes, kept = [], p = V(),
+    out = mesh.skeleton.bones[0].matrixWorld.clone().multiply(mesh.skeleton.boneInverses[0]).multiply(mesh.bindMatrix),
+    high = Array.from({ length: position.count }, (_, i) => p.fromBufferAttribute(position, i).applyMatrix4(out).y)
+  const pos = new T.BufferAttribute(new Float32Array(position.count * 3), 3), back = out.clone().invert()
+  for (let i = 0; i < position.count; i++) {
+    // What went up over the head is gathered round the neck instead, so that the shawl has an edge of its own.
+    p.fromBufferAttribute(position, i).applyMatrix4(out)
+    const r = Math.hypot(p.x, p.z + 0.02) || 1, ring = p.z < -0.02 ? 0.064 + 0.024 * Math.abs(p.x) / r : 0.088, k = T.MathUtils.smoothstep(p.y, 1.5, 1.56)
+    if (slim) p.x -= Math.sign(p.x) * min(Math.abs(p.x), 0.2) * slim * T.MathUtils.smoothstep(p.y, 0.9, 1.3) * (1 - T.MathUtils.smoothstep(p.y, 1.46, 1.52))
+    if (k) (p.x *= ease(1, ring / r, k)), (p.z = -0.02 + (p.z + 0.02) * ease(1, ring / r, k)), (p.y = min(p.y, ease(1.5, p.z < -0.02 ? 1.565 : 1.525, k)))
+    pos.setXYZ(i, ...p.applyMatrix4(back).toArray())
+  }
+  g.setAttribute('position', pos)
+  for (let i = 0; i < g.index.count; i += 3) {
+    const f = [0, 1, 2].map((j) => g.index.getX(i + j))
+    if (Math.min(...f.map((k) => high[k])) < 1.57) kept.push(...f)
+  }
+  g.setIndex(kept)
+  g.computeVertexNormals()
+  // Where it is gathered so tightly that a fold has no width, it has no direction either, and would be drawn as a black speck.
+  const n = g.attributes.normal
+  for (let i = 0; i < n.count; i++) if (!(p.fromBufferAttribute(n, i).length() > 0.5)) n.setXYZ(i, ...p.set(0, 1, 0).transformDirection(back).toArray())
+  mesh.material = mesh.material.clone()
+  mesh.material.name = 'shawl_body'
+  mesh.material.map = null
+  mesh.material.color.set(colour)
+  mesh.material.side = T.DoubleSide
+}
+/** A rim with corners. */
+function frame(w, bar) {
+  const at = Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * 2 * PI, c = cos(a), d = sin(a); return V(Math.sign(c) * Math.abs(c) ** 0.55 * w, Math.sign(d) * Math.abs(d) ** 0.55 * w, 0) })
+  return new T.TubeGeometry(new T.CatmullRomCurve3(at, true), 64, bar, 7, true)
+}
+/** Glasses and hats, made to this face's own measures and carried by the head. */
+function outfit(face, head) {
+  const g = new T.Group(), [r, l] = face.eyes.map((e) => V(...e)).sort((a, b) => a.x - b.x),
+    add = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o }
+  if (face.glasses) {
+    const thick = face.glasses === 'thick', metal = new T.MeshStandardMaterial(thick ? { color: 0x1d130d, roughness: 0.35 } : { color: face.glasses === 'thin' ? 0x5b4a35 : 0x4b4b4e, metalness: 0.8, roughness: 0.35 }),
+      lens = new T.MeshPhysicalMaterial({ name: 'lens', color: 0xffffff, transparent: true, opacity: 0.09, roughness: 0.04, depthWrite: false }),
+      wide = face.glasses === 'round' ? 0.0205 : thick ? 0.026 : 0.0245, high = face.glasses === 'round' ? 1 : 0.78, z = max(r.z, l.z) + 0.014, y = (r.y + l.y) / 2 - 0.002, bar = thick ? 0.0019 : 0.0009
+    for (const e of face.glasses === 'monocle' ? [r] : [r, l]) {
+      add(thick ? frame(wide, bar) : new T.TorusGeometry(wide, bar, 8, 36), metal, e.x, y, z).scale.y = high
+      add(new T.CircleGeometry(wide, 28), lens, e.x, y, z).scale.y = high
+      if (face.glasses === 'monocle') continue
+      const side = Math.sign(e.x), from = V(e.x + side * wide, y + 0.004, z), to = V(side * (face.wide / 2 + 0.006), y + 0.004, z - 0.03), ear = V(side * (face.wide / 2 + 0.004), y, z - 0.105)
+      add(new T.TubeGeometry(new T.CatmullRomCurve3([from, to, ear]), 14, bar, 6), metal)
+    }
+    if (face.glasses !== 'monocle') add(new T.TubeGeometry(new T.CatmullRomCurve3([V(r.x + wide, y + 0.003, z), V(0, y + 0.008, z + 0.003), V(l.x - wide, y + 0.003, z)]), 10, bar, 6), metal)
+  }
+  if (face.hair3) {
+    // The library's own locks (tools/faces.py), at this head's measures and in this person's colour.
+    const h = face.hair3, at = new Int16Array(bytes(face.locks).buffer), uv = new Int16Array(bytes(h.uv).buffer), n = new Int8Array(bytes(h.normal).buffer),
+      color = new T.Color(face.lock).multiplyScalar(1.7), common = { map: h.map, color, roughness: 1, specularIntensity: 0.2, side: T.DoubleSide }
+    for (const part of ['shell', 'index']) {
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.BufferAttribute(Float32Array.from(at, (v, i) => v / 1e5 + (i % 3 === 1 ? face.mid : 0)), 3))
+      geo.setAttribute('uv', new T.BufferAttribute(Float32Array.from(uv, (v) => v / 16384), 2))
+      geo.setIndex(new T.BufferAttribute(new Uint16Array(bytes(h[part]).buffer), 1))
+      geo.computeVertexNormals()
+      geo.userData.round = V(0, face.mid + 0.03, -0.01) // the middle of the skull, in metres as here
+      // The round of the hair is cut into pieces on its sheet: both sides of a cut share one direction.
+      if (part === 'shell') for (let i = 0; i < n.length; i++) geo.attributes.normal.array[i] = n[i] / 127
+      add(geo, new T.MeshPhysicalMaterial(part === 'shell' ? { ...common, name: 'locks_shell', alphaTest: 0.5 } : { ...common, name: 'locks_opacity', transparent: true }))
+    }
+  }
+  if (!g.children.length) return
+  g.applyMatrix4(head.from)
+  g.userData.outfit = true
+  head.to.add(g)
+}
+/** Added to whatever else is done to a body's material. */
+function dyed(m) {
+  const { cloth, trim, sash, legs, tone, plain, white } = m.userData.dress, before = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? ''
+  m.onBeforeCompile = (s, r) => {
+    before?.call(m, s, r)
+    Object.assign(s.uniforms, { clothDye: { value: Array.isArray(cloth) ? new T.Color(...cloth) : new T.Color(cloth) }, whites: { value: white ? 1 : 0 }, plainly: { value: plain ? 1 : 0 }, fleshTone: { value: new T.Vector3(...tone) }, trimDye: { value: new T.Vector4(...new T.Color(trim ?? 0).toArray(), trim ? 1 : 0) }, sashDye: { value: new T.Vector4(...new T.Color(sash ?? 0).toArray(), sash ? 1 : 0) }, legsDye: { value: new T.Vector4(...new T.Color(legs ?? 0).toArray(), legs ? 1 : 0) } })
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float flesh;attribute vec3 place;varying float vFlesh;varying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlesh=flesh;vPlace=place;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 clothDye,fleshTone;uniform vec4 trimDye,sashDye,legsDye;uniform float whites,plainly;varying float vFlesh;varying vec3 vPlace;\nfloat strip(float x,float a,float b){return smoothstep(a-.002,a+.002,x)*(1.-smoothstep(b-.002,b+.002,x));}').replace('#include <map_fragment>', `#include <map_fragment>
+  // Where buttons were sewn, only the weave is left.
+  float sewn=plainly*(1.-smoothstep(.035,.055,abs(vPlace.y)))*step(.6,vPlace.x)*(1.-smoothstep(.3,.6,vPlace.z));
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*texture2D(map,vMapUv,6.).rgb*(.94+.06*sin(vPlace.x*2600.)),sewn);
+ {float light=smoothstep(.22,.45,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));diffuseColor.rgb*=mix(mix(clothDye,vec3(1.),light*whites),fleshTone,vFlesh);
+  {float l=dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,legsDye.rgb*min(1.,.62+l*3.2),strip(vPlace.x,.1,.985)*(1.-smoothstep(.3,.6,vPlace.z))*legsDye.a*(1.-vFlesh));}
+  // A woven border at the hem and down the front, with a small figure in it, and a folded band at the waist.
+  float y=vPlace.x,x=abs(vPlace.y),body=1.-smoothstep(.3,.6,vPlace.z),weave=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+  float hem=strip(y,.115,.165)+strip(y,.18,.187)+strip(y,.093,.1),front=(strip(x,-.1,.016)+strip(x,.022,.026))*step(.19,y)*step(y,1.5);
+  float knot=.72+.5*step(.0,sin(y*190.)*cos(x*190.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,trimDye.rgb*knot*mix(.55,1.1,weave),clamp(hem+front,0.,1.)*body*trimDye.a*(1.-vFlesh));
+  float fold=.72+.28*sin(y*330.+vPlace.y*22.);
+  diffuseColor.rgb=mix(diffuseColor.rgb,sashDye.rgb*fold,strip(y,1.0,1.075)*body*sashDye.a*(1.-vFlesh));}`).replace('#include <normal_fragment_maps>', 'vec3 worn=normal;\n#include <normal_fragment_maps>\n normal=normalize(mix(normal,worn,sewn));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.92,sewn);')
+  }
+  m.customProgramCacheKey = () => key + 'dyed'
+}
+/** Someone with a face of their own (tools/faces.py), made for the published body it names. Returns the name `figure` knows them by.
+ *  `retire` frees what is only theirs, once nobody wears it. */
+export async function loadPerson(id) {
+  const key = 'person/' + id
+  if (ready.has(key)) return key
+  const face = await likeness(id)
+  const cloth = face.wears ?? face.base
+  await loadCast([cloth, face.base])
+  if (ready.has(key)) return key
+  const scene = clone(ready.get(cloth)),
+    move = new Int16Array(bytes(face.move).buffer)
+  scene.updateMatrixWorld(true)
+  if (cloth !== face.base) {
+    // One head on another's shoulders: all of these bodies share one set of bones, each with its own measures.
+    const bones = {}, old = []
+    scene.traverse((o) => (o.isBone && (bones[o.name] = o), o.isMesh && !/(body|stetoskop)$/.test(o.material.name) && !(face.shawl && o.material.name.endsWith('keffiyeh')) && old.push(o)))
+    const home = old.find((o) => o.material.name.endsWith('head')).parent
+    old.forEach((o) => o.removeFromParent())
+    ready.get(face.base).updateMatrixWorld(true)
+    // Eyes, lids, brows and jaw stay where this head has them; another body's would roll the eyes and pull the face.
+    let own
+    ready.get(face.base).traverse((o) => o.isBone && /Head$/.test(o.name) && (own ??= o))
+    own.traverse((o) => o !== own && bones[o.name] && (bones[o.name].position.copy(o.position), bones[o.name].quaternion.copy(o.quaternion), bones[o.name].scale.copy(o.scale)))
+    ready.get(face.base).traverse((o) => {
+      if (!o.isSkinnedMesh || o.material.name.endsWith('body')) return
+      const head = o.clone()
+      home.add(head)
+      head.bind(new T.Skeleton(o.skeleton.bones.map((b) => bones[b.name]), o.skeleton.boneInverses), o.bindMatrix)
+      head.userData.from = o
+    })
+    scene.updateMatrixWorld(true)
+  }
+  const name = face.base + '#' + id
+  if (face.curly) curly.add(name)
+  scene.traverse((o) => {
+    if (o.isMesh && /opacity|glasses/.test(o.material.name) && !face.cards) return void ((o.visible = false), delete o.userData.from)
+    if (o.isSkinnedMesh && o.material.name.endsWith('body')) return void dress(o, face)
+    if (o.isSkinnedMesh && o.material.name.endsWith('keffiyeh')) return void drape(o, face)
+    if (o.isMesh && o.material.name.endsWith('opacity') && typeof face.cards === 'string') (o.material = o.material.clone()).color.set(face.cards)
+    if (!o.isSkinnedMesh || !o.material.name.endsWith('head')) return
+    const old = o.geometry.attributes.position,
+      pos = new T.BufferAttribute(new Float32Array(old.count * 3), 3),
+      was0 = o.userData.from ?? o,
+      out = was0.skeleton.bones[0].matrixWorld.clone().multiply(was0.skeleton.boneInverses[0]).multiply(was0.bindMatrix),
+      back = out.clone().invert(),
+      p = V(),
+      seams = new Map()
+    o.geometry = o.geometry.clone()
+    for (let i = 0; i < old.count; i++) {
+      p.fromBufferAttribute(old, i).applyMatrix4(out)
+      const place = p.toArray().map((v) => Math.round(v * 1e5)).join()
+      seams.set(place, [...(seams.get(place) ?? []), i])
+      p.x += move[i * 3] / 1e5
+      p.y += move[i * 3 + 1] / 1e5
+      p.z += move[i * 3 + 2] / 1e5
+      pos.setXYZ(i, ...p.applyMatrix4(back).toArray())
+    }
+    o.geometry.setAttribute('position', pos)
+    // Where the sheet is cut the surface is not: both sides of a seam share one direction.
+    o.geometry.deleteAttribute('normal')
+    o.geometry.computeVertexNormals()
+    const n = o.geometry.attributes.normal
+    for (const same of seams.values()) {
+      if (same.length < 2) continue
+      p.set(0, 0, 0)
+      for (const i of same) p.add(V().fromBufferAttribute(n, i))
+      p.normalize()
+      for (const i of same) n.setXYZ(i, ...p.toArray())
+    }
+    o.geometry.computeBoundingBox()
+    o.geometry.computeBoundingSphere()
+    delete o.userData.from
+    const was = o.material.map
+    o.material = o.material.clone()
+    o.material.map = face.skin
+    face.skin.channel = was.channel
+    face.skin.wrapS = was.wrapS
+    face.skin.wrapT = was.wrapT
+    face.skin.userData.face = key
+    face.skin.userData.hair = bytes(face.hair)
+  })
+  let own = null, rest = null
+  scene.traverse((o) => o.isBone && /Head$/.test(o.name) && (own ??= o))
+  ready.get(face.base).updateMatrixWorld(true)
+  ready.get(face.base).traverse((o) => o.isBone && /Head$/.test(o.name) && (rest ??= o))
+  outfit(face, { to: own, from: rest.matrixWorld.clone().invert() })
+  scene.userData.name = name
+  scene.userData.face = face
+  ready.set(key, scene)
+  return key
+}
+export function retire(key) {
+  const scene = ready.get(key)
+  if (!key.startsWith('person/') || !scene) return
+  scene.traverse((o) => o.isSkinnedMesh && o.material.name.endsWith('head') && (o.geometry.dispose(), scalps.get(o.material.map)?.map.dispose(), scalps.delete(o.material.map), o.material.map.dispose(), o.material.dispose()))
+  scene.traverse((o) => {
+    if (!o.isMesh) return
+    if (o.material.userData.dress || o.material.name === 'shawl_body') o.geometry.dispose(), o.material.dispose()
+    for (let q = o; q; q = q.parent) if (q.userData.outfit) return void (o.geometry.dispose(), o.material.dispose())
+  })
+  ready.delete(key)
 }
 /** His jacket was painted with a shaking hand: the stripes along the sleeves waver, and end in a hook. They are laid again,
  *  even and straight, over the same cloth with the same folds. */
@@ -430,6 +678,15 @@ const deep = new Set(['Male_Adult_12', 'Business_Female_01'])
 const scalps = new Map()
 function scalp(texture) {
   if (scalps.has(texture)) return scalps.get(texture)
+  if (texture.userData.hair) {
+    // Someone with a face of their own brings the map along: it was read from the portrait's outline.
+    const data = texture.userData.hair, map = new T.DataTexture(data, 128, 128, T.RedFormat)
+    map.minFilter = map.magFilter = T.LinearFilter
+    map.needsUpdate = true
+    const made = { map, data, n: 128 }
+    scalps.set(texture, made)
+    return made
+  }
   const n = 128,
     c = Object.assign(document.createElement('canvas'), { width: n, height: n }),
     g = c.getContext('2d', { willReadFrequently: true })
@@ -799,6 +1056,7 @@ function groom(m, texture, box, { id, shell = 0, spirit = false, evening = false
  diffuseColor.a*=smoothstep(.86,1.,hair)*mix(smoothstep(.42+min(.22,shell*48.),.62+min(.22,shell*48.),tuft(lie+shell*9.,95.,fine*.86)),
   // From there on it is only softness, and none at the very edge, where three thin layers would draw three outlines.
   max(.1,.4-shell*60.)*smoothstep(.12,.6,abs(dot(normalize(vNormal),normalize(vViewPosition)))),smoothstep(4.,9.,fine*.86))*.85;
+ diffuseColor.a*=smoothstep(.04,.5,abs(dot(normalize(vNormal),normalize(vViewPosition))));
  if(OVER>0)diffuseColor.a*=1.-smoothstep(.2,.55,abs(dot(normalize(vNormal),normalize(vViewPosition))));
  if(diffuseColor.a<.02)discard;
 #endif`,
@@ -1019,14 +1277,17 @@ function nearby(mesh, around) {
   only.matrixWorld.copy(mesh.matrixWorld)
   return only
 }
-export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', tint, silver = 0, years = 0, dye, height, spirit = false, evening = false, floor = 0, turns = false, manner = {} } = {}) {
-  const id = ready.has(face) ? face : faceFor(skin, style),
-    source = ready.get(id) ?? ready.values().next().value,
+export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', tint, silver = 0, years = 0, dye, height, shine = 0, spirit = false, evening = false, floor = 0, turns = false, manner = {} } = {}) {
+  const own = ready.has(face) ? face : faceFor(skin, style),
+    source = ready.get(own) ?? ready.values().next().value,
+    id = source.userData.name ?? own,
+    mine = source.userData.face,
     set = clips[sexOf(id)] ?? Object.values(clips)[0]
   const root = new T.Group(),
     body = new T.Group(),
     model = clone(source)
   root.userData.person = true
+  height ??= mine?.height
   root.userData.shared = true // the mesh belongs to everyone with this face; a place that closes must not free it
   root.add(body)
   body.add(model)
@@ -1051,12 +1312,25 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
       m.alphaTest = 0.02
       m.depthWrite = false
       o.renderOrder = 2
-      if (!spirit) lock(m, roundOf(model), calm, id)
+      if (!spirit) lock(m, o.geometry.userData.round ?? roundOf(model), calm, id)
       // The head itself casts. The cards would lay their own straight edges, as hard patches, over the hair and the brow.
       o.castShadow = false
       o.userData.card = true
     } else if (tint && kind !== 'glasses') m.color.set(tint)
     if (kind === 'body' && !spirit) resting(m, calm)
+    if (!spirit && m.name.startsWith('locks')) {
+      // Hair is lit like the face under it. White hair in shade would otherwise take the blue of the sky.
+      const before = m.onBeforeCompile, key = m.name + m.customProgramCacheKey()
+      m.onBeforeCompile = (s) => {
+        before.call(m, s)
+        s.uniforms.calm = calm
+        if (!s.fragmentShader.includes('uniform float calm;')) s.fragmentShader = 'uniform float calm;\n' + s.fragmentShader
+        s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FILL)
+          .replace('#include <opaque_fragment>', 'const vec3 grey=vec3(.3,.59,.11);outgoingLight=mix(outgoingLight,diffuseColor.rgb*dot(outgoingLight,grey)/max(dot(diffuseColor.rgb,grey),.004),.8)*vec3(1.2,1.08,.94);\n#include <opaque_fragment>')
+      }
+      m.customProgramCacheKey = () => key
+    }
+    if (m.userData.dress) dyed(m)
     if ((silver || years || dye) && m.map && (kind === 'head' || kind === 'opacity')) {
       m.map = ageTexture(m.map, kind, silver, years, dye)
       worn.set(m.map, (worn.get(m.map) ?? 0) + 1)
@@ -1161,7 +1435,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     }
   }
   let aura, ground
-  if (spirit) {
+  if (spirit || shine) {
     aura = new T.Sprite(new T.SpriteMaterial({ map: halo(), transparent: true, blending: T.AdditiveBlending, depthWrite: false }))
     // It glows behind the person: halfway through the body it would lie as a veil over the face and one leg.
     aura.material.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position=projectionMatrix*mvPosition;vec4 behind=projectionMatrix*(mvPosition-vec4(0.,0.,.7,0.));gl_Position.z=behind.z/behind.w*gl_Position.w;'))
@@ -1482,7 +1756,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
   const soles = { L: V(), R: V() }
   function risen(dt, far) {
     if (!chair) {
-      if (!(sitting() && seat && far > 0.75 && far < 2.6) || !(state.rises ?? (manner.rise === 'meet' && (state.speech || far <= 1.9)))) return
+      if (!(sitting() && seat) || !(state.away || (far > 0.75 && far < 2.6 && (state.rises ?? (manner.rise === 'meet' && (state.speech || far <= 1.9)))))) return
       root.updateMatrixWorld(true)
       chair = { seat, at: body.position.clone(), up: 0, pose: state.pose }
       let z = 0
@@ -1498,7 +1772,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
       else play('up', upper('idle'), 1.5, state.phase)
     }
     // Whoever stood up to greet someone sits down again once they have gone their way.
-    if (chair.wanted && chair.up === 1 && (state.rises === false || (far > 3.1 && !state.speech))) (chair.wanted = false), (state.rises = manner.rise ? null : false)
+    if (chair.wanted && chair.up === 1 && !state.away && (state.rises === false || (far > 3.1 && !state.speech))) (chair.wanted = false), (state.rises = manner.rise ? null : false)
     if (!chair.wanted && !chair.down && chair.up === 1 && Math.abs(body.rotation.y) < 0.09) {
       chair.down = true
       state.turning = false
@@ -1511,7 +1785,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
       back = chair.back * T.MathUtils.smoothstep(u, 0, 0.4)
     for (const [o, home] of chair.back ? moved : []) o.position.copy(home).addScaledVector(ahead2.set(0, 0, 1).transformDirection(root.matrixWorld), -back * root.scale.y)
     const go = chair.back ? T.MathUtils.smoothstep(u, 0.3, 0.9) : T.MathUtils.smoothstep(u, 0, 0.82)
-    body.position.set(chair.at.x * (1 - u), chair.at.y * (1 - (chair.back ? T.MathUtils.smoothstep(u, 0.34, 0.9) : T.MathUtils.smoothstep(u, 0.1, 0.8))), ease(chair.at.z - back, chair.out, go))
+    body.position.set(chair.at.x * (1 - u), chair.at.y * (1 - (chair.back ? T.MathUtils.smoothstep(u, 0.34, 0.9) : T.MathUtils.smoothstep(u, 0.1, 0.8))), chair.free ? 0 : ease(chair.at.z - back, chair.out, go))
     if (chair.down && u === 0) {
       state.pose = chair.pose
       seat = chair.seat
@@ -1908,6 +2182,8 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     if (!state.still) {
       speakOn()
       blend(dt)
+      // Feet keep to the ground: whoever goes slower takes slower steps.
+      for (const l of [...layers.low, ...layers.up]) l.action.timeScale = state.walking && /walk/.test(l.clip.name) ? state.pace : 1
       mixer.update(dt * (state.pose === 'lie' ? 0.6 : 1))
     }
     keep()
@@ -2093,7 +2369,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     state.blink -= dt
     if (state.blink < -0.16) state.blink = 2.2 + 2.6 * (0.5 + 0.5 * sin(t * 12.9898))
     // Awake, the lids rest a little over the eye, and a little more while someone speaks: a kind look, not a stare.
-    state.ease = ease(state.ease ?? 0.08, (state.speech ? 0.17 : 0.08) + (evening ? 0.07 : 0) + felt.lids + 0.3 * felt.away, k * 0.8)
+    state.ease = ease(state.ease ?? 0.08, (state.speech ? 0.17 : 0.08) + (evening ? 0.07 : 0) + (mine?.lids ?? 0) + felt.lids + 0.3 * felt.away, k * 0.8)
     const lid = state.lids > 0.5 ? 1 : state.blink >= 0 ? state.ease : max(state.ease, sin(clamp(-state.blink / 0.16, 0, 1) * PI))
     shape('AK_09_EyeBlinkLeft', lid)
     shape('AK_10_EyeBlinkRight', lid)
@@ -2113,7 +2389,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
       shape('AK_17_EyeLookUpLeft', max(0, -y))
       shape('AK_18_EyeLookUpRight', max(0, -y))
     }
-    const smile = state.smile + felt.smile
+    const smile = state.smile + felt.smile * (1 - (state.grave = ease(state.grave ?? 0, state.sober ?? 0, k))) - 0.25 * state.grave // no warmth is put on for grave words
     for (const [v, ...names] of [
       [smile * 0.55 + felt.skew * 0.5, 'AK_44_MouthSmileLeft'],
       [smile * 0.5, 'AK_45_MouthSmileRight'],
@@ -2155,7 +2431,7 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     }
     settle2()
     if (state.grips) grip()
-    if (aura) aura.material.opacity = 0.75 + 0.12 * sin(t * 1.1)
+    if (aura) aura.material.opacity = (0.75 + 0.12 * sin(t * 1.1)) * (shine || 1) * (state.shown ?? 1)
   }
   const api = {
     root,
@@ -2175,6 +2451,12 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     hands(kind, side = 0) {
       if ((state.open?.kind ?? '') !== kind) state.open = kind ? { kind, R: { kind: kind === 'before' ? 'over' : kind, side: 'R' }, L: kind === 'clasp' || kind === 'before' ? { kind, side: 'L' } : null } : null
       state.lean = side
+    },
+    /** A hand laid on `place` and kept there while someone is busy with it; nothing lets go. */
+    tend(place) {
+      state.near2 = place ? { kind: 'hold', side: 'R', place: place.clone() } : null
+      state.gesture = place ? 'reach' : 'rest'
+      return api
     },
     gesture(name, place) {
       state.gesture = name
@@ -2203,7 +2485,21 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
       state.gesture = 'talk'
       return api
     },
-    walk(on) {
+    /** `pace`: how fast, where 1 is the 1.18 metres a second the clip was walked at. */
+    /** Up from the seat to go somewhere, and not only to greet someone. `false`: they are back, and sit down again. */
+    leave(on = true) {
+      state.away = on
+      if (!on && chair) (chair.free = turns = false), (body.rotation.y = 0)
+      return api
+    },
+    /** Once risen, they stand on their own feet: how far before the seat that is. Until then 0. */
+    free() {
+      if (chair?.up !== 1 || !state.away) return 0
+      chair.free = turns = true
+      return chair.out * root.scale.y
+    },
+    walk(on, pace = 1) {
+      state.pace = pace
       if (on !== state.walking) {
         play('low', legs[on ? 'walk' : BASE[state.pose]], 0.35)
         if (on || !state.ways) play('up', upper(on ? 'walk' : 'idle'), 0.35)
@@ -2224,6 +2520,11 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     },
     smile(v = 1) {
       state.smile = v
+      return api
+    },
+    /** What is said now is grave: the voice's usual half smile stays away. */
+    sober(v = 1) {
+      state.sober = v
       return api
     },
     worry(v = 1) {
@@ -2268,8 +2569,10 @@ export function figure({ afloat = false, face, skin = 'Honey', style = 'Short', 
     },
     fade(opacity) {
       state.faded = opacity < 1
+      state.shown = opacity
       model.traverse((m) => {
         if (!m.isMesh) return
+        if (m.material.name === 'lens') return void (m.material.opacity = 0.09 * opacity) // glass stays glass
         m.material.transparent = opacity < 1 || m.material.name.endsWith('opacity')
         m.material.opacity = opacity
         m.castShadow = opacity >= 0.6 && !m.userData.fluff && !m.userData.card

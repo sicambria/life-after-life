@@ -631,7 +631,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     }
     shelf('Coaching and dialogue',conversations,join)
     shelf('Community circles',circles,join)
-    button(shelf('Quick rehearsals',exercises,exercise),'Lives of care',browse,true)
+    button(shelf('Quick rehearsals',exercises,exercise),'People of the valley',browse,true)
   }
   function exercise(row) {
     const [title, scene, body, a, responseA, b, responseB, transfer] = row

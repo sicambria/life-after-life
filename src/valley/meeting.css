@@ -1,0 +1,51 @@
+#meeting {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5%;
+  transform: translateX(-50%);
+  width: min(760px, 94vw);
+  max-height: 48dvh;
+  overflow: auto;
+  padding: 10px 22px 8px;
+  border-radius: 20px 6px;
+  border: 1px solid #e3bd7040;
+  background: linear-gradient(#0d1f29d9, #0b1922f2);
+  pointer-events: auto;
+  text-shadow: none;
+  text-align: center;
+}
+#meeting[hidden] { display: none }
+#meeting header { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px }
+#meeting strong { font: 24px/1.2 Georgia, serif; color: #f2d79b }
+#hud #meeting small { display: inline; font: 400 12px/1.4 system-ui; letter-spacing: 0; color: #cfdad6; text-transform: none }
+#meeting .said { font: italic 14px/1.4 Georgia, serif; color: #a9c3bd; margin-top: 4px }
+#meeting .said:empty { display: none }
+#meeting .line { font: 20px/1.45 Georgia, serif; text-wrap: balance; margin: 4px 0 10px; animation: meeting-line 0.7s ease-out both }
+#meeting .replies { display: flex; flex-direction: column; gap: 5px; align-items: center }
+#meeting .replies button { min-height: 32px; max-width: 100%; margin: 0; padding: 3px 14px; font: italic 17px/1.35 Georgia, serif; color: #d5e3de; background: none; border-color: transparent; border-radius: 16px 5px; text-wrap: pretty }
+#meeting .replies button:hover, #meeting .replies button:focus-visible { color: #fff; border-color: #a9c3bd80; background: #ffffff14 }
+/* The keys 1 to 3 still answer; the guide says so. Here the words stand alone, as something one might say. */
+#meeting kbd { display: none }
+#meeting footer { position: static; display: flex; justify-content: center; gap: 8px; margin-top: 5px }
+#meeting footer button { font-size: 12px; min-height: 30px; padding: 3px 12px; margin: 0; background: none }
+@keyframes meeting-line { from { opacity: 0 } }
+.gentle #meeting .line { animation: none }
+body.meeting #prompt, body.meeting #help, body.meeting #direction, body.meeting #compass span { display: none }
+body.large #meeting .line { font-size: 25px }
+body.large #meeting .replies button { font-size: 19px }
+.hands #meeting .replies button { min-height: 44px }
+.hands #meeting { bottom: auto; top: 64px; max-height: 46dvh; padding: 12px 16px 8px }
+@media (max-width: 1100px) { body.meeting #compass { display: none } } /* it would lie over the words */
+@media (max-width: 560px) {
+  #meeting .line { font-size: 17px }
+  #meeting strong { font-size: 20px }
+}
+#panel[data-room='people'] article { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px }
+#panel[data-room='people'] article button { margin: 0; text-align: left; border-radius: 14px 5px; padding: 9px 14px; font-size: 16px }
+#panel[data-room='people'] article small { display: block; font: 400 12.5px/1.35 system-ui; letter-spacing: 0; color: inherit; opacity: 0.8; text-transform: none }
+#panel[data-room='people'] h3 { margin: 18px 0 7px }
+#panel[data-room='people'] section { padding: 4px 16px 12px; border: 1px solid #e3bd7040; border-radius: 14px 5px; margin: 10px 0 }
+#panel[data-room='people'] section p { margin: 8px 0 }
+/* Read aloud by a screen reader; the line itself is on the screen. */
+.announce { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (max-width: 480px) { #meeting { max-height: 58dvh; padding: 8px 12px 6px } }

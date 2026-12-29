@@ -1,9 +1,8 @@
-import { figure, loadCast } from '../shared/figure.js'
 import { reef } from '../meditate/reef.js'
 import { time } from '../light.js'
 import * as T from 'three'
 import { batch, ball, mat, scene } from '../base.js'
-import { hubs, onDeck, deck } from '../basins.js'
+import { onDeck } from '../basins.js'
 import { height } from '../land.js'
 
 export const wrap = (x) => x - 3600 * Math.floor((x + 1800) / 3600)
@@ -60,46 +59,6 @@ export function living() {
     tree(stands.get(tile), x, y, z, 5 + random() * 9, type)
   }
   for (const stand of stands.values()) stand.done()
-  // Two independent readers per island. Only the approaching pair needs a live rig.
-  const cast = [
-    ['Female_Adult_14', 'Female_Adult_11'],
-    ['Male_Adult_03', 'Female_Adult_01'],
-    ['Business_Female_02', 'Male_Adult_08'],
-    ['Female_Adult_07', 'Male_Adult_12'],
-    ['Male_Adult_02', 'Business_Female_03'],
-    ['Female_Adult_15', 'Male_Adult_10'],
-    ['Business_Male_06', 'Female_Adult_09'],
-    ['Male_Adult_05', 'Business_Female_01'],
-  ]
-  const readers = hubs.flatMap(h => cast[h.i].map((face, index) => {
-    const side = index ? 1 : -1
-    const x = h.x + side * 6, z = h.z + 40
-    let person, pending, greeted = false
-    return (p, t, dt) => {
-      const distance = Math.hypot(p.x - x, p.y - deck - 1.6, p.z - z)
-      if (!person && !pending && distance < 95) {
-        pending = loadCast([face]).then(() => {
-          person = figure({ face, floor: deck, turns: true, ...(face === 'Female_Adult_11' ? { silver: 1, years: 1.2 } : {}) })
-          person.root.userData.host = face
-          person.root.position.set(x, deck, z)
-          person.root.rotation.y = -side * 0.48
-          person.root.visible = false
-          person.hands(index ? 'clasp' : null, side * 0.4)
-          scene.add(person.root)
-        }).catch(error => console.warn('Reading circle', face, error))
-      }
-      if (!person) return
-      person.root.visible = distance < 80
-      if (distance > 5) greeted = false
-      if (distance > 25) return
-      if (distance < 3 && !greeted) {
-        greeted = true
-        person.nod(true)
-      }
-      person.smile(greeted ? 0.5 : 0.16)
-      person.update(t, p, dt)
-    }
-  }))
   let reefUpdate
   const school = new T.Group()
   scene.add(school)
@@ -153,7 +112,6 @@ export function living() {
   return {
     plant,
     update(p, t, dt) {
-      for (const reader of readers) reader(p, t, dt)
       if (!reefUpdate && p.y < 0) {
         reefUpdate = reef(scene, time, height, false)
         turtles()

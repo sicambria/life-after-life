@@ -143,6 +143,21 @@
    "sha256": "8adc1b60925a04242a46a7f6e09d8e2bd668312b2db8762390e6e8108388d9b7"
   },
   {
+   "file": "Female_Adult_06",
+   "bytes": 939596,
+   "sha256": "e5e0d50f708bc48c2b2df26714ba576ec4fefd01ecd706ff2118745d6d57058e"
+  },
+  {
+   "file": "Male_Adult_19",
+   "bytes": 938168,
+   "sha256": "ca67e5efcc4ac34dbd311ebddefbbf39fa921ebcf49dfa9d1727501e843b859c"
+  },
+  {
+   "file": "Medical_Male_01",
+   "bytes": 1131576,
+   "sha256": "821a1020be80597d34db7e01ff86f84e3db40d23a5f91429381a9efce6db6fec"
+  },
+  {
    "file": "anims-female",
    "bytes": 521496,
    "sha256": "464c14b3cdc98376efce6bd892655862217998be04f50dbe5fecfaaccfb19b15"
