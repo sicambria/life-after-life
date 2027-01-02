@@ -28,6 +28,7 @@ export const rooms = [],
 const shapes = {},
   m = {},
   archCache = new Map()
+export { m as materials }
 function arch(w, h) {
   const id = w + '-' + h
   if (!archCache.has(id)) {

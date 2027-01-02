@@ -69,6 +69,6 @@ export function sources({ dialog, open, text }, name, { sources: list, portrait 
   // The licences ask that whoever made the portrait is named, and that a change is said.
   const [url, by, licence, terms] = portrait, p = document.createElement('p')
   const link = (href, textContent) => Object.assign(document.createElement('a'), { href, textContent, target: '_blank', rel: 'noopener noreferrer' })
-  p.append(t('Face and hair shaped from this portrait') + ' · ', link(url, by || 'Wikimedia Commons'), ' · ', terms ? link(terms, licence) : licence)
+  p.append(t('Face and hair shaped from this portrait') + ' · ', link(url, by ? t(by) : 'Wikimedia Commons'), ' · ', terms ? link(terms, licence) : t(licence))
   dialog.append(p)
 }

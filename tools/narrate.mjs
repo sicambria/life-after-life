@@ -11,7 +11,11 @@ import { join, resolve } from 'node:path'
 import { presets, common, concepts, neutral } from '../src/life/presets.js'
 import { lines } from '../src/learn/dialogue.js'
 import { studies } from '../src/valley/inquiries.js'
+import { chairs } from '../src/life/turns.js'
 import { overtures } from '../src/life/overtures.js'
+import { spoken as afterwards } from '../src/life/after.js'
+import { captions } from '../src/opening.vite.js'
+import catalog from '../src/shared/messages.json' with { type: 'json' }
 
 const key = (text) => {
   let h = 2166136261
@@ -32,7 +36,12 @@ const cast = {
   narrator: ['peter_yearsley', 0.88],
   Lia: ['caro_davy', 0.95],
   Jo: ['bill_boerst', 0.92],
+  'Your mother': ['mary', 0.86],
+  Noor: ['eve', 0.92],
+  Teo: ['charles', 0.92],
+  'The newcomer': ['jane', 0.9],
   Mateo: ['javert', 1],
+  Ana: ['vera', 0.88], // heard once, from her son's chair (chair.js)
   Dana: ['eve', 0.92],
   Nurse: ['mary', 0.9],
   Ilse: ['fantine', 0.9],
@@ -41,16 +50,40 @@ const cast = {
   'Young nurse': ['azelma', 0.92],
   Colleague: ['stuart_bell', 0.98],
   'Mr Aldous': ['michael', 0.88],
-  'Ward sister': ['vera', 0.92],
+  'Senior nurse': ['vera', 0.92],
   Priya: ['eponine', 0.94],
   'Young man': ['george', 0.88],
   Karim: ['paul', 0.94],
   'Your brother': ['charles', 0.9],
   Marguerite: ['eponine', 0.92],
   'Your daughter': ['jane', 0.92],
+  'Someone young': ['azelma', 0.94],
+  'Someone looking too': ['anna', 0.94],
+  'Someone on the way out': ['michael', 0.9],
+  'Someone in the fog': ['paul', 0.88],
+  'Someone waiting': ['stuart_bell', 0.88],
+  'Someone who remembers': ['anna', 0.88],
+  'Someone who has not forgotten': ['michael', 0.88],
+  'Someone with a book': ['george', 0.88],
+  'Someone with one glove': ['mary', 0.9],
+  'Someone out of the fog': ['paul', 0.88],
+  'Someone arriving': ['fantine', 0.9],
+  'Your father': ['george', 0.86],
+  'The woman with the cake': ['fantine', 0.88],
+  Ellis: ['stuart_bell', 0.88],
+  'The man with the coat': ['javert', 0.92],
+  'Mrs Lindon': ['vera', 0.88],
+  'The guest': ['paul', 0.92],
+  Anton: ['michael', 0.92],
+  'Your husband': ['javert', 0.9],
+  Emil: ['george', 0.9],
+  'The bus driver': ['stuart_bell', 0.94],
+  Marek: ['paul', 0.98],
+  'Your neighbour': ['fantine', 0.94],
+  'The neighbour': ['mary', 0.94],
 }
 const spanish = { Lia: ['lola', 0.95], Jo: ['giovanni', 0.95] }
-const women = ['Dana', 'Nurse', 'Ilse', 'Mrs Okafor', 'Young nurse', 'Ward sister', 'Priya', 'Marguerite', 'Your daughter', 'Lia']
+const women = ['Your neighbour', 'The neighbour', 'Ana', 'Dana', 'Nurse', 'Ilse', 'Mrs Okafor', 'Young nurse', 'Senior nurse', 'Priya', 'Marguerite', 'Your daughter', 'Lia', 'Your mother', 'Noor', 'The newcomer', 'Someone young', 'Someone looking too', 'Someone arriving', 'Someone who remembers', 'Someone with one glove', 'The woman with the cake', 'Mrs Lindon']
 const children = ['Kofi', 'Lena', 'Boy', 'Girl next door']
 const jobs = new Map()
 // Portuguese, Chinese, Japanese and French dialogue ships caption-only until a voice passes audition: no clip is rendered for these languages.
@@ -83,7 +116,7 @@ for (const p of presets)
 for (const [k, v] of ((life = null), Object.entries(common))) for (const l of k === 'farewell' ? Object.values(v) : [v].flat()) add(k === 'farewell' ? 'Lia' : 'narrator', l)
 for (life of presets) {
   add('Lia', life.greet)
-  for (const l of [...life.leaving, life.beheld, life.far, life.gate, life.going, life.scenes.at(-1).passing.loved && life.unheard, life.second.act.text, life.second.leave.text]) add('narrator', l)
+  for (const l of [...life.leaving, life.beheld, life.far, life.gate, life.going, life.unheard, life.second.act.text, life.second.leave.text]) add('narrator', l)
   for (const way of [life.turn.act, life.turn.leave]) {
     add('narrator', way.text)
     add('narrator', way.later)
@@ -93,9 +126,13 @@ for (life of presets) {
 life = null
 for (const [, reply] of Object.values(concepts)) add('Lia', reply)
 add('Lia', 'I am Lia. I have been keeping this lamp. You may come through when you wish, or stay. I will not follow unless you signal.')
+for (const { pan, says, before, ...told } of Object.values(chairs)) put('Ana', pan), Object.values(told).flatMap((l) => (typeof l === 'string' ? [l] : Object.values(l))).forEach((l) => put('narrator', l))
+for (const [role, text] of afterwards(presets)) jobs.has(key(text)) || put(role, text)
 for (const story of Object.values(overtures)) for (const [text] of story) put('narrator', text)
 for (const [actor, ...said] of Object.values(lines)) said.forEach((text, i) => put(actor, text, ['en', 'es', 'hu', 'pt', 'zh', 'ja', 'fr'][i]))
 for (const [actor, text] of Object.values(studies)) put(actor, text)
+// The opening, in the three languages Lia speaks.
+for (const text of captions) put('Lia', text), put('Lia', catalog[text].es, 'es'), put('Lia', catalog[text].hu, 'hu')
 
 const PIPER = {
   en: (role) => (role === 'narrator' ? ['en_US-norman-medium', 1.14, 0.45] : [women.includes(role) || role === 'Lena' ? 'en_US-ljspeech-high' : 'en_US-norman-medium', 1.06, 0.3]),

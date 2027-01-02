@@ -306,6 +306,7 @@ const steel = () => std('steel', () => ({ color: 0xc9ccd0, metalness: 1, roughne
 const dullSteel = () => std('dullsteel', () => ({ color: 0xb4b8bb, metalness: 0.55, roughness: 0.95, roughnessMap: dulled(), bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.3, side: T.DoubleSide }))
 const brass = () => std('brass', () => ({ color: 0xd8b062, metalness: 1, roughness: 0.32, bumpMap: relief('scratch', 256, scratches, 2), bumpScale: 0.15, side: T.DoubleSide }))
 const matte = () => std('matte', { roughness: 0.85, side: T.DoubleSide })
+const gloss = () => std('gloss', { roughness: 0.38, side: T.DoubleSide })
 const plastic = () => std('plastic', () => ({ roughness: 0.42, bumpMap: relief('pebble', 256, speckle(12000, 8, 100, 160), 6), bumpScale: 0.12 }))
 const varnish = (key = 'varnish', tint = 0xffffff, u = 1, v = u) => once('mat:' + key, () => {
   const s = surface('oak', { u, v, tint, rough: 0.6, normal: 0.5 })
@@ -864,6 +865,16 @@ function paperThing({ id, label = '', text = '', worn = false }) {
       hand(c, 'Julia', W * 0.5, H * 0.6, H * 0.2, { ink: inks.violet, weight: 0.075, align: 'centre', slant: 0.24 })
       rule(c, W * 0.34, H * 0.7, W * 0.67, H * 0.69, 'rgba(90,58,120,.75)', 4)
     }, { base: '#e9e2ee', fat: 0.004 })
+    return k.done()
+  }
+  if (id === 'purple') {
+    // An address written in violet ink, by someone who enjoys her own handwriting.
+    const k = kit(0.2)
+    envelope(k, tag, 0.19, 0.13, (c, W, H) => {
+      stock(c, W, H, '#cdb8e0', 6, 0.8)
+      for (const [i, line] of ['For your birthday', 'not before the 9th', 'March'].entries()) hand(c, line, W * 0.3, H * (0.46 + i * 0.17), H * 0.13, { ink: inks.violet, weight: 0.075, slant: 0.24, seed: 4 + i })
+      c.fillStyle = '#7b4fa0', c.fillRect(W * 0.83, H * 0.08, W * 0.11, H * 0.22), c.fillStyle = '#efe6f5', c.fillRect(W * 0.845, H * 0.1, W * 0.08, H * 0.17)
+    }, { base: '#cdb8e0', fat: 0.005 })
     return k.done()
   }
   if (id === 'letter' && has(/stamped/i)) {
@@ -1962,8 +1973,8 @@ function cupThing({ id, label = '', text = '' }) {
   })
   k.put(speck, m.g)
   k.put(speck, loopHandle(R - 0.0029, H * 0.82, H * 0.34, 0.026, 0.0038, 0.0058), { hue: second ? 0xdccba8 : 0x0a72dc })
-  const broth = /broth/i.test(text)
-  k.put(liquid(), drink(second ? 0.0342 : m.inner - 0.0011, second ? 0.028 : 0.06, broth ? 0x96601a : 0x421804, broth ? 0xd09a3c : 0x9a5018))
+  const broth = /broth/i.test(text), clear = /cold that you laugh|smells of salt/.test(text) // spring water, sea spray
+  k.put(liquid(), drink(second ? 0.0342 : m.inner - 0.0011, second ? 0.028 : 0.06, clear ? 0x6fa3ad : broth ? 0x96601a : 0x421804, clear ? 0xbfdfe2 : broth ? 0xd09a3c : 0x9a5018))
   if (broth) {
     const r = seeded(9)
     for (let i = 0; i < 26; i++) {
@@ -2158,7 +2169,7 @@ function rumpled(w, d, ridges, { seed = 1, nx = 70, nz = 56, edge = 0.0016, roug
 }
 const hollows = (g, top) => tone(g, (x, y) => mix(0.62, 1.0, step(0, top, y)))
 
-function clothThing({ id }) {
+function clothThing({ id, label }) {
   if (id === 'towel') {
     const k = kit(0.3)
     const m = cloth('towel', 'linen', { map: weave('towel', '#ebe5d6', (c, w, h) => {
@@ -2253,7 +2264,35 @@ function clothThing({ id }) {
   if (id === 'slippers') return slippersThing()
   if (id === 'knit') return knitThing()
   const k = kit(0.3)
-  folded(k, cloth('plain cloth', 'linen', { map: weave('plain', '#d9c9a8'), u: 3 }), { seed: 5, crown: 0.005, slack: 0.006 })
+  if (/floor cloth/i.test(label ?? '') || /^Wipe/.test(label ?? '')) {
+    // A real floor cloth: thick, grey-blue, a waffle weave, two stripes at the hem and one corner that never lies flat.
+    folded(k, cloth('floorcloth', 'linen', { map: weave('floorcloth', '#8ba0a6', (c, w, h) => {
+      c.fillStyle = 'rgba(40,58,66,.30)'
+      for (let x = 0; x < w; x += 26) c.fillRect(x, 0, 7, h)
+      for (let y = 0; y < h; y += 26) c.fillRect(0, y, w, 7)
+      for (const y of [0.06, 0.1, 0.9, 0.94]) (c.fillStyle = 'rgba(168,60,52,.85)'), c.fillRect(0, y * h, w, 20)
+    }), u: 2, normal: 1.6 }), { w: 0.26, d: 0.19, layers: 3, thick: 0.0082, seed: 11, crown: 0.011, slack: 0.016, shift: 0.012 })
+    return k.done()
+  }
+  // Bed linen: a whole sheet, folded small enough to carry on both arms.
+  if (/^(Fold the linen|Turn the next bed down)$/.test(label ?? '')) return folded(k, cloth('bed linen', 'linen', { map: weave('bedlinen', '#f4efe3'), u: 5 }), { w: 0.44, d: 0.33, layers: 6, thick: 0.014, seed: 3, crown: 0.012, slack: 0.012, shift: 0.01 }), k.done()
+  // Wrung out and laid over somebody's two hands: thin, and lower at its edges.
+  if (label === 'Fill the basin') return folded(k, cloth('wet cloth', 'linen', { map: weave('wetcloth', '#dfe6e2'), u: 3 }), { w: 0.4, d: 0.2, layers: 2, thick: 0.006, seed: 8, crown: 0.05, slack: 0.02, shift: 0.02 }), k.done()
+  folded(k, cloth('plain cloth', 'linen', { map: weave('plain', '#d9c9a8'), u: 3 }), { seed: 5, layers: 4, thick: 0.007, crown: 0.014, slack: 0.014, shift: 0.014 })
+  return k.done()
+}
+/** A small coat, folded: tawny wool, the paler worn side showing at the lapels, three buttons, one of which does not match. */
+function coatThing({ label }) {
+  const his = /name in it/.test(label ?? '') // a man's town coat, dark, with a name sewn in; the other is a child's, cut down from a tawny one
+  const k = kit(0.2), wool = (id, hue) => cloth(id, 'wool', { map: weave(id, hue), u: 3, normal: 1.2 }, { sheen: 0 }), out = /blouse/i.test(label ?? '') ? cloth('blouse', 'linen', { map: weave('blouse', '#5b84b8'), u: 3, normal: 0.8 }) : his ? wool('towncoat', '#2f3a4c') : wool('coatwool', '#8f5328'), lining = /blouse/i.test(label ?? '') ? out : his ? wool('townlining', '#8b2f34') : wool('coatlining', '#d9ad72')
+  folded(k, out, { w: 0.2, d: 0.165, layers: 5, thick: 0.0085, seed: 8, crown: 0.007, slack: 0.004, shift: 0.005, hem: 0.0034 })
+  const y = 0.05, lay = (m, pts, r, flat = 0.3) => k.put(m, swept(pts.map(([x, h, z]) => [x, (h - y) / flat, z]), r, { along: 30, around: 14 }), { at: [0, y, 0], size: [1, flat, 1] })
+  // Two lapels that meet above the first button, a collar behind them, and the edge the buttons sit beside.
+  for (const s of [-1, 1]) lay(lining, [[0.052 * s, y, -0.07], [0.036 * s, y + 0.003, -0.045], [0.006 * s, y + 0.002, -0.012]], 0.015)
+  lay(out, [[-0.062, y, -0.066], [-0.03, y + 0.004, -0.078], [0, y + 0.005, -0.081], [0.03, y + 0.004, -0.078], [0.062, y, -0.066]], 0.013, 0.45)
+  lay(lining, [[0.011, y + 0.001, -0.01], [0.012, y + 0.001, 0.03], [0.011, y - 0.004, 0.076]], 0.0022, 1)
+  for (const [i, hue] of (his ? [0x14161c, 0x14161c, 0x14161c] : [0x3a2418, 0x3a2418, 0xc9a45a]).entries()) k.put(matte(), new T.CylinderGeometry(0.0075, 0.007, 0.0034, 28), { at: [-0.002, y + 0.003 - i * 0.0008, 0.002 + i * 0.028], hue })
+  if (his) k.put(matte(), new T.BoxGeometry(0.034, 0.0012, 0.013), { at: [0.026, y + 0.0095, -0.062], hue: 0xf4efe2 }) // the name
   return k.done()
 }
 function capThing() {
@@ -2536,15 +2575,36 @@ const worn = (what = 'map', base = '#5c1319') => once('worn bakelite' + what + b
   t.anisotropy = 8
   return t
 })
-function phoneThing({ text = '' }) {
+function phoneThing({ text = '', id }) {
   // Rotary desk telephone. Ana's is burgundy; Olga's is the pale green of her hallway.
-  const k = kit(0.12),
+  const k = kit(id === 'receiver' ? PI / 2 : 0.12),
     green = /twenty years/.test(text)
   const shell = phys('bakelite' + green, () => ({ map: worn('map', green ? '#4c7566' : undefined), roughness: 1, roughnessMap: worn('rough'), clearcoat: 0.35, clearcoatRoughness: 0.75, clearcoatRoughnessMap: worn('rough'), side: T.DoubleSide })),
     hue = 0xffffff,
     // Rubbed through at an edge the colour goes pale and brown, never evenly.
     bare = (g, much) => tone(g, (x, y, z) => { const q = clamp(much(x, y, z)) * (0.4 + 0.6 * noise(x * 90 + 7, y * 70 + z * 110)); return green ? new T.Color(1 + q * 3.2, 1 + q * 1.7, 1 + q * 1.5) : new T.Color(1 + q * 2.6, 1 + q * 26, 1 + q * 13) })
-  const W = 0.196
+  const W = 0.196, hy = 0.1125
+  // Handset: a bowed grip with two cups facing down
+  const handset = (hy, hz) => {
+  k.put(shell, bare(swept([[-0.086, hy + 0.004, hz], [-0.066, hy + 0.012, hz], [-0.03, hy + 0.021, hz], [0, hy + 0.0235, hz], [0.03, hy + 0.021, hz], [0.066, hy + 0.012, hz], [0.086, hy + 0.004, hz]], (t) => 0.0118 + 0.005 * (abs(t - 0.5) * 2) ** 3, { along: 48, around: 18, flat: 1.18 }), (x, y) => step(0.058, 0.03, abs(x)) * step(hy + 0.017, hy + 0.033, y) * 0.8), { hue })
+  for (const s of [-1, 1]) {
+    const cup = turned([[0, 0.02], [0.012, 0.0198], [0.021, 0.0165], [0.0262, 0.0095], [0.0278, 0.0015], [0.028, -0.0085], [0.0272, -0.0112], [0.0245, -0.0125], [0.0215, -0.0128], [0.0205, -0.0112], [0, -0.0112]].reverse(), 40)
+    bare(cup, (x, y, z) => step(0.0255, 0.0276, hypot(x, z)) * step(0.004, -0.004, y))
+    k.put(shell, cup, { at: [s * 0.0855, hy - 0.004, hz], turn: [0, 0, s * 0.22], hue: 0xffffff })
+    k.put(steel(), new T.TorusGeometry(0.0279, 0.0006, 6, 40).rotateX(PI / 2), { at: [s * 0.0855 + s * 0.0008, hy - 0.0075, hz], turn: [0, 0, s * 0.22] })
+    for (let i = 0; i < 13; i++) {
+      const R = i ? (i < 7 ? 0.007 : 0.014) : 0,
+        a = i * (i < 7 ? 1.047 : 1.047) + (i < 7 ? 0 : 0.5)
+      k.put(matte(), rod(0.0013, 0.0006, 8), { at: [s * 0.083 + cos(a) * R, hy - 0.0154 - s * 0 , hz + sin(a) * R], turn: [0, 0, s * 0.22], hue: 0x0c0a0a })
+    }
+  }
+  }
+  if (id === 'receiver') {
+    handset(0, 0)
+    const g = k.done()
+    g.rotation.order = 'YXZ' // so that it can stand up along a cheek
+    return g
+  }
   // Side profile: broad foot, sloping face, shoulder and cradle shelf
   const side = new T.Shape()
   side.moveTo(-0.098, 0.004)
@@ -2573,20 +2633,7 @@ function phoneThing({ text = '' }) {
     for (const z of [-1, 1]) k.put(shell, bend(box(0.026, 0.026, 0.011, 0.0045), (p) => (p.z += z * max(0, p.y + 0.004) * 0.35)), { at: [s * 0.046, 0.1135, -0.046 + z * 0.0275], hue })
     k.put(steel(), rod(0.0045, 0.008, 16), { at: [s * 0.046, 0.1085, -0.046] })
   }
-  // Handset: a bowed grip with two cups facing down
-  const hy = 0.1125
-  k.put(shell, bare(swept([[-0.086, hy + 0.004, -0.046], [-0.066, hy + 0.012, -0.046], [-0.03, hy + 0.021, -0.046], [0, hy + 0.0235, -0.046], [0.03, hy + 0.021, -0.046], [0.066, hy + 0.012, -0.046], [0.086, hy + 0.004, -0.046]], (t) => 0.0118 + 0.005 * (abs(t - 0.5) * 2) ** 3, { along: 48, around: 18, flat: 1.18 }), (x, y) => step(0.058, 0.03, abs(x)) * step(hy + 0.017, hy + 0.033, y) * 0.8), { hue })
-  for (const s of [-1, 1]) {
-    const cup = turned([[0, 0.02], [0.012, 0.0198], [0.021, 0.0165], [0.0262, 0.0095], [0.0278, 0.0015], [0.028, -0.0085], [0.0272, -0.0112], [0.0245, -0.0125], [0.0215, -0.0128], [0.0205, -0.0112], [0, -0.0112]].reverse(), 40)
-    bare(cup, (x, y, z) => step(0.0255, 0.0276, hypot(x, z)) * step(0.004, -0.004, y))
-    k.put(shell, cup, { at: [s * 0.0855, hy - 0.004, -0.046], turn: [0, 0, s * 0.22], hue })
-    k.put(steel(), new T.TorusGeometry(0.0279, 0.0006, 6, 40).rotateX(PI / 2), { at: [s * 0.0855 + s * 0.0008, hy - 0.0075, -0.046], turn: [0, 0, s * 0.22] })
-    for (let i = 0; i < 13; i++) {
-      const R = i ? (i < 7 ? 0.007 : 0.014) : 0,
-        a = i * (i < 7 ? 1.047 : 1.047) + (i < 7 ? 0 : 0.5)
-      k.put(matte(), rod(0.0013, 0.0006, 8), { at: [s * 0.083 + cos(a) * R, hy - 0.0154 - s * 0 , -0.046 + sin(a) * R], turn: [0, 0, s * 0.22], hue: 0x0c0a0a })
-    }
-  }
+  if (id !== 'cradle') handset(0.1125, -0.046)
   // Dial, square to the sloping face
   const dial = new T.Group()
   dial.position.set(0, 0.0571, 0.0541)
@@ -2854,7 +2901,7 @@ function mobileThing({ id, label = '', text = '' }) {
       head(c, W, 'Mum', sent ? 'online' : '2 missed calls', '#a8744e')
       let y = 192
       if (!sent) for (const time of ['16:12', '17:40']) print(c, t('Missed call') + '  ' + time, W / 2, y + 26, 23, { align: 'center', ink: '#e07a6c' }), (y += 48)
-      y = bubble(c, 'Thursday at 9, if you can.', W * 0.06, y + 16, W * 0.62, false, '#2d2b3c', '#eceaf4', 32)
+      y = bubble(c, 'The clinic is Thursday at 9. Will you sit with me, if you can?', W * 0.06, y + 16, W * 0.62, false, '#2d2b3c', '#eceaf4', 32)
       if (sent || /heart/.test(text)) {
         c.fillStyle = '#e0566a'
         const hx = W * 0.2,
@@ -3189,7 +3236,7 @@ function tagThing({ id, label = '', text = '' }) {
   if (!name) for (const s of [-1, 1]) k.put(plastic(), swept([[s * (w / 2 - 0.02), h / 2 - 0.004, 0.0065], [s * 0.045, h / 2 + 0.036, 0.004], [0, 0.099, 0.002]], 0.0011, { along: 14, around: 6 }), { hue: 0xb89a6a })
   return k.done()
 }
-function keysThing() {
+function keysThing({ label } = {}) {
   const k = kit(0.2)
   const ring = [-0.004, 0.0046, -0.012]
   // Split ring: two turns of flat steel
@@ -3238,6 +3285,13 @@ function keysThing() {
     h.absarc(-b * 0.52, 0, 0.0029, 0, TAU, true)
     s.holes.push(h)
     return s
+  }
+  // One key for one door, on a ribbon somebody has tied to it.
+  if (/ key$/.test(label ?? '')) {
+    key(0.35, 0.052, 0.0118, brass(), 0, 0.0016)
+    const loop = Array.from({ length: 61 }, (_, i) => { const a = (i / 60) * TAU; return new T.Vector3(ring[0] - 0.014 - 0.024 * (1 - cos(a)), 0.0022 + 0.0012 * sin(a * 2), ring[2] + 0.009 * sin(a) + 0.004 * sin(a * 3)) })
+    k.put(cloth('keyribbon', 'linen', { u: 0.05, v: 0.05, tint: 0xffffff }), wire(loop, 0.0019, 8), { hue: 0xa8323a, size: [1, 0.5, 1] })
+    return k.done()
   }
   key(0.35, 0.047, 0.0112, brass(), 0, 0.0016)
   key(-0.18, 0.05, 0.0118, steel(), 0x7a4fb0, 0.0042)
@@ -5292,9 +5346,224 @@ function candlesThing() {
 }
 
 // ---------- every make ----------
-const MAKES = { cup: cupThing, plates: platesThing, cloth: clothThing, paper: paperThing, phone: phoneThing, mobile: mobileThing, watch: watchThing, plaque: plaqueThing, box: boxThing, guitar: guitarThing, metronome: metronomeThing, mop: mopThing, bread: breadThing, tag: tagThing, keys: keysThing, trowel: trowelThing, gavel: gavelThing, book: bookThing, remote: remoteThing, photo: photoThing, vase: vaseThing }
+// ---------- things of the places after the crossing that stand for one person ----------
+/** A tumbler of lemonade, a slice of lemon in it. */
+function lemonadeThing() {
+  const k = kit(0.3)
+  k.put(glass('tumbler', 0xe6f0ee, 0.12, 4), turned([[0, 0.002], [0.027, 0.002], [0.0295, 0.004], [0.0345, 0.118], [0.0338, 0.119], [0.0325, 0.118], [0.0282, 0.012], [0, 0.011]], 56))
+  k.put(phys('lemonade', { roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.86, side: T.DoubleSide }), tone(turned([[0, 0.0125], [0.0276, 0.0135], [0.0318, 0.094], [0, 0.094]], 48), (x, y) => blend(0xb98412, 0xdcb23c, step(0.01, 0.095, y))))
+  k.put(matte(), new T.CylinderGeometry(0.024, 0.024, 0.0045, 40), { at: [0.004, 0.1, 0.002], turn: [0.34, 0, 0.2], hue: 0xd9a81c })
+  k.put(matte(), new T.CylinderGeometry(0.0205, 0.0205, 0.0049, 40), { at: [0.004, 0.1, 0.002], turn: [0.34, 0, 0.2], hue: 0xe8cf6a })
+  return k.done()
+}
+/** An earthenware jug, white inside, with a blue band. */
+function jugThing() {
+  const k = kit(-0.6)
+  const wall = [[0, 0.002], [0.046, 0.002], [0.05, 0.006], [0.064, 0.05], [0.067, 0.082], [0.058, 0.128], [0.044, 0.158], [0.043, 0.176], [0.05, 0.196], [0.047, 0.1975], [0.04, 0.177], [0.041, 0.157], [0.054, 0.127], [0.062, 0.082], [0.045, 0.012], [0, 0.01]]
+  // The lip is drawn out to one side by a thumb.
+  k.put(glaze(), tone(bend(turned(wall, 72, 4), (p) => { const out = step(0.165, 0.197, p.y) * max(0, cos(Math.atan2(p.x, p.z))) ** 6; (p.z += 0.02 * out), (p.y += 0.006 * out) }), (x, y) => (y > 0.1 && y < 0.112 || y > 0.118 && y < 0.121 ? rgb(0x2f5f9a) : rgb(0xeee4cf))))
+  k.put(glaze(), swept([[0, 0.172, -0.043], [0, 0.182, -0.08], [0, 0.14, -0.102], [0, 0.085, -0.088], [0, 0.066, -0.063]], (t) => 0.0078 - 0.002 * sin(PI * t), { along: 40, around: 14, flat: 1.5 }), { hue: 0xeee4cf })
+  return k.done()
+}
+/** One plate, with a slice of cake that somebody carried home. */
+function plateThing() {
+  const k = kit(0.4)
+  k.put(glaze(), tone(turned([[0, 0.003], [0.062, 0.003], [0.078, 0.007], [0.112, 0.018], [0.1158, 0.0206], [0.111, 0.0206], [0.079, 0.0095], [0.062, 0.0056], [0, 0.0056]], 72), (x, y, z) => { const r = Math.hypot(x, z); return rgb(r > 0.104 && r < 0.109 ? 0x8a3f5a : 0xf2ece0) }))
+  const slice = (r, h) => { const s = new T.Shape(); s.moveTo(0, 0), s.absarc(0, 0, r, 0, 0.62), s.lineTo(0, 0); return slab(s, h, 0.0012, 2, 16).rotateX(-PI / 2) }
+  for (const [y, h, r, hue] of [[0.006, 0.017, 0.078, 0xdba65c], [0.023, 0.005, 0.0772, 0xa8344a], [0.028, 0.016, 0.078, 0xdba65c], [0.044, 0.007, 0.0785, 0xfbf5e8]]) k.put(matte(), slice(r, h), { at: [-0.036, y, 0.016], hue })
+  k.put(matte(), new T.SphereGeometry(0.0075, 20, 16), { at: [0.019, 0.0565, 0.002], hue: 0xa81f34 })
+  return k.done()
+}
+/** A cushion, plump, with a dent on one side where a head has been. */
+function cushionThing() {
+  const k = kit(0.35), fat = (x, z) => 0.05 * ((1 - abs(x) ** 3.4) * (1 - abs(z) ** 3.4)) ** 0.55
+  const linen = cloth('cushion', 'linen', { map: weave('cushion', '#e4dcef', (c, w) => { for (let i = 0; i < 9; i++) (c.fillStyle = 'rgba(112,96,158,.55)'), c.fillRect(((i + 0.5) * w) / 9, 0, w / 60, w) }), u: 2 })
+  for (const side of [1, -1]) k.put(linen, skin((u, v) => { const a = u * 2 - 1, b = (side > 0 ? v : 1 - v) * 2 - 1, pull = 1 - 0.07 * (1 - abs(a) ** 2) * abs(b) ** 6, pinch = 1 - 0.07 * (1 - abs(b) ** 2) * abs(a) ** 6; return [a * 0.15 * pinch, 0.052 + side * fat(a, b) * (side > 0 ? 1 - 0.34 * exp(-(a * a + b * b) * 5) : 1), b * 0.15 * pull] }, 36, 36))
+  return k.done()
+}
+/** A fence board, short enough to carry, its two nails still in it. */
+function boardThing() {
+  const k = kit(0.5), grain = photo('fence board', 'oak', { u: 1, v: 0.4, tint: 0xb7aa98, rough: 0.95 })
+  k.put(grain, bend(new T.BoxGeometry(0.36, 0.018, 0.085, 40, 2, 8), (p) => { (p.y += 0.0014 * sin(p.x * 31 + p.z * 60) + 0.011), (p.z += 0.0012 * sin(p.x * 47)), (p.x += abs(p.x) > 0.17 ? 0.005 * sin(p.z * 160) : 0) }, false))
+  for (const z of [-0.022, 0.023]) k.put(dullSteel(), new T.CylinderGeometry(0.0042, 0.0042, 0.003, 16), { at: [0.148, 0.0215, z], hue: 0x8a7a6c }), k.put(dullSteel(), new T.CylinderGeometry(0.0014, 0.0008, 0.024, 10), { at: [0.148, -0.0, z], turn: [0.16, 0, 0.1], hue: 0x9a8a7a })
+  return k.done()
+}
+/** A small wooden radio: cloth front, a lit dial, two knobs. */
+function radioThing() {
+  const k = kit(0.35), body = new T.Shape()
+  const [w, h, r] = [0.2, 0.125, 0.026]
+  body.moveTo(-w / 2, 0.004), body.lineTo(w / 2, 0.004), body.lineTo(w / 2, h - r), body.absarc(w / 2 - r, h - r, r, 0, PI / 2), body.lineTo(-w / 2 + r, h), body.absarc(-w / 2 + r, h - r, r, PI / 2, PI), body.lineTo(-w / 2, 0.004)
+  k.put(varnish('radio', 0xa8703c, 1.2), slab(body, 0.08, 0.003, 3, 14).translate(0, 0, -0.04))
+  k.put(cloth('radio front', 'linen', { map: weave('radio front', '#c9b48a'), u: 3 }), new T.PlaneGeometry(0.095, 0.082), { at: [-0.038, 0.064, 0.0405] })
+  const dial = once('mat:radio dial', () => { const map = drawn('radio dial', 512, 512, (c, q) => { c.fillStyle = '#f6e6b8', c.fillRect(0, 0, q, q); for (let i = 0; i <= 20; i++) { const a = PI * (0.85 + (i / 20) * 1.3), l = i % 5 ? 0.38 : 0.34; rule(c, q / 2 + cos(a) * l * q, q / 2 + sin(a) * l * q, q / 2 + cos(a) * 0.43 * q, q / 2 + sin(a) * 0.43 * q, '#4a3524', i % 5 ? 4 : 9) } rule(c, q / 2, q / 2, q * 0.66, q * 0.2, '#b0352c', 9) }); return new T.MeshStandardMaterial({ map, emissive: 0xffc46a, emissiveMap: map, emissiveIntensity: 0.55, roughness: 0.4 }) })
+  k.put(dial, new T.CircleGeometry(0.026, 48), { at: [0.055, 0.082, 0.0408] })
+  k.put(brass(), new T.TorusGeometry(0.0268, 0.0018, 10, 56), { at: [0.055, 0.082, 0.041] })
+  for (const x of [0.036, 0.074]) k.put(plastic(), new T.CylinderGeometry(0.0095, 0.0105, 0.012, 28).rotateX(PI / 2), { at: [x, 0.032, 0.046], hue: 0xe8dcc0 })
+  for (const x of [-0.08, 0.08]) for (const z of [-0.028, 0.028]) k.put(matte(), new T.CylinderGeometry(0.006, 0.006, 0.006, 14), { at: [x, 0.003, z], hue: 0x2c241e })
+  return k.done()
+}
+/** A child's horse, in crayon. It could also be a table. */
+function drawingThing({ worn }) {
+  const k = kit(0.2)
+  lay(k, page('horse' + !!worn, 900, 660, (c, W, H) => {
+    stock(c, W, H, '#f6f0e0', 4, 0.7)
+    const r = seeded(12), draw = (ink, wide, ...pts) => { for (let n = 0; n < 4; n++) { c.strokeStyle = ink, c.lineWidth = wide * (0.5 + r() * 0.5), c.globalAlpha = 0.55, c.lineCap = c.lineJoin = 'round', c.beginPath(), pts.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo']((x + (r() - 0.5) * 0.012) * W, (y + (r() - 0.5) * 0.012) * H)), c.stroke() } c.globalAlpha = 1 }
+    for (let i = 0; i < 26; i++) draw('#7fae4e', 9, [i / 26 + 0.02, 0.9], [i / 26 + 0.03, 0.81 + r() * 0.04])
+    draw('#e6b52e', 16, ...Array.from({ length: 15 }, (_, i) => [0.87 + 0.05 * cos(i / 2.2), 0.14 + 0.07 * sin(i / 2.2)]))
+    for (let i = 0; i < 9; i++) draw('#b5713a', 22, [0.27, 0.4 + i * 0.022], [0.67, 0.39 + i * 0.022])
+    draw('#6b3d1c', 10, [0.26, 0.39], [0.68, 0.38], [0.68, 0.6], [0.27, 0.6], [0.26, 0.39])
+    for (const x of [0.3, 0.38, 0.45, 0.58, 0.65]) draw('#6b3d1c', 13, [x, 0.6], [x + 0.01, 0.83]) // five legs, to be sure
+    draw('#6b3d1c', 12, [0.66, 0.42], [0.75, 0.2], [0.86, 0.27], [0.84, 0.35], [0.76, 0.33], [0.7, 0.5])
+    draw('#6b3d1c', 9, [0.75, 0.2], [0.75, 0.12], [0.78, 0.19]), draw('#2b2320', 12, [0.785, 0.245], [0.79, 0.25])
+    for (let i = 0; i < 8; i++) draw('#3f2a1c', 8, [0.74 - i * 0.011, 0.21 + i * 0.03], [0.69 - i * 0.009, 0.2 + i * 0.03])
+    for (let i = 0; i < 4; i++) draw('#3f2a1c', 9, [0.26, 0.42], [0.17 + i * 0.012, 0.6 + i * 0.02])
+    creases(c, W, H, [0.5], [0.5])
+  }), 0.26, 0.19, { across: [0.5], down: [0.5], seed: 5, spring: 0.008, curl: 0.012 }, {}, plainPage('#f6f0e0'))
+  return k.done()
+}
+/** A pot left on a step, a cloth round the lid. */
+function potThing() {
+  const k = kit(0.5)
+  k.put(glaze(), tone(turned([[0, 0.002], [0.098, 0.002], [0.108, 0.012], [0.112, 0.11], [0.118, 0.116], [0.114, 0.12], [0, 0.12]], 64), () => rgb(0x9a4a34)))
+  for (const s of [-1, 1]) k.put(glaze(), swept([[s * 0.108, 0.088, -0.03], [s * 0.142, 0.094, -0.018], [s * 0.142, 0.094, 0.018], [s * 0.108, 0.088, 0.03]], 0.0075, { along: 24, around: 12 }), { hue: 0x9a4a34 })
+  // The cloth is drawn over the lid and knotted on top, two ears standing up.
+  const check = cloth('pot cloth', 'linen', { map: weave('pot cloth', '#f0ead9', (c, w) => { for (let i = 0; i < 12; i += 2) (c.fillStyle = 'rgba(58,98,150,.5)'), c.fillRect((i * w) / 12, 0, w / 12, w), c.fillRect(0, (i * w) / 12, w, w / 12) }), u: 2 })
+  k.put(check, skin((u, v) => { const a = u * TAU, d = v * 0.128, fall = step(0.1, 0.128, d); return [cos(a) * (d - 0.004 * fall), 0.158 - 0.03 * (v * v) - (0.045 + 0.014 * sin(a * 7)) * fall, sin(a) * (d - 0.004 * fall)] }, 84, 20))
+  for (const s of [-1, 1]) k.put(check, swept([[0, 0.156, 0], [s * 0.022, 0.182, 0.004], [s * 0.052, 0.188, 0.012]], (t) => 0.006 + 0.013 * sin(PI * min(1, t * 0.85 + 0.1)), { along: 20, around: 12, flat: 0.45 }))
+  k.put(check, new T.SphereGeometry(0.0135, 20, 16), { at: [0, 0.163, 0] })
+  return k.done()
+}
+/** Two sticks, red cloth, a tail with bows. It stands on its lower point. */
+function kiteThing() {
+  const k = kit(0), bow = (t) => 0.035 * sin(t * PI)
+  const sail = once('mat:kite', () => cloth('kitecloth', 'linen', { u: 0.5, v: 0.5, tint: 0xffffff }))
+  const g = new T.BufferGeometry(), P = [[0, 0.72], [0.27, 0.46], [0, 0], [-0.27, 0.46]], at = [], uv = [], hue = []
+  for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) for (const [x, y] of [[0, 0.46], P[i], P[j]]) at.push(x, y, x ? -bow(0.5) : 0), uv.push(x, y), hue.push(...new T.Color(i % 2 ? 0xc8402f : 0xe2a33a).toArray())
+  g.setAttribute('position', new T.Float32BufferAttribute(at, 3)), g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)), g.setAttribute('color', new T.Float32BufferAttribute(hue, 3)), g.computeVertexNormals()
+  k.put(sail, g)
+  k.put(matte(), new T.CylinderGeometry(0.004, 0.004, 0.74, 8), { at: [0, 0.36, 0.006], hue: 0xc79a62 })
+  k.put(matte(), new T.CylinderGeometry(0.0035, 0.0035, 0.54, 8), { at: [0, 0.46, 0.008], turn: [0, 0, PI / 2], hue: 0xc79a62 })
+  const tail = new T.CatmullRomCurve3([[0, 0, 0], [0.05, -0.1, 0.02], [-0.03, -0.22, 0.03], [0.05, -0.34, 0.01], [0, -0.46, 0.02]].map((p) => new T.Vector3(...p)))
+  k.put(matte(), new T.TubeGeometry(tail, 40, 0.0016, 6), { hue: 0xe9dfc6 })
+  for (let i = 1; i < 5; i++) for (const s of [-1, 1]) k.put(matte(), new T.ConeGeometry(0.018, 0.045, 10), { at: tail.getPoint(i / 4.2).add(new T.Vector3(s * 0.022, 0, 0)).toArray(), turn: [0, 0, s * PI / 2], size: [1, 1, 0.35], hue: i % 2 ? 0x3f73a8 : 0xe2a33a })
+  return k.done()
+}
+/** An open cardboard box with a stapler in it, the kind one is given on a last day. */
+function cartonThing() {
+  const k = kit(0), card = 0xb98d5c, side = (w, h, at, turn = [0, 0, 0]) => k.put(matte(), new RoundedBoxGeometry(w, h, 0.005, 2, 0.002), { at, turn, hue: card })
+  k.put(matte(), new RoundedBoxGeometry(0.34, 0.005, 0.25, 2, 0.002), { at: [0, 0.003, 0], hue: 0xa67c4e })
+  for (const s of [-1, 1]) side(0.34, 0.2, [0, 0.1, s * 0.125]), side(0.25, 0.2, [s * 0.17, 0.1, 0], [0, PI / 2, 0]), side(0.34, 0.09, [0, 0.183, s * 0.165], [s * 1.95, 0, 0]), k.put(matte(), new RoundedBoxGeometry(0.09, 0.005, 0.25, 2, 0.002), { at: [s * 0.21, 0.185, 0], turn: [0, 0, -s * 0.4], hue: card })
+  k.put(gloss(), new RoundedBoxGeometry(0.15, 0.022, 0.034, 4, 0.009), { at: [-0.06, 0.12, 0.06], turn: [0, 0.4, 0.3], hue: 0x23272b })
+  k.put(gloss(), new RoundedBoxGeometry(0.14, 0.02, 0.032, 4, 0.009), { at: [-0.055, 0.145, 0.06], turn: [0, 0.4, 0.42], hue: 0x9d2f2a })
+  return k.done()
+}
+/** One sock, on the floor, where one looks last. */
+function sockThing() {
+  const k = kit(0.5), wool = cloth('sock', 'wool', { u: 0.12, v: 0.12, tint: 0xffffff })
+  const way = new T.CatmullRomCurve3([[-0.09, 0.022, -0.05], [-0.02, 0.024, -0.02], [0.035, 0.026, 0.01], [0.05, 0.024, 0.06], [0.045, 0.02, 0.1]].map((p) => new T.Vector3(...p)))
+  k.put(wool, tone(new T.TubeGeometry(way, 60, 0.036, 20), (x, y, z) => rgb(z > 0.082 || (x < -0.06) ? 0xd9a441 : 0x3d5a80)), { size: [1, 0.55, 1] })
+  k.put(wool, new T.SphereGeometry(0.036, 20, 14), { at: [0.045, 0.011, 0.1], size: [1, 0.55, 0.9], hue: 0xd9a441 })
+  return k.done()
+}
+/** A cat that has been asleep since breakfast. */
+function catThing() {
+  const k = kit(0.3), coat = cloth('cat', 'wool', { u: 0.25, v: 0.25, tint: 0xffffff }),
+    stripes = (g) => tone(g, (x, y, z) => { const s = sin(Math.atan2(z, x) * 13 + y * 20); return rgb(y < 0.03 ? 0xe7d6bd : s > 0.45 ? 0x8a5a34 : 0xc08a55) })
+  const back = new T.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => { const a = 0.5 + i * 0.42; return new T.Vector3(0.105 * cos(a), 0.062, 0.085 * sin(a)) }))
+  const body = new T.TubeGeometry(back, 80, 0.066, 24), p = body.attributes.position
+  for (let i = 0; i < p.count; i++) { const v = Math.floor(i / 25) / 80, c = back.getPoint(v), r = 0.62 + 0.42 * sin(PI * min(1, 0.12 + v * 0.95)); p.setXYZ(i, c.x + (p.getX(i) - c.x) * r, max(0.002, c.y + (p.getY(i) - c.y) * r), c.z + (p.getZ(i) - c.z) * r) }
+  body.computeVertexNormals()
+  k.put(coat, stripes(body))
+  k.put(coat, stripes(new T.SphereGeometry(0.075, 24, 16)), { at: [-0.02, 0.045, -0.005], size: [1.1, 0.7, 1] })
+  const h = back.getPoint(0)
+  k.put(coat, new T.SphereGeometry(0.046, 28, 20), { at: [h.x - 0.004, 0.066, h.z + 0.028], size: [1.05, 0.88, 1], hue: 0xc08a55 })
+  k.put(coat, new T.SphereGeometry(0.021, 20, 14), { at: [h.x + 0.014, 0.053, h.z + 0.064], size: [1.2, 0.75, 1], hue: 0xe7d6bd })
+  for (const s of [-1, 1]) {
+    k.put(coat, new T.ConeGeometry(0.019, 0.036, 14), { at: [h.x + s * 0.027, 0.108, h.z + 0.022], turn: [-0.15, 0, -s * 0.3], size: [1, 1, 0.5], hue: 0x9a6a3e })
+    k.put(matte(), new T.TorusGeometry(0.0085, 0.0013, 8, 18, PI), { at: [h.x + 0.006 + s * 0.019, 0.071, h.z + 0.069], turn: [0.1, s * 0.35, PI], hue: 0x3a2618 })
+  }
+  k.put(gloss(), new T.SphereGeometry(0.0045, 12, 10), { at: [h.x + 0.017, 0.06, h.z + 0.081], hue: 0xb5706a })
+  const tail = new T.CatmullRomCurve3([[-0.03, 0.03, -0.14], [0.06, 0.022, -0.155], [0.14, 0.02, -0.08], [0.175, 0.02, 0.02], [0.15, 0.022, 0.1]].map((q) => new T.Vector3(...q)))
+  k.put(coat, tone(new T.TubeGeometry(tail, 50, 0.018, 14), (x, y, z) => rgb(sin((x + z) * 90) > 0.3 ? 0x8a5a34 : 0xc08a55)))
+  k.put(coat, new T.SphereGeometry(0.018, 14, 10), { at: [0.15, 0.022, 0.1], hue: 0x8a5a34 })
+  return k.done()
+}
+/** The top of a flight of stairs: a newel post, a rail that goes down, and what holds it. */
+function railThing() {
+  const k = kit(0), oak = 0x8d6238
+  k.put(gloss(), new RoundedBoxGeometry(0.085, 1.08, 0.085, 4, 0.01), { at: [0, 0.54, 0], hue: oak })
+  k.put(gloss(), new T.SphereGeometry(0.058, 28, 20), { at: [0, 1.13, 0], hue: oak })
+  k.put(gloss(), new RoundedBoxGeometry(1.5, 0.05, 0.065, 5, 0.022), { at: [0.75, 0.98, 0], hue: oak })
+  for (let i = 1; i < 11; i++) k.put(gloss(), new T.CylinderGeometry(0.013, 0.016, 0.96, 14), { at: [i * 0.14, 0.48, 0], hue: 0xe9e0cf })
+  return k.done()
+}
+/** A plain plate. */
+function dishThing() {
+  const k = kit(0)
+  k.put(glaze(), turned([[0, 0.003], [0.062, 0.003], [0.078, 0.007], [0.112, 0.018], [0.1158, 0.0206], [0.111, 0.0206], [0.079, 0.0095], [0.062, 0.0056], [0, 0.0056]], 72), { hue: 0xf0eadf })
+  return k.done()
+}
+/** A fence board, long enough for two. */
+function plankThing() {
+  const k = kit(0)
+  k.put(cloth('plankwood', 'plank', { u: 0.6, v: 0.6, tint: 0xffffff }), new RoundedBoxGeometry(2.3, 0.145, 0.024, 3, 0.004), { hue: 0xc8a272 })
+  return k.done()
+}
+/** Half blue, half pink, and round at the corner that is used. */
+function eraserThing() {
+  const k = kit(0.4)
+  k.put(matte(), new RoundedBoxGeometry(0.03, 0.013, 0.022, 4, 0.004), { at: [-0.013, 0.0065, 0], hue: 0x4d7fb0 })
+  k.put(matte(), new RoundedBoxGeometry(0.034, 0.013, 0.022, 6, 0.006), { at: [0.013, 0.0065, 0], hue: 0xd98a86 })
+  return k.done()
+}
+/** A bowl that rings: beaten bronze, darker where hands have not been, and the wood it is struck with. */
+function bowlThing() {
+  const k = kit(0.2), bronze = once('mat:bowlbronze', () => new T.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.34, side: T.DoubleSide }))
+  k.put(bronze, tone(turned([[0, 0.022], [0.05, 0.022], [0.088, 0.038], [0.112, 0.073], [0.118, 0.112], [0.1165, 0.1155], [0.113, 0.112], [0.107, 0.074], [0.084, 0.042], [0.05, 0.027], [0, 0.027]], 96), (x, y, z) => rgb(sin(Math.atan2(z, x) * 23 + y * 140) * sin(y * 260) > 0.45 ? 0xc79a52 : 0xa9793a)))
+  k.put(cloth('bowlcushion', 'linen', { u: 0.2, v: 0.2, tint: 0xffffff }), new T.TorusGeometry(0.066, 0.02, 18, 60).rotateX(PI / 2), { at: [0, 0.008, 0], size: [1, 0.7, 1], hue: 0x5f7f92 })
+  k.put(matte(), new T.CylinderGeometry(0.0085, 0.011, 0.19, 18), { at: [0.03, 0.11, 0.01], turn: [0.25, 0.4, 1.25], hue: 0x7a4c2a })
+  return k.done()
+}
+/** A white sheet held open by two people, one at each end, with a dip in the middle for whoever is tired. */
+function sheetThing() {
+  const k = kit(0), g = new T.PlaneGeometry(1.12, 0.62, 56, 32).rotateX(-PI / 2), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / 0.56, z = p.getZ(i) / 0.31, gather = 0.52 + 0.48 * Math.max(0, 1 - x * x) ** 0.6
+    p.setXYZ(i, p.getX(i), -0.17 * (1 - x * x) * (1 - 0.35 * z * z) + 0.012 * sin(z * 9 + x * 2) * x * x, p.getZ(i) * gather)
+  }
+  g.computeVertexNormals()
+  k.put(cloth('sheet', 'linen', { u: 0.5, v: 0.5, tint: 0xffffff }), g, { hue: 0xf4f1ea })
+  return k.done()
+}
+/** A paper packet of seeds, lying flat: which flower is on it goes by its name. */
+function seedsThing({ id }) {
+  const k = kit(0), i = 'ABC'.indexOf(id.at(-1)), w = 0.115, d = 0.162
+  const [name, ground, ink] = [['SWEET PEA', '#c8d8cc', '#4a2a50'], ['MARIGOLD', '#f2dfae', '#7a3410'], ['CORNFLOWER', '#dbe4ef', '#23386b']][max(0, i)]
+  k.put(page('seeds' + i, 512, 720, (c, W, H) => {
+    stock(c, W, H, '#efe4c8', 4, 1)
+    c.fillStyle = ground
+    c.fillRect(W * 0.08, H * 0.2, W * 0.84, H * 0.62)
+    for (let n = 0; n < 5; n++) sprig(c, W * (0.22 + n * 0.14), H * (0.53 + (n % 2) * 0.06), 190, '#5d7f4a', [['#c66a86', '#8a6ab0', '#f0dfe4'], ['#e88a1e', '#f0b030', '#c95a18'], ['#3f62b8', '#5b82d6', '#2e4690']][max(0, i)][n % 3], (n - 2) * 0.14)
+    hand(c, name, W * 0.5, H * 0.14, 54, { ink, align: 'centre', weight: 0.12, soft: 1 }), (c.fillStyle = 'rgba(239,228,200,.72)'), c.fillRect(W * 0.1, H * 0.08, W * 0.8, H * 0.09) // years in the sun: nobody can read it any more
+  }), bend(sheet(w, d, { curl: 0.002, wave: 0.0005, nx: 14, ny: 18 }), (p) => (p.y += 0.003 + 0.004 * cos((p.x / w) * PI) * cos((p.z / d) * PI)), false))
+  k.put(matte(), box(w, 0.0026, d, 0.001), { at: [0, 0.0014, 0], hue: 0xe2d6b8 })
+  return k.done()
+}
+/** A white foxglove, in flower: bells down one side of the stem, the lowest the widest, buds at the tip, leaves at the foot. */
+function foxgloveThing() {
+  const k = kit(0), green = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }), white = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.1 }), r = seeded(17)
+  k.put(green, swept([[0, 0, 0], [0.01, 0.35, 0], [0, 0.7, 0.01], [0.03, 1.0, 0.01]], (t) => 0.008 - 0.005 * t, { along: 30, around: 8 }), { hue: 0x7c9a58 })
+  const bell = new T.LatheGeometry([[0.004, 0], [0.011, 0.006], [0.015, 0.024], [0.017, 0.042], [0.023, 0.055], [0.027, 0.058]].map((p) => new T.Vector2(...p)), 18)
+  for (let i = 0; i < 30; i++) {
+    const t = i / 29, y = 0.42 + 0.52 * t, a = 0.3 + (i % 3 - 1) * 1.0 + (r() - 0.5) * 0.5, s = t > 0.8 ? 0.35 : 1.25 - 0.7 * t
+    k.put(white, bell.clone(), { at: [0.012 * cos(a), y, 0.012 * sin(a)], turn: [0, -a, -2.05 - 0.25 * (1 - t)], order: 'YXZ', size: s, hue: t > 0.8 ? 0xd9e6c0 : 0xffffff })
+  }
+  for (let i = 0; i < 9; i++) k.put(green, petal(0.2 - 0.008 * i, 0.07, { curl: 1.1, cup: 0.3, tip: 0.9, ruffle: 0.25, seed: i }), { at: [0, 0.03 + 0.03 * i, 0], turn: [-0.75, i * 2.4, 0], order: 'YXZ', hue: i % 2 ? 0x5f8446 : 0x6f9352 })
+  return k.done()
+}
+const MAKES = { foxglove: foxgloveThing, seeds: seedsThing, sheet: sheetThing, bowl: bowlThing, dish: dishThing, kite: kiteThing, carton: cartonThing, sock: sockThing, cat: catThing, rail: railThing, plank: plankThing, eraser: eraserThing, coat: coatThing, cup: cupThing, plates: platesThing, cloth: clothThing, paper: paperThing, phone: phoneThing, mobile: mobileThing, watch: watchThing, plaque: plaqueThing, box: boxThing, guitar: guitarThing, metronome: metronomeThing, mop: mopThing, bread: breadThing, tag: tagThing, keys: keysThing, trowel: trowelThing, gavel: gavelThing, book: bookThing, remote: remoteThing, photo: photoThing, vase: vaseThing, lemonade: lemonadeThing, jug: jugThing, plate: plateThing, cushion: cushionThing, board: boardThing, radio: radioThing, drawing: drawingThing, pot: potThing }
 export function keepsake(make, thing = {}) {
-  const it = { id: make, label: '', text: '', ...thing }
+  const it = { id: make, label: '', text: '', ...thing, ...thing.drawn } // what is carried on keeps the look it had where it came from
   return (MAKES[make] ?? boxThing)(it)
 }
 

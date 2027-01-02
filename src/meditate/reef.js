@@ -210,9 +210,9 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
   scene.add(ocean)
   const beds = garden(ocean, clock, habitat)
   const tint = new T.Color()
-  const coral = [0xf26842, 0xca5783, 0xf7ae43]
-  const colors =
-    habitat === 'ICE' ? [0x5cc4d8, 0xb395d5, 0x76cbf3, 0x28ae81] : [0xf5901c, 0xff6922, 0x218dfa, 0xd4cd22]
+  const ice = habitat === 'ICE'
+  const coral = ice ? [0x91cfff, 0xbd86ed, 0x61e3c7] : [0xf26842, 0xca5783, 0xf7ae43]
+  const colors = ice ? [0x5cc4d8, 0xb395d5, 0x76cbf3, 0x28ae81] : [0xf5901c, 0xff6922, 0x218dfa, 0xd4cd22]
   const cell = habitat === 'VALLEY' ? 15 : 9
   const sponge = new T.LatheGeometry(
     [
@@ -231,9 +231,9 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
   const side = 11,
     count = side * side
   for (let i = 0; i < count; i++) {
-    beds.put(stone, 0, 0, 0, 1, 1, 1, 0x345757)
+    beds.put(stone, 0, 0, 0, 1, 1, 1, ice ? 0x33557a : 0x345757)
     beds.put(fan, 0, 0, 0, 1, 1, 1, coral[0])
-    for (let j = 0; j < 28; j++) beds.put(grass, 0, 0, 0, 1, 1, 1, habitat === 'ICE' ? 0x43b5ba : 0x49aa63)
+    for (let j = 0; j < 28; j++) beds.put(grass, 0, 0, 0, 1, 1, 1, ice ? 0x43b5ba : 0x49aa63)
     for (let j = 0; j < 8; j++) beds.put(shape, 0, 0, 0, 1, 1, 1, colors[0])
     for (let j = 0; j < 12; j++) {
       beds.put(sponge, 0, 0, 0, 1, 1, 1, coral[0])
@@ -297,7 +297,7 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
       groups.length = 0
       for (let i = cx - 5; i <= cx + 5; i++)
         for (let j = cz - 5; j <= cz + 5; j++) {
-          let seed = Math.imul(9154889, i) ^ Math.imul(j, 1289723) ^ 578382
+          let seed = Math.imul(9154889, i) ^ Math.imul(j, 1289723) ^ (ice ? 915428 : 578382)
           const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
           const x = (i + rand()) * cell,
             z = (j + rand()) * cell,
@@ -305,7 +305,7 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
           if (y > -3 || (habitat === 'VALLEY' && hypot(x - 95, z - 213) < 24)) continue
           const h = Math.min(-y * 0.37, 1.16 + rand() * 2.65)
           const species = rand()
-          const tone = coral[Math.abs(i + j) % 3]
+          const tone = coral[(seed >>> 8) % 3]
           const base = species < 0.28 ? h * 0.49 : h
           place(
             rock,
@@ -314,7 +314,8 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
             y,
             z,
             h * (1.13 + rand()),
-            base,
+            // Leave room for the plate coral to spread above the crown.
+            habitat !== 'VALLEY' && species > 0.37 && species < 0.86 ? base * 0.81 : base,
             h * (0.97 + rand() * 0.46),
             rand() * PI,
           )
@@ -328,7 +329,7 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
               const a = rand() * PI * 2,
                 r = rand() * 0.79
               const size = h * (0.17 + rand() * 0.48)
-              cluster.setColorAt(cluster.count, tint.set(l % 4 ? tone : 0xffbf70))
+              cluster.setColorAt(cluster.count, tint.set(l % 4 ? tone : ice ? 0xbdfaff : 0xffbf70))
               const X = x + h * r * cos(a),
                 Z = z + h * r * sin(a),
                 Y = y + base * (0.68 - 0.41 * r * r)
@@ -379,7 +380,7 @@ function openWater(scene, clock, floor, grass, shape, stone, fan, habitat = 'VAL
   }
 }
 
-function plants(rand) {
+function plants(rand, detail = 0) {
   const fan = new T.PlaneGeometry(2, 1).translate(0, 0.5, 0)
   fan.userData.FAN = 1
   fan.foliage = paint(512, 512, (c) => {
@@ -398,7 +399,7 @@ function plants(rand) {
     }
     for (let j = -2; j <= 2; j++) branch(256, 511, j * 0.45, 82, 8)
   })
-  const stone = new T.DodecahedronGeometry(1, 0)
+  const stone = new T.DodecahedronGeometry(1, detail)
   const grass = new T.PlaneGeometry(2, 1, 1, 6).translate(0, 0.5, 0)
   const v = grass.attributes.position
   for (let i = 0; i < v.count; i++) {
@@ -412,6 +413,14 @@ function plants(rand) {
 }
 export function planetaryReef(scene, clock, floor, warm) {
   let seed = warm ? 6407 : 9432
-  const { grass, fan, stone } = plants(() => (seed = Math.imul(16807, seed) >>> 0) / 4294967296)
+  const { grass, fan, stone } = plants(() => (seed = Math.imul(16807, seed) >>> 0) / 4294967296, 1)
+  // Uneven crowns break up the regular facets where the fans take root.
+  const rock = stone.attributes.position
+  for (let i = 0; i < rock.count; i++) {
+    const x = rock.getX(i), y = rock.getY(i), z = rock.getZ(i)
+    const r = 1 + 0.13 * sin(5 * x + 3 * z) * cos(4 * y - z)
+    rock.setXYZ(i, x * r, y * r, z * r)
+  }
+  stone.computeVertexNormals()
   return openWater(scene, clock, floor, grass, damselfish(), stone, fan, warm ? 'SAFFRON' : 'ICE')
 }

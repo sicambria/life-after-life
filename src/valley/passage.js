@@ -94,7 +94,7 @@ export const passage = {
   past: [
     'home',
     'Looking back',
-    'What happened? How might it have felt to receive it? What could change next time?',
+    'What did it look like from over there? What stayed with them? What would you like to add?',
     ['Kitchen', 'kitchen'],
     ['Garden', 'tree'],
     ['Listening room', 'chair'],
@@ -146,7 +146,7 @@ export const passage = {
   council: [
     'hall',
     'Private Council',
-    'The Council script awaits review. You may take a quiet seat or pass.',
+    'One chair has been left free. You may sit there in silence, or pass.',
     ['Sit in silence', 'silence'],
     ['Decline', 'library'],
   ],
@@ -154,7 +154,7 @@ export const passage = {
   library: [
     'chamber',
     'Library',
-    'Choose a study or step outside.',
+    'Two tables stand by the window. Somebody has left a lamp on for whoever comes next.',
     ['Water care', 'water'],
     ['Listening', 'listenStudy'],
     ['Visit the overlook', 'invite'],
@@ -264,7 +264,7 @@ export const passage = {
   plan: [
     'chamber',
     'A plan in pencil',
-    'Choose in any order. Revisit a choice to replace it or set the whole plan aside.',
+    'It is written in pencil, and there is an eraser beside it. You can begin anywhere, and rub out anything.',
     ['Theme', 'theme'],
     ['Setting', 'setting'],
     ['Agreements', 'agreement'],
@@ -308,7 +308,7 @@ export const passage = {
   threshold: [
     'home',
     'A new morning',
-    'Starting the preview sets these choices for this scene only. You can return and change them afterwards.',
+    'This is only a glimpse. Whatever you choose, you can come back and change it.',
     ['Begin the glimpse', 'dawn'],
     ['Revise', 'plan'],
     ['Delay', 'hub'],

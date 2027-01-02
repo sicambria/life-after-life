@@ -18,12 +18,16 @@ import { menu } from './menu/menu.js'
 import { walking } from './valley/walk.js'
 import { createStory } from './learn/story.js'
 import { createSwim } from './meditate/swim.js'
-import { createPrologue } from './life/prologue.js'
+import { lookOf, createPrologue } from './life/prologue.js'
 import { createStage } from './life/stage.js'
+import { createChair } from './life/chair.js'
+import { place, places } from './life/after.js'
+import * as dressing from './life/dressing.js'
 import { loudness, scape } from './shared/scape.js'
 import { mouseLook } from './shared/look.js'
 import { bare, hold, pad, touchy } from './shared/touch.js'
 import { presets, preset as lifeOf } from './life/presets.js'
+import { radius } from './gardens.js'
 import { planets, worlds } from './worlds.js'
 import { sanctuary } from './meditate/sanctuary.js'
 import { studio } from './shared/studio.js'
@@ -50,7 +54,13 @@ import { lighting, rain, mood, time } from './light.js'
 import { hubs, nearby, roads, deck, onDeck } from './basins.js'
 import { city, fountain, rooms, show, clear, world, local } from './places.js'
 import { landscape, height } from './land.js'
+import { glide } from './shared/glide.js'
+import { pages } from './menu/pages.js'
 const $ = (id: string) => document.getElementById(id)!
+// What people see while all of this is being made (menu/opening.js). Between two large pieces of work it gets a turn.
+const opening = (window as any).opening
+opening.begun = true
+const breath = () => new Promise((done) => setTimeout(done))
 const canvas = $('world') as HTMLCanvasElement,
   dialog = $('panel') as HTMLDialogElement
 const query = new URLSearchParams(location.search)
@@ -82,15 +92,23 @@ async function start() {
   // Asking the driver for shader logs blocks until it has finished; that was over half of every long frame.
   // Open the page with ?shaders to see them while writing one.
   renderer.debug.checkShaderErrors = query.has('shaders')
+  T.DefaultLoadingManager.onProgress = (_, n) => opening.arrived(0.1 + Math.min(0.8, n / 32))
   await load()
+  T.DefaultLoadingManager.onProgress = () => {}
+  opening.building()
+  await breath()
   const fx = lighting(renderer, cam),
-    flow = landscape(),
+    flow = (await breath(), landscape()),
     wildlife = air(),
     birds = swifts(cam, scene),
     sound = atmosphere()
+  await breath()
   city()
+  await breath()
   const life = living()
+  await breath()
   const neighbors = residents(scene)
+  await breath()
   const navigate = compass(hubs, roads)
   let trees: number[][] = []
   const cup = welcomeTable(scene)
@@ -119,19 +137,21 @@ async function start() {
     last = 0
   const prefKey = 'life.preferences.v1'
   let gentle = matchMedia('(prefers-reduced-motion: reduce)').matches,
-    large = false
+    large = false,
+    chosen = false // the graphics, by somebody or for a weak device; saved only then, so that the usual is never taken for a choice
   try {
     const prefs = JSON.parse(localStorage.getItem(prefKey) || '{}')
     if (typeof prefs.gentle === 'boolean') gentle = prefs.gentle
     large = prefs.large === true
     quality = prefs.quality === 0 ? 0 : 1
+    chosen = typeof prefs.quality === 'number'
   } catch {}
   function applyPreferences(save = false) {
     document.body.classList.toggle('large', large)
     document.body.classList.toggle('gentle', gentle)
     if (save)
       try {
-        localStorage.setItem(prefKey, JSON.stringify({ gentle, large, quality }))
+        localStorage.setItem(prefKey, JSON.stringify({ gentle, large, ...((chosen || opening.picked) && { quality }) }))
       } catch {
         say('Settings apply for this visit.')
       }
@@ -381,6 +401,7 @@ async function start() {
   }
   menuButton(header)
   menuButton($('walk')).id = 'walk-menu'
+  button($('walk'), 'Book of Wisdom', () => reading.show()).className = 'pages-button'
   let nature = false,
     fromStory = false
   function setNature(on: boolean) {
@@ -424,6 +445,7 @@ async function start() {
         say('')
       })
     }
+    if (reading.has()) row(screen === 'life' && !prologue.reader()?.after ? 'Diary' : 'Book of Wisdom', () => reading.show())
     row('Music', music)
     const hear = button(dialog, scape.muted ? 'Sound off' : 'Sound on', () => {
       silence(!scape.muted)
@@ -483,7 +505,7 @@ async function start() {
     const hear = group('Sound')
     dial(hear, 'Music volume', rest.audio.volume, (v) => (rest.audio.volume = v))
     dial(hear, 'Voice volume', loudness('voice', true), (v) => keep('life.volume.voice', String(v)))
-    dial(hear, 'Room and weather volume', loudness('ambience', true), (v) => keep('life.volume.ambience', String(v)))
+    dial(hear, 'Room and weather volume', loudness('ambience', true), (v) => (keep('life.volume.ambience', String(v)), scape.mute(scape.muted)))
     choice(hear, 'Music by itself', () => rest.audio.enabled, () => rest.audio.toggle())
     button(hear, 'Choose music', music)
     // Both sets are recorded beforehand, so neither asks more of the computer. Hungarian is always read by Piper.
@@ -505,6 +527,7 @@ async function start() {
     choice(ease, 'Help with moving', () => saved('life.help') !== 'off', (on) => keep('life.help', on ? 'ask' : 'off'))
     choice(ease, 'Lighter graphics', () => !quality, (on) => {
       quality = on ? 0 : 1
+      chosen = true
       applyPreferences(true)
       scale = 1
       resize()
@@ -518,12 +541,30 @@ async function start() {
         })
         b.setAttribute('aria-pressed', String(i === mood.value))
       })
-      if (screen === 'walk') choice(sky, 'Nature sounds', () => nature, setNature)
+      if (screen === 'fly') choice(sky, 'Nature sounds', () => nature, setNature)
       if (screen === 'entry' || screen === 'fly') button(sky, 'Scene studio', editor)
     }
     const more = group('More')
     languageMenu(more).addEventListener('change', settings)
     button(more, 'Credits', credits)
+    if (screen === 'entry')
+      button(more, 'Watch the opening', () => {
+        dialog.close()
+        $('entry').inert = true
+        opening.again(enter, { gentle, lighter: !quality, sound: !scape.muted })
+      })
+    // Kept on the device: one press where the browser offers it, and the way there on an iPhone or iPad.
+    if (opening.install)
+      button(more, 'Keep on this device', async () => {
+        await opening.install.prompt()
+        opening.install = null
+        settings()
+      })
+    else if ('standalone' in navigator && !navigator.standalone && location.protocol === 'https:') {
+      const how = document.createElement('p')
+      how.textContent = t('To keep this world on your device: tap Share in Safari, then Add to Home Screen.')
+      more.append(how)
+    }
     if (screen === 'entry' && location.hostname === '127.0.0.1' && query.has('colony'))
       button(more, 'Park outing', () => outing({ dialog, open, button, text }))
     const how = document.createElement('details'),
@@ -532,7 +573,7 @@ async function start() {
     how.append(title)
     dialog.append(how)
     for (const line of [
-      'Walk with W A S D and look around with the mouse. Things and people answer when you come close. E and Q answer a choice. Esc opens the menu.',
+      'Walk with W A S D and look around with the mouse. Things and people answer when you come close. On the last day, E chooses the first option and Q the second. In the valley, Q cycles through options and E confirms. Esc opens the menu.',
       'Gentle motion slows walking, flight and turning in the valley. Use Map to go directly to a doorway. In the cove, Shore and Underwater window keep the camera still.',
       'Exploring: hold Shift for speed. F flies or lands, Space rises and C descends. Scroll to zoom. M opens the map, O the planets, P music, L changes the light, H hides the interface. Shift and Space together rise to orbit.',
       'Every hall and house has a front entrance. Follow the aisle to the flower vase. Press E to use a nearby object. Rest in any chair with an interaction prompt. Nothing requires completion.',
@@ -628,7 +669,7 @@ async function start() {
       walk.classList.toggle('looking-down', (walk.dataset.at === 'table' || pitch < (walk.classList.contains('looking-down') ? -0.5 : -0.6)))
       // Gentler while someone speaks.
       rest.audio.swell(speech.at() === null ? 1 : 0.6, 1.4)
-      return journey.update(yaw)
+      return journey.update(yaw, inside)
     }
     const go = t(orbit ? 'Descend' : fly ? 'Land' : 'Fly')
     if (travel.textContent !== go) (travel.textContent = go), (travel.dataset.label = orbit ? 'Descend' : fly ? 'Land' : 'Fly')
@@ -734,12 +775,13 @@ async function start() {
         if (e.code === 'KeyE') journey.action()
         if (e.code === 'KeyQ') journey.next()
         if (e.code === 'KeyM') journey.map()
+        if (e.code === 'KeyJ') reading.show()
       }
       return
     }
     if (screen !== 'fly') return
     if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
-    const answer = talk.with && !e.repeat ? /^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1] : null
+    const answer = talk.with && !e.repeat ? /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1] : null
     if (answer && talk.reply(+answer - 1)) return
     keys.add(e.code)
     if (e.repeat) return
@@ -797,10 +839,19 @@ async function start() {
     const dx = (s * cos(yaw) - forward * sin(yaw)) * speed,
       dz = (-s * sin(yaw) - forward * cos(yaw)) * speed
     if (fly) {
-      const x = p.x + dx,
-        z = p.z + dz
-      p.x = wrap(x)
-      p.z = wrap(z)
+      if (planet && (dx || dz)) {
+        // Advance along a great circle, carrying the heading across poles and the date line.
+        const r = radius(planet), lat = p.z / r, course = Math.atan2(dx, dz), arc = hypot(dx, dz) / r
+        const east = sin(course), south = cos(course)
+        const lon = p.x / r + Math.atan2(east * sin(arc), cos(lat) * cos(arc) - sin(lat) * sin(arc) * south)
+        p.x = r * Math.atan2(sin(lon), cos(lon))
+        p.z = r * Math.asin(clamp(sin(lat) * cos(arc) + cos(lat) * sin(arc) * south, -1, 1))
+        const turn = Math.atan2(east * cos(lat), south * cos(lat) * cos(arc) - sin(lat) * sin(arc)) - course
+        yaw += Math.atan2(sin(turn), cos(turn))
+      } else if (!planet) {
+        p.x = wrap(p.x + dx)
+        p.z = wrap(p.z + dz)
+      }
       let base = max(-18, ground(p.x, p.z) + 1.68)
       if (!planet)
         for (const r of rooms) {
@@ -817,8 +868,12 @@ async function start() {
         (planet ? site.clear(x, z) : screen === 'walk' ? journey.allowed(x, z) : clear(x, z))
       const steps = Math.max(1, Math.ceil(speed / 0.25))
       for (let i = 0; i < steps; i++) {
-        if (allowed(p.x + dx / steps, p.z)) p.x = wrap(p.x + dx / steps)
-        if (allowed(p.x, p.z + dz / steps)) p.z = wrap(p.z + dz / steps)
+        // A degree of longitude covers less ground towards either pole.
+        const width = planet ? max(0.01, cos(p.z / radius(planet))) : 1
+        const [east, z] = glide((x: number, z: number) => allowed(x / width, z), p.x * width, p.z, dx / steps, dz / steps)
+        const x = east / width
+        p.x = planet ? x : wrap(x)
+        p.z = planet ? z : wrap(z)
         p.y = ground(p.x, p.z) + 1.68
       }
     }
@@ -841,6 +896,7 @@ async function start() {
   const quiet = $('quiet')
   const walk = $('walk')
   function beginWalk() {
+    setNature(false) // the walk brings its own wind, birds and water (scape.js)
     screen = 'walk'
     document.body.dataset.mode = screen
     entry.hidden = $('story').hidden = $('hud').hidden = true
@@ -848,11 +904,14 @@ async function start() {
     keys.clear()
     cam.fov = 59
     cam.updateProjectionMatrix()
+    reading.point() // the diary closes behind whoever walks on, and the Book lies open
   }
   function path(data: any) {
     beginWalk()
     // The life lived colours the valley: its light, its music and a wash of its own colour.
     const life = lifeOf(data.person?.life || (data.person?.preset === 'Ana' ? 'ana' : data.person?.preset))
+    const hour = { review: 0, glade: 2, helped: 0, hub: 1 }[data.step as string]
+    if (life && hour !== undefined) setLight(hour)
     if (life && data.step === 'shore') {
       setLight(life.valley.light)
       rest.audio.turnTo(pieceOf(life)) // already playing for whoever came through the crossing
@@ -881,12 +940,13 @@ async function start() {
     clear,
     sit,
     stand,
-    chime: () => {
-      if (nature) chime()
-    },
+    chime: () => scape.bell(),
     exit: () => story.exit(),
     explore,
     browse: () => browse(),
+    visit: goInto,
+    // Whoever stands at a door has its place made ready meanwhile. The hall opens quickly, and its offers belong to one visit.
+    foresee: (which: string, person: any) => which === 'hall' || person.words || prologue.expect(place(which, person, () => {}, { seen: freshly(person), dressing })),
     open,
     dialog,
     button,
@@ -920,11 +980,34 @@ async function start() {
     choose('fly')
     fromStory = true
   }
+  /** Whose diary lies open, and how far (menu/pages.js). */
+  const reading = pages({
+    dialog,
+    open,
+    button,
+    buttons: () => document.querySelectorAll<HTMLButtonElement>('.pages-button'),
+    who: () => {
+      if (screen === 'life') {
+        const now = prologue.reader()
+        if (now && !now.after) return { ...now, been: new Set() }
+      }
+      const person = journey.person()
+      if (!person || !['life', 'walk', 'fly'].includes(screen) || (screen === 'fly' && !fromStory)) return null
+      const life = lifeOf(person.life || (person.preset === 'Ana' ? 'ana' : person.preset))
+      if (!life) return null // practising by oneself, outside any story
+      const been = new Set<string>(person.been ?? [])
+      if (journey.roams) been.add('city')
+      return { id: life.id, name: person.name || life.name, at: 2, turn: person.turn, been, after: true }
+    },
+  })
   // The life glimpse renders its own generated scenes with the shared renderer.
   const prologue = createPrologue({
     onExit: toMenu,
     onDone: (person: any) => lifeDone?.(person),
     onPause: pause,
+    onPages: () => reading.show(),
+    onTouched: (thing?: string) => reading.point(thing),
+    onApproach: () => fx.render(!!inside, onDeck(p.x, p.z), show(p, unlit).revision),
     onWalk: () => mouse.take(),
     // The music follows the day: low beneath it, and stronger all the way through the crossing.
     music: {
@@ -978,6 +1061,43 @@ async function start() {
     swell: (to: number, seconds: number) => rest.audio.swell(to, seconds),
     lead: (life: any) => rest.audio.turnTo(pieceOf(life), 5),
   }, listen: () => mouse.take() })
+  // One evening met again from the other side. It shares the life scenes' camera and rooms, and keeps its own view.
+  const chair = createChair({ film: () => prologue.film(), make: (p: any) => prologue.make(p), release: (s: any) => prologue.release(s), lookOf, music: {
+    swell: (to: number, seconds: number) => rest.audio.swell(to, seconds),
+  } })
+  // The day moves with the way: gold on leaving the house by the water, twilight after the evenings, gold again, then full day.
+  const hours: Record<string, number> = { landing: 0, early: 0, lodge: 0, hall: 2, table: 0, round: 0, bench: 2, ward: 2, dusk: 1, house: 0, garden: 0, visit: 0, coil: 0, mist: 1, mornings: 1, gate: 0 }
+  // The places of the valley one walks into (after.js). `done('on')` when they were walked out of, 'back' when they were left.
+  const freshly = (person: any) => new Set<number>(person.carried >= 0 ? [person.carried] : [])
+  /** The Book opens with the places somebody has been in, and further with those they stayed in. Saved with the story. */
+  function known(person: any, id: string) {
+    if (!(person.been ??= []).includes(id)) person.been.push(id)
+  }
+  function goInto(which: string, person: any, done: (how: string) => void, seen: Set<number> = freshly(person)) {
+    const back = (how: string) => {
+        beginWalk()
+        mouse.take()
+        if (how === 'on') setLight(hours[which]), known(person, which + '+')
+        done(how)
+      },
+      sit = (i: number) => {
+        screen = 'chair'
+        document.body.dataset.mode = screen
+        keys.clear()
+        mouse.give() // every way out stands on the screen, and can be clicked
+        chair.open({ person, memory: i, from: 'Back to the hall', done: (how: string, sat: boolean) => how === 'park' ? (back('back'), journey.rest()) : (sat && seen.add(i), goInto(which, person, done, seen)) })
+      }
+    screen = 'life'
+    document.body.dataset.mode = screen
+    walk.hidden = true
+    keys.clear()
+    known(person, which)
+    let next = -1
+    const then = (how: string) => (next < 0 ? back(how) : sit(next)),
+      day = place(which, person, then, { seen, dressing, enter: (i: number) => ((next = i), prologue.out('in', true)), take: (i: number) => prologue.took((person.carried = person.carried === i ? undefined : i) === i) })
+    prologue.enter(day, person, () => back('back'), 'Back to the valley', { begun: true, dark: which === 'hall', free: () => mouse.give() })
+    person.words ? mouse.give() : mouse.take() // words are answered with buttons
+  }
   function gather(options: any) {
     screen = 'stage'
     document.body.dataset.mode = screen
@@ -1058,6 +1178,7 @@ async function start() {
   /** Beside someone, on foot and facing them. */
   function beside(id: string) {
     const who = neighbors.byId.get(id)!
+    if (screen === 'walk') journey.hide()
     if (screen !== 'fly') choose('fly')
     talk.close()
     const [x, z, a] = neighbors.before(who)
@@ -1071,6 +1192,7 @@ async function start() {
     sources: (name: string, data: any) => sources({ dialog, open, text }, name, data),
     free: () => !fly && !inside && !seated && !orbit && !planet && !$('hud').hidden,
     tell: say,
+    mine: () => String(journey.person()?.life || journey.person()?.preset || '').toLowerCase(),
   })
   const browse = meetPeople
   // Two who talk look at each other: the view turns to the other's face once and comes a little closer, and is free again after that.
@@ -1117,6 +1239,7 @@ async function start() {
     if (screen === 'swim') swim?.leave()
     if (screen === 'life') prologue.leave()
     stage.close()
+    chair.close()
     screen = 'entry'
     document.body.dataset.mode = screen
     sound.pause()
@@ -1139,7 +1262,7 @@ async function start() {
   }
   $('restore').onclick = () => ($('hud').hidden = false)
   function choose(mode: string, preview?: unknown) {
-    screen = mode === 'resume' || mode === 'start' ? 'story' : mode
+    screen = ['resume', 'start', 'continue'].includes(mode) ? 'story' : mode
     document.body.dataset.mode = screen
     entry.hidden = true
     $('hud').hidden = screen !== 'fly'
@@ -1160,6 +1283,7 @@ async function start() {
     }
     if (mode === 'start') story.lives()
     if (mode === 'resume') story.resume()
+    if (mode === 'continue') (story.latest() ?? { go: toMenu }).go()
     if (mode === 'practice') story.practice()
     if (mode === 'swim') {
       swim ??= createSwim(T, toMenu, music)
@@ -1168,7 +1292,36 @@ async function start() {
     if (mode === 'quiet') rest.start(nature, preview)
   }
   toMenu()
-  $('loading').hidden = true
+  // Chosen on the opening while the world was being made, or still to be chosen there.
+  opening.onchoice = (name: string, on: boolean) => {
+    if (name === 'sound') return silence(!on)
+    if (name === 'gentle') gentle = on
+    else (quality = on ? 0 : 1), (scale = 1)
+    applyPreferences()
+    resize()
+  }
+  for (const [name, on] of Object.entries(opening.state)) if (name !== 'sound') opening.onchoice(name, on)
+  if (opening.declined()) silence(true)
+  opening.onlevel = (to: number) => rest.audio.swell(to, 2.5)
+  document.dispatchEvent(new Event('life-language'))
+  const enter = (keys: boolean) => {
+    $('entry').inert = false
+    if (keys) $('routes').querySelector('button')!.focus({ preventScroll: true })
+  }
+  $('entry').inert = true
+  opening.ready(enter)
+  const pictures: number[] = []
+  let drawing = 0,
+    tried = 0,
+    best = Infinity,
+    settled = false
+  // As a site, the world is kept for the next visit, also without a connection (public/sw.js).
+  if (navigator.serviceWorker && (location.protocol === 'https:' || query.has('install')))
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((kept) => kept.active?.postMessage(performance.getEntriesByType('resource').map((r) => r.name)))
+      .catch(() => {})
   // Whoever rests on the menu for a moment finds the first day already made. Ana's is the likeliest.
   setTimeout(() => {
     if (screen !== 'entry') return
@@ -1192,11 +1345,28 @@ async function start() {
       ms = now - last,
       dt = Math.min(0.065, ms / 1000)
     last = now
+    if (opening.covers()) {
+      // Does this device ever draw smoothly? After that the world waits, and the opening has it all. While the world is being
+      // prepared even a fast one is slow for some seconds, so one good half second settles it, and only twelve without any count.
+      if (settled) {
+        requestAnimationFrame(frame)
+        return
+      }
+      if (document.hidden) pictures.length = drawing = 0
+      else if (ms < 2000) pictures.push(ms), (drawing += ms)
+      if (drawing > 500 && pictures.length > 3) {
+        best = Math.min(best, pictures.sort((a, b) => a - b)[pictures.length >> 1])
+        tried += drawing
+        pictures.length = drawing = 0
+        settled = best < 56 || tried > 12000
+        if (settled) opening.measured(best)
+      }
+    }
     if (renderer.getContext().isContextLost()) {
       requestAnimationFrame(frame)
       return
     }
-    prologue.tick(renderer, screen, stage.still())
+    prologue.tick(renderer, screen, screen === 'chair' ? chair.asking() : stage.still())
     const measuring = timing?.begin(trace.length)
     time.value += dt
     if (screen === 'swim') {
@@ -1205,6 +1375,9 @@ async function start() {
     } else if (screen === 'stage') {
       renderer.info.reset()
       stage.render(renderer, dt, !quality)
+    } else if (screen === 'chair') {
+      renderer.info.reset()
+      chair.render(renderer, dt, !quality)
     } else if (screen === 'life') {
       renderer.info.reset()
       prologue.render(renderer, cam, dt, !quality)
@@ -1246,7 +1419,10 @@ async function start() {
         const district = nearby(p.x, p.z)
         life.update(p, time.value, dt)
         const roaming = screen === 'fly'
-        neighbors.update(p, time.value, dialog.open ? 0 : dt, roaming && !fly, roaming)
+        // Whoever comes to the city through the story finds the same people at their day there.
+        const peopled = roaming || (screen === 'walk' && journey.roams)
+        // They go on with what they are doing: only in Explore do they stop for a talk.
+        neighbors.update(p, time.value, dialog.open ? 0 : dt, roaming && !fly, peopled)
         if (!dialog.open) {
           talk.tick(p, yaw, roaming && !fly && !inside && !seated)
           attend(dt)
@@ -1345,7 +1521,13 @@ async function start() {
         read: () => [inside?.id, fly, seated, label, scale],
         life: prologue,
         stage,
+        chair,
+        music: rest.audio,
         journey,
+        into: goInto,
+        doors: places,
+        stop: (step: string, person: any) => path({ step, person, plan: {}, save: () => '' }),
+        remember: (person: any, memory: number, done: any) => ((screen = document.body.dataset.mode = 'chair'), (walk.hidden = true), chair.open({ person, memory, done })),
         presets,
         live,
         neighbors,
@@ -1357,5 +1539,5 @@ async function start() {
 }
 start().catch((e) => {
   console.error(e)
-  $('loading').textContent = t('Cannot open the valley. Check WebGL2 support and reload. ') + e.message
+  opening.failed('The world could not open this time. Trying again often helps, and so does closing other tabs.')
 })

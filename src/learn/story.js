@@ -67,10 +67,15 @@ function decode(raw) {
           'mantle',
           ...(['Ana', 'River'].includes(s.person.preset) || lifeOf(s.person.preset) ? ['preset'] : []),
           ...(lifeOf(s.person.life) ? ['life'] : []),
-          ...(['act', 'leave'].includes(s.person.turn) ? ['turn'] : []),
+          ...['turn', 'picked'].filter((k) => ['act', 'leave'].includes(s.person[k])),
           ...(['f', 'm'].includes(s.person.body) ? ['body'] : []),
           ...(['spoke', 'quiet'].includes(s.person.farewell) ? ['farewell'] : []),
-          ...['amended', 'acted'].filter((k) => typeof s.person[k] === 'boolean'),
+          ...([0, 1, 2].includes(s.person.carried) ? ['carried'] : []),
+          ...([0, 1, 2].includes(s.person.sign) ? ['sign'] : []),
+          ...([0, 1, 2, 3].includes(s.person.looked) ? ['looked'] : []),
+          ...(['sea', 'roofs'].includes(s.person.morning) ? ['morning'] : []),
+          ...(Array.isArray(s.person.been) && s.person.been.length < 40 && s.person.been.every((b) => /^[a-z]{3,9}\+?$/.test(b)) ? ['been'] : []),
+          ...['amended', 'acted', 'words', 'rested', 'thought', 'visited', 'lit', 'fogged', 'before', 'spring', 'freeRoam', 'learnt', 'met', 'waited', 'opened', 'laid', 'stepped', 'hushed', 'leaned', 'tipped', 'washed'].filter((k) => typeof s.person[k] === 'boolean'),
         ].map((k) => [k, s.person[k]]),
       ),
     }
@@ -386,7 +391,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     })
   }
   function pickLife(life, back = () => preview(person), backLabel, how) {
-    if (life) return live(life, person, (after) => ((person = { ...person, farewell: after.farewell, turn: after.turn, amended: after.amended, acted: after.acted }), begin('shore')), back, backLabel, how)
+    if (life) return live(life, person, (after) => ((person = { ...person, farewell: after.farewell, turn: after.turn, picked: after.picked, amended: after.amended, acted: after.acted, words: after.words }), begin('shore')), back, backLabel, how)
     // A custom or quick-start character borrows the shape of one of the twelve days.
     frame('hall', 'A last day', 'How are you drawn?', 'Your character keeps their own name and look.')
     // Hair never decides a body. The person does, and can leave it open.
@@ -400,12 +405,28 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     gather({
       borrow: true,
       backLabel: 'Back',
-      choose: (p, how) => live(p, person, (after) => ((person = { ...person, life: p.id, farewell: after.farewell, turn: after.turn, amended: after.amended, acted: after.acted }), begin('shore')), borrow, 'Choose another life', how),
+      choose: (p, how) => live(p, person, (after) => ((person = { ...person, life: p.id, farewell: after.farewell, turn: after.turn, picked: after.picked, amended: after.amended, acted: after.acted, words: after.words }), begin('shore')), borrow, 'Choose another life', how),
       back: () => preview(person),
     })
   }
   function hasSave() {
     return slots.some((i) => !!read(i))
+  }
+  function open(i, s) {
+    practiceMode = false
+    person = s.person
+    slot = i
+    stamp = s.updated
+    step = s.step
+    notice = t('Story ') + slot + t(' · Saved in this browser')
+    page = s.letter
+    plan = s.plan
+    renderStep()
+  }
+  /** The story last played: whose it is, and the way straight back into it. */
+  function latest() {
+    const [found] = slots.map((i) => [i, read(i)]).filter(([, s]) => s).sort((a, b) => b[1].updated - a[1].updated)
+    return found && { name: found[1].person.name, go: () => open(...found) }
   }
   function resume() {
     practiceMode = false
@@ -422,19 +443,7 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
       person = s.person
       card()
       choices(
-        [
-          chapters[s.step],
-          () => {
-            person = s.person
-            slot = i
-            stamp = s.updated
-            step = s.step
-            notice = t('Story ') + slot + t(' · Saved in this browser')
-            page = s.letter
-            plan = s.plan
-            renderStep()
-          },
-        ],
+        [chapters[s.step], () => open(i, s)],
         ['Export', () => backup(s)],
         [
           'Remove',
@@ -644,5 +653,5 @@ export function createStory({ circle, browse, root, view, onExit, path, live, ga
     frame(scene, 'Everyday practice', title, body)
     choices([a, () => result(responseA)], [b, () => result(responseB)], full, ['All practices', practice])
   }
-  return { returnHub: renderStep, lives, start, resume, hasSave, practice, exit }
+  return { returnHub: renderStep, lives, start, resume, latest, hasSave, practice, exit }
 }

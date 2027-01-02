@@ -83,14 +83,14 @@ export function tick(still = true, where = 'menu') {
   // A piece that cost a frame is followed by a rest, so hitches never come in a row. The frame that follows tells what the
   // driver had to do, which no clock around the piece itself can see. On a machine that is slow anyway, `usual` is slow too.
   // Shaders cost their frames later still, while the task waits for them: those frames count as its own too.
-  // The next place (`first`) may rest for about ten seconds in all: being ready when someone walks on matters more.
+  // The next place (`first`) may rest for about six seconds in all: being ready when someone walks on matters more.
   const gap = began - last
   last = began
   const waiting = queue.find((x) => x.blocked && !x.idle && !x.hurry),
     cause = task ?? waiting
   if (where === 'life' && cause && !cause.hurry) {
     const busy = worked || waiting
-    if (busy && gap > usual * 1.5 && gap < 1000) rest = cause.first ? Math.min(44, 600 - (cause.rested ??= 0)) : 44
+    if (busy && gap > usual * 1.5 && gap < 1000) rest = cause.first ? Math.min(44, 360 - (cause.rested ??= 0)) : 44
     else if (!busy && gap < 1000) usual += (gap - usual) * 0.05
     worked = false
     if (rest-- > 0) return void (cause.rested = (cause.rested ?? 0) + 1)

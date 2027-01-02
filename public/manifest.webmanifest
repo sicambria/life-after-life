@@ -1,0 +1,14 @@
+{
+  "name": "Life after Life",
+  "short_name": "Life after Life",
+  "description": "A calm, gentle game about a last day, a peaceful world beyond it, and compassion along the way.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0a1a2a",
+  "theme_color": "#0a1a2a",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

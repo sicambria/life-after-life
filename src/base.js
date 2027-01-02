@@ -12,7 +12,7 @@ export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) 
 export const mat = (color, params = {}) => new T.MeshStandardMaterial({ color, ...params })
 export const tex = {},
   models = {}
-const file = (n) => window.files?.[n] || './' + n
+const file = (n) => window.files?.[n] || (window.opening?.light && n.endsWith('.jpg') ? './light/' : './') + n
 export async function load() {
   const loader = new T.TextureLoader(),
     gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)

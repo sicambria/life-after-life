@@ -28,6 +28,10 @@ export const chapters = {
   space: 'Room to grow',
   end: 'Morning on the water',
   listen: 'A quiet invitation',
+  bed: 'The house by the water, again',
+  dusk: 'The steps, at dusk',
+  house: 'A house with its lights on',
+  visit: 'A room you know',
 }
 export const exercises = [
   [

@@ -42,7 +42,8 @@ export function compass(hubs, roads) {
     }
     c.fillStyle = '#fff'
     c.font = 'bold 22px system-ui'
-    c.fillText('N', -8, -106)
+    c.textAlign = 'center'
+    c.fillText(t('N'), 0, -106)
     c.rotate(-yaw)
     c.beginPath()
     c.moveTo(0, -19)

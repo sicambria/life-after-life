@@ -59,25 +59,25 @@ Choose from the main menu. You can leave any of them at any moment.
 
 1. Open **[the game](https://sicambria.github.io/life-after-life/)** on a desktop or laptop computer with a recent web browser.
 2. Give the first load a few minutes.
-3. Choose your language in **Settings**, under **More**.
+3. Choose your language on the first screen, while the world opens. **What is this game?** tells you more there. You can change the language later in **Settings**, under **More**.
 4. On the main menu, choose **Start** (live a last day), **Explore** (fly freely, or press T to meet someone from history in an imagined conversation), **Meditate** (rest with scenery and music), **Learn** (practise care) or **Load** (continue a saved visit; it appears once you have one).
 
-**Moving around:** drag or move the mouse to look, **W A S D** to walk, **E** to answer or use something, **M** for the map, **Esc** to pause, change settings or leave. You can stop or go back at any time.
+**Moving around:** drag or move the mouse to look, **W A S D** to walk, **E** to answer or use something, **M** for the map, **J** for the diary of the life you are in, or the Book of Wisdom after the crossing, **Esc** to pause, change settings or leave. You can stop or go back at any time.
 
-This is a **public beta test**: some things are still rough, and your feedback is welcome. The first time you open **Learn**, a short note about this appears, and you can continue after ten seconds. The stories of the last day are spoken and captioned mainly in English, and most practices are in English for now.
+This is a **public beta test**: some things are still rough, and your feedback is welcome. The first time you open **Learn**, a short note about this appears, and you can continue after ten seconds. Text and captions follow the language you choose. The stories of the last day are spoken in English. The conversation with Lia and Jo is also spoken in Spanish and Hungarian, and has captions only in Portuguese, Chinese, Japanese and French.
 
 **Feedback:** [tell us how it went](https://forms.gle/XAtpJ1riquAyhjFg9).
 
 ## Guía rápida · Español
 
-1. Abre **[el juego](https://sicambria.github.io/life-after-life/)** en un ordenador de sobremesa o portátil con un navegador reciente.
+1. Abre **[el juego](https://sicambria.github.io/life-after-life/)** en una computadora de escritorio o portátil con un navegador reciente.
 2. La primera carga puede tardar unos minutos.
-3. Elige tu idioma en **Ajustes**, dentro de **Más**.
+3. Elige tu idioma en la primera pantalla, mientras se abre el mundo. Allí, **¿De qué trata este juego?** te cuenta más. Después puedes cambiar el idioma en **Ajustes**, dentro de **Más**.
 4. En el menú principal, elige **Empezar** (vivir un último día), **Explorar** (volar libremente, o pulsar T para conocer a alguien de la historia en una conversación imaginada), **Meditar** (descansar con paisajes y música), **Aprender** (practicar el cuidado) o **Cargar** (seguir una visita guardada; aparece cuando ya tienes una).
 
-**Para moverte:** arrastra o mueve el ratón para mirar, **W A S D** para caminar, **E** para responder o usar algo, **M** para el mapa, **Esc** para hacer una pausa, cambiar ajustes o salir. Puedes parar o volver atrás en cualquier momento.
+**Para moverte:** arrastra o mueve el ratón para mirar, **W A S D** para caminar, **E** para responder o usar algo, **M** para el mapa, **J** para el diario de la vida en la que estás, o el Libro de sabiduría después de la travesía, **Esc** para hacer una pausa, cambiar ajustes o salir. Puedes parar o volver atrás en cualquier momento.
 
-Esta es una **prueba beta pública**: algunas cosas aún están sin pulir y tus comentarios son bienvenidos. La primera vez que abras **Aprender**, aparecerá una breve nota sobre esto y podrás continuar pasados diez segundos. Las historias del último día se oyen en inglés y sus subtítulos están en su mayor parte en inglés; por ahora, la mayoría de las prácticas también.
+Esta es una **prueba beta pública**: algunas cosas aún están sin pulir y tus comentarios son bienvenidos. La primera vez que abras **Aprender**, aparecerá una breve nota sobre esto y podrás continuar pasados diez segundos. Los textos y los subtítulos aparecen en el idioma que elijas. Las historias del último día se oyen en inglés. También puedes escuchar la conversación con Lia y Jo en español y en húngaro. En portugués, chino, japonés y francés solo hay subtítulos.
 
 **Comentarios:** [cuéntanos cómo te fue](https://forms.gle/XAtpJ1riquAyhjFg9).
 
@@ -85,12 +85,12 @@ Esta es una **prueba beta pública**: algunas cosas aún están sin pulir y tus 
 
 1. Nyisd meg **[a játékot](https://sicambria.github.io/life-after-life/)** asztali vagy hordozható számítógépen, friss böngészőben.
 2. Az első betöltés eltarthat néhány percig.
-3. A nyelvet a **Beállítások** menü **Továbbiak** részében választhatod ki.
+3. Az első képernyőn, amíg a világ megnyílik, válaszd ki a nyelvet. Ugyanitt a **Miről szól ez a játék?** gombra kattintva többet is megtudhatsz. A nyelvet később a **Beállítások** menü **Továbbiak** részében módosíthatod.
 4. A főmenüben választhatsz: **Kezdés** (egy utolsó nap átélése), **Felfedezés** (szabad repülés, vagy a T billentyűvel elképzelt beszélgetés valakivel a történelemből), **Meditáció** (pihenés tájakkal és zenével), **Tanulás** (a gondoskodás gyakorlása) vagy **Betöltés** (elmentett látogatás folytatása; akkor jelenik meg, ha már van mentésed).
 
-**Mozgás:** húzd vagy mozgasd az egeret a körülnézéshez, **W A S D** a járáshoz, **E** a válaszadáshoz vagy használathoz, **M** a térképhez, **Esc** a szünethez, a beállításokhoz vagy a kilépéshez. Bármikor megállhatsz vagy visszafordulhatsz.
+**Mozgás:** húzd vagy mozgasd az egeret a körülnézéshez, **W A S D** a járáshoz, **E** a válaszadáshoz vagy használathoz, **M** a térképhez, **J** annak az életnek a naplójához, amelyben jársz, az átkelés után pedig a Bölcsességek könyvéhez, **Esc** a szünethez, a beállításokhoz vagy a kilépéshez. Bármikor megállhatsz vagy visszafordulhatsz.
 
-Ez egy **nyilvános bétateszt**: néhány dolog még kidolgozatlan, és szívesen fogadjuk a visszajelzésedet. Amikor először nyitod meg a **Tanulás** menüpontot, erről egy rövid üzenet jelenik meg, és tíz másodperc után folytathatod. Az utolsó nap történetei angolul szólalnak meg, és feliratuk is nagyrészt angol; a gyakorlatok többsége egyelőre szintén angol nyelvű.
+Ez egy **nyilvános bétateszt**: néhány dolog még kidolgozatlan, és szívesen fogadjuk a visszajelzésedet. Amikor először nyitod meg a **Tanulás** menüpontot, erről egy rövid üzenet jelenik meg, és tíz másodperc után folytathatod. A szövegek és a feliratok a választott nyelven jelennek meg. Az utolsó nap történetei angolul hangzanak el. A Liával és Jóval folytatott beszélgetést spanyolul és magyarul is hallhatod. Portugálul, kínaiul, japánul és franciául csak felirat van.
 
 **Visszajelzés:** [írd meg, milyen volt](https://forms.gle/XAtpJ1riquAyhjFg9).
 
@@ -98,38 +98,38 @@ Ez egy **nyilvános bétateszt**: néhány dolog még kidolgozatlan, és szíves
 
 1. Abra **[o jogo](https://sicambria.github.io/life-after-life/)** em um computador de mesa ou laptop com um navegador recente.
 2. A primeira abertura pode levar alguns minutos.
-3. Escolha seu idioma em **Configurações**, em **Mais**.
+3. Escolha seu idioma na primeira tela, enquanto o mundo se abre. Ali, **Sobre o que é este jogo?** conta mais. Depois, você pode mudar o idioma em **Configurações**, em **Mais**.
 4. No menu principal, escolha **Começar** (viva um último dia), **Explorar** (voe livremente ou pressione T para encontrar alguém da história em uma conversa imaginada), **Meditar** (descanse com paisagens e música), **Aprender** (pratique o cuidado) ou **Carregar** (continue uma visita salva; ela aparece quando você já tem uma).
 
-**Como se mover:** arraste ou mova o mouse para olhar, **W A S D** para caminhar, **E** para responder ou usar algo, **M** para o mapa, **Esc** para pausar, mudar configurações ou sair. Você pode parar ou voltar a qualquer momento.
+**Como se mover:** arraste ou mova o mouse para olhar, **W A S D** para caminhar, **E** para responder ou usar algo, **M** para o mapa, **J** para o diário da vida em que você está, ou o Livro de sabedoria depois da travessia, **Esc** para pausar, mudar configurações ou sair. Você pode parar ou voltar a qualquer momento.
 
-Este é um **beta público**: algumas coisas ainda estão incompletas ou podem não funcionar bem, e seu feedback é bem-vindo. Na primeira vez que abrir **Aprender**, uma nota curta sobre isso aparece, e você pode continuar depois de dez segundos. As histórias do último dia são faladas principalmente em inglês e suas legendas estão em sua maior parte em inglês; a maioria das práticas também está em inglês por enquanto.
+**Beta público:** algumas coisas ainda estão incompletas ou podem não funcionar bem, e seu feedback é bem-vindo. Na primeira vez que abrir **Aprender**, uma nota curta sobre isso aparece, e você pode continuar depois de dez segundos. Os textos e as legendas aparecem no idioma que você escolher. As histórias do último dia são faladas em inglês. Você também pode ouvir a conversa com Lia e Jo em espanhol e húngaro. Em português, chinês, japonês e francês, há apenas legendas.
 
 **Feedback:** [conte como foi](https://forms.gle/XAtpJ1riquAyhjFg9).
 
 ## 快速入门 · 中文
 
-1. 在装有近期浏览器的台式机或笔记本电脑上打开**[游戏](https://sicambria.github.io/life-after-life/)**。
+1. 在台式机或笔记本电脑上用较新版本的浏览器打开**[游戏](https://sicambria.github.io/life-after-life/)**。
 2. 第一次加载可能需要几分钟。
-3. 在**设置**的**更多**中选择你的语言。
+3. 世界打开时，在第一个画面上选择你的语言。点击那里的**这是一款什么样的游戏？**可以了解更多。之后也可以在**设置**的**更多**中更改语言。
 4. 在主菜单选择**开始**（度过最后一天）、**探索**（自由飞行，或按 T 去见一位历史人物，对话是想象的）、**冥想**（伴着风景和音乐安坐）、**学习**（练习关爱）或**读取**（继续一次已保存的访问；保存后会出现）。
 
-**移动方式：**拖动或移动鼠标环视，**W A S D** 行走，**E** 回答或使用物品，**M** 打开地图，**Esc** 暂停、更改设置或离开。你随时可以停下或返回。
+**移动方式：**拖动或移动鼠标环视，**W A S D** 行走，**E** 回答或使用物品，**M** 打开地图，**J** 打开你所在这段人生的日记（渡越之后则是《智慧之书》），**Esc** 暂停、更改设置或离开。你随时可以停下或返回。
 
-这是**公开测试版**：有些部分还未完成或运行不完美，欢迎你的反馈。第一次打开**学习**时，会出现一条简短说明，十秒后可以继续。最后一天的故事主要以英语配音，字幕大半也是英语；大多数练习目前也是英语。
+**公开测试版：**有些部分还未完成或运行不完美，欢迎你的反馈。第一次打开**学习**时，会出现一条简短说明，十秒后可以继续。文字和字幕会以你选择的语言显示。最后一天的故事以英语配音。与 Lia 和 Jo 的对话也有西班牙语和匈牙利语配音。葡萄牙语、中文、日语和法语只有字幕。
 
 **反馈：**[告诉我们你的体验](https://forms.gle/XAtpJ1riquAyhjFg9)。
 
 ## クイックスタート · 日本語
 
-1. 最近のブラウザを搭載したデスクトップまたはノートパソコンで**[ゲーム](https://sicambria.github.io/life-after-life/)**を開いてください。
+1. デスクトップパソコンかノートパソコンで、新しいバージョンのブラウザを使って**[ゲーム](https://sicambria.github.io/life-after-life/)**を開いてください。
 2. 初回の読み込みには数分かかることがあります。
-3. **設定**の**もっと見る**で言語を選んでください。
+3. 世界が開くまでの間に、最初の画面で言語を選んでください。同じ画面の**どんなゲームですか？**で、ゲームの紹介を読めます。言語はあとから**設定**の**もっと見る**で変えられます。
 4. メインメニューで、**始める**（最後の一日を生きる）、**探索する**（自由に飛ぶ。T キーで歴史上の人に会う。会話は想像によるものです）、**瞑想する**（景色と音楽で休む）、**学ぶ**（慈しみを実践する）、**読み込む**（保存した訪問を続ける。保存があると表示されます）を選んでください。
 
-**移動方法：**ドラッグするかマウスを動かして見回し、**W A S D** で歩き、**E** で答えたり使ったり、**M** でマップを、**Esc** で一時停止・設定変更・終了を行います。いつでも止まったり戻ったりできます。
+**移動方法：**ドラッグするかマウスを動かして見回し、**W A S D** で歩き、**E** で答えたり使ったり、**M** でマップを、**J** で今体験している人生の日記（渡ったあとは「知恵の本」）を開き、**Esc** で一時停止・設定変更・終了を行います。いつでも止まったり戻ったりできます。
 
-これは**公開ベータテスト**です。まだ未完成で、うまく動かないことがあります。ご意見を歓迎します。初めて**学ぶ**を開いたとき、このことについての短いお知らせが表示され、10秒後に進めます。最後の一日の物語は主に英語で話され、字幕も大半が英語で、ほとんどの練習も今は英語です。
+**公開ベータテスト：**まだ未完成で、うまく動かないことがあります。ご意見を歓迎します。初めて**学ぶ**を開いたとき、このことについての短いお知らせが表示され、10秒後に進めます。文章と字幕は、選んだ言語で表示されます。最後の一日の物語の音声は英語です。LiaやJoとの会話にはスペイン語とハンガリー語の音声もあります。ポルトガル語、中国語、日本語、フランス語は字幕のみです。
 
 **ご意見：**[体験を教えてください](https://forms.gle/XAtpJ1riquAyhjFg9)。
 
@@ -137,12 +137,12 @@ Este é um **beta público**: algumas coisas ainda estão incompletas ou podem n
 
 1. Ouvre **[le jeu](https://sicambria.github.io/life-after-life/)** sur un ordinateur de bureau ou portable avec un navigateur récent.
 2. Le premier chargement peut prendre quelques minutes.
-3. Choisis ta langue dans **Paramètres**, sous **Plus**.
+3. Choisis ta langue sur le premier écran, pendant que le monde s’ouvre. Tu peux y lire **C’est quoi, ce jeu ?** pour en savoir plus. Tu pourras changer de langue plus tard dans **Paramètres**, sous **Plus**.
 4. Dans le menu principal, choisis **Commencer** (vivre un dernier jour), **Explorer** (voler librement, ou appuyer sur T pour rencontrer quelqu’un de l’histoire, dans une conversation imaginée), **Méditer** (te reposer avec des paysages et de la musique), **Apprendre** (pratiquer le soin) ou **Charger** (continuer une visite sauvegardée ; elle apparaît quand tu en as une).
 
-**Pour te déplacer :** glisse ou déplace la souris pour regarder, **W A S D** pour marcher, **E** pour répondre ou utiliser quelque chose, **M** pour la carte, **Échap** pour faire une pause, changer les paramètres ou partir. Tu peux t’arrêter ou revenir à tout moment.
+**Pour te déplacer :** déplace la souris pour regarder autour de toi, avec ou sans le bouton enfoncé, **W A S D** pour marcher, **E** pour répondre ou utiliser quelque chose, **M** pour la carte, **J** pour le journal de la vie où tu es, ou le Livre de sagesse après la traversée, **Échap** pour faire une pause, changer les paramètres ou partir. Tu peux t’arrêter ou revenir à tout moment.
 
-Ceci est une **bêta publique** : certaines choses sont encore inachevées ou peuvent ne pas fonctionner, et ton retour est bienvenu. La première fois que tu ouvres **Apprendre**, une courte note à ce sujet apparaît, et tu peux continuer après dix secondes. Les histoires du dernier jour sont dites principalement en anglais et leurs sous-titres sont pour la plupart en anglais ; la plupart des pratiques sont aussi en anglais pour le moment.
+**Bêta publique :** certaines choses sont encore inachevées, approximatives ou peuvent ne pas fonctionner, et ton retour est bienvenu. La première fois que tu ouvres **Apprendre**, une courte note à ce sujet apparaît, et tu peux continuer après dix secondes. Les textes et les sous-titres s’affichent dans la langue que tu choisis. Les récits du dernier jour sont lus en anglais. Tu peux aussi écouter la conversation avec Lia et Jo en espagnol et en hongrois. En portugais, en chinois, en japonais et en français, seuls les sous-titres sont disponibles.
 
 **Retour :** [raconte-nous comment ça s’est passé](https://forms.gle/XAtpJ1riquAyhjFg9).
 

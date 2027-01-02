@@ -1,6 +1,6 @@
 /* Life glimpse and leaving. Captions are opaque, scalable and never rely on colour alone. */
 /* One even plate with a soft edge behind every line, so that its last word reads as well as its first. */
-:root{--plate:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cfilter id='a' x='-1' y='-1' width='3' height='3'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3Crect x='13' y='13' width='46' height='46' rx='10' fill='%230b0c10' fill-opacity='.7' filter='url(%23a)'/%3E%3C/svg%3E")}
+:root{--plate:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cfilter id='a' x='-1' y='-1' width='3' height='3'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3Crect x='13' y='13' width='46' height='46' rx='10' fill='%230b0c10' fill-opacity='.82' filter='url(%23a)'/%3E%3C/svg%3E")}
 #life{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;
   font:16px/1.45 system-ui,sans-serif;color:#f4efe2;touch-action:none;user-select:none;cursor:grab;--caption:130%}
 #life:active{cursor:grabbing}
@@ -48,8 +48,8 @@ body.large #life button{font-size:18px}
 #life button:disabled{opacity:.6;cursor:progress}
 #life.lifted .life-caption{position:fixed;top:74px;left:50%;transform:translateX(-50%)}
 /* While something near is being looked at, its words stand at the side, clear of it and of whoever sits behind it. */
-@media (min-width:1000px){#life.lifted .life-caption{left:auto;right:0;transform:none;max-width:min(470px,34vw);text-align:left;padding:26px 44px 26px 76px;background:linear-gradient(270deg,#050c10e0,#050c10c7 62%,#050c1080 82%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 16px calc(100% - 16px),#0000)}
-#life.lifted.leftward .life-caption{right:auto;left:0;padding:26px 76px 26px 44px;background:linear-gradient(90deg,#050c10e0,#050c10c7 62%,#050c1080 82%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 16px calc(100% - 16px),#0000)}}
+@media (min-width:1000px){#life.lifted .life-caption{left:auto;right:0;transform:none;max-width:min(470px,34vw);text-align:left;padding:26px 44px 26px 76px;background:linear-gradient(270deg,#050c10e0,#050c10df 62%,#050c10c9 82%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 16px calc(100% - 16px),#0000)}
+#life.lifted.leftward .life-caption{right:auto;left:0;padding:26px 76px 26px 44px;background:linear-gradient(90deg,#050c10e0,#050c10df 62%,#050c10c9 82%,#050c1000);border-image:none;mask:linear-gradient(#0000,#000 16px calc(100% - 16px),#0000)}}
 .life-caption i{font-style:normal;font-size:.7em;opacity:.75;margin-left:.4em}
 .life-caption i[hidden]{display:none}
 /* A place, or a part of the journey, introduces itself without stopping anyone: slowly there, slowly gone. */
@@ -63,6 +63,8 @@ body.large #life button{font-size:18px}
 @media (min-width:1000px){.life-place{left:4vw;transform:none;text-align:left;width:auto;max-width:44vw}.life-place::before{inset:-4px -20px}
   .life-place.other{left:auto;right:7vw;text-align:right}
   #life.lifted.leftward .life-caption,#life.lifted:not(.leftward):has(.life-place.other.shown) .life-caption{top:26vh}}
+/* On a phone held sideways the name of the place stands between the notice above and the two buttons at the side. */
+@media (max-height:500px){.life-place{top:38px;width:min(46vw,420px)}.life-place strong{font-size:28px}}
 /* A soft light over the next thing, or at the side to turn to. */
 .life-guide{position:absolute;z-index:2;width:0;height:0;pointer-events:none}
 .life-guide i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#fff8e2 0,#ffd98a 45%,#ffb84a00 72%);
@@ -97,6 +99,7 @@ body.large #life button{font-size:18px}
 .gentle .life-place,.gentle .life-cover::before{transition-duration:.01s;transition-delay:0s}
 #life .life-acts>button.aside{opacity:0;pointer-events:none}
 #life .life-acts>button.aside:focus-visible{opacity:1}
+#life button:focus-visible{outline:2px solid #fff4ce;outline-offset:2px;box-shadow:0 0 0 5px #132128}
 /* On arrival these words have the lower part of the view, and the name of the place the upper. */
 body:has(.life-cover) #walk-caption{visibility:hidden}
 /* Before a day opens there is only pale light: dark words, and an amber light, with no dusk behind them. */

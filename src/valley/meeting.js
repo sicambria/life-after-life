@@ -8,6 +8,9 @@ import { alsoHush, hush } from '../learn/conversation.js'
 import { life } from '../shared/store.js'
 import { named } from './named.js'
 import { TOPICS } from './topics.js'
+import { BEDS, BIRD } from '../life/traces.js'
+
+const WATERED = 'You water, and they hold the leaves aside. Buds that were shut this morning open, one after another.', AGAIN = 'It will be in flower the next time you come by.'
 
 const kept = (key, empty) => {
   try {
@@ -29,7 +32,7 @@ const TOLD = /^(who|belief|choice|why|cost|here)$/
 
 /** Words told with a quiet, kind face and no more than the trace of a smile. In a greeting they are usually a joke, and stay one. The English line is asked, for it is the one in every conversation. */
 const GRAVE = /\b(kill\w*|murder\w*|massacre\w*|died|dead|death|dying|hang(ed|ing)|shot|bomb\w*|genocide|slav\w*|lynch\w*|camps?|gas|tortur\w*|starv\w*|famine|widow\w*|grave|graves|corpse\w*|bodies|wounded|orphan\w*|suicide|war|wars|prison\w*|jail\w*|arrest\w*|beat(en)?|whip\w*|cancer|buried|funeral|assassin\w*|apartheid|ashamed|regret\w*)\b/i
-export function meeting({ residents, root, sources, free, tell }) {
+export function meeting({ residents, root, sources, free, tell, mine = () => '' }) {
   const audio = new Audio(), words = new Map()
   let spokenOf = new Set(), awaited = null, who = null, node = '', started = 0, spoken = 0, passed = null, timer = 0, ended = 0
   alsoHush.add(() => audio.pause())
@@ -82,6 +85,7 @@ export function meeting({ residents, root, sources, free, tell }) {
     node = key
     if (key in TOPICS || TOLD.test(key)) spokenOf.add(key)
     const { replies } = line(data, key), text = say(data, key)
+    if (replies.length && residents.bed(who)) replies.push([t('Water the bed together'), 'water'])
     root.querySelector('.said').textContent = answer ?? ''
     const p = root.querySelector('.line')
     p.textContent = heard.textContent = text
@@ -118,6 +122,17 @@ export function meeting({ residents, root, sources, free, tell }) {
     if (!b || !who || !data) return false
     const to = b.dataset.to, answer = b.lastChild.textContent
     who.figure?.nod()
+    if (to === 'water') {
+      // Nothing is said for a while. What there was to answer stays where it was.
+      const own = BEDS[mine()]
+      residents.water(who, own && BIRD[mine()][0]), hush(), audio.pause(), clearTimeout(timer), (spoken = 0)
+      who.figure?.smile(0.6)
+      root.querySelector('.said').textContent = ''
+      root.querySelector('.line').textContent = heard.textContent = t(own ? WATERED + ' ' + own + ' ' + AGAIN : WATERED + ' ' + AGAIN)
+      b.remove()
+      root.querySelectorAll('.replies kbd').forEach((k, n) => (k.textContent = n + 1))
+      return true
+    }
     show(data, to, answer)
     return true
   }

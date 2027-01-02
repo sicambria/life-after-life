@@ -2,6 +2,7 @@
 import { workplace } from './work.js'
 import { lakeside } from './lake.js'
 import { market } from './market.js'
+import { setting } from './settings.js'
 import { scape } from '../shared/scape.js'
 import * as T from 'three'
 import { loadSet } from '../shared/store.js'
@@ -25,7 +26,7 @@ export function circleStage(scene, view, ground, gentle, mute) {
   // One opening in the timber seats faces the water. The visitor sits here.
   const bank = new T.Vector3(-38,0,63), gaze = new T.Vector3()
   const bearing = i => (i - 3.5) * Math.PI * 2 / 9
-  let work, lake, witness, shift, council, seat, active, lineStart
+  let work, room, lake, witness, shift, council, seat, active, lineStart
   let group, people, token, start, turn, angle, focus, map, title, effect
   const point = new T.Vector3()
   let lights = []
@@ -45,6 +46,8 @@ export function circleStage(scene, view, ground, gentle, mute) {
     if (!group) return
     work?.dispose()
     work=null
+    room?.dispose()
+    room=null
     lake?.dispose()
     lake=null
     shift?.dispose()
@@ -102,7 +105,12 @@ export function circleStage(scene, view, ground, gentle, mute) {
     if (title === 'Solution-focused brief coaching') shift = market(group,people,ground,gentle)
     witness=title==='Witness in silence'
     if (council || witness) lake=lakeside(group,people,council ? bank : new T.Vector3(-18,ground(-18,59),59),council)
-    if(!lake && !shift) work=workplace(title,group,people,new T.Vector3(0,ground(0,29),29),gentle)
+    if(!lake && !shift) {
+      const origin=new T.Vector3(0,ground(0,29),29)
+      room=setting(title,origin)
+      if(room)group.add(room.group)
+      work=workplace(title,group,people,origin,gentle)
+    }
     angle = focus = 0
   }
   function show(step, path = 0, speaker = '', line = '', phase = '', history = [], index = 0) {
@@ -158,7 +166,8 @@ export function circleStage(scene, view, ground, gentle, mute) {
       return
     }
     if(work) {
-      work.tick()
+      work.tick(gentle() ? 0 : time)
+      room?.tick(gentle() ? 0 : time)
       angle+=(focus-angle)*k
       const floor=['Make amends','River kinship','Care for water','Set a boundary'].includes(title)
       const radius=Math.max(floor ? 3.22 : 2.65,2.4*innerHeight/innerWidth)

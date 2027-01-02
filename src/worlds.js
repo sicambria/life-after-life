@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js'
 import { tex, clamp } from './base.js'
-import { garden, conifer, waterHaze } from './gardens.js'
+import { garden, conifer, waterHaze, globe, radius } from './gardens.js'
 import { time } from './light.js'
 
 export const worlds = ['Spiritual Worlds', 'Saffron Sea', 'Vesper Ice']
@@ -9,6 +9,7 @@ const sky = `
 ${waterHaze}
 uniform sampler2D grain,cloud;
 uniform float time,world,orbit,longitude,latitude,range,aspect;
+uniform mat3 compass;
 varying vec3 ray;
 float noise3(vec3 q){
  vec3 l=floor(q),f=fract(q);f=f*f*(3.-2.*f);
@@ -32,9 +33,10 @@ float stars(vec3 dir,float freq,float radius){
  return (1.-smoothstep(.0,radius,r))*smoothstep(.55,.95,jitter.x);
 }
 void main(){
- vec3 d=normalize(ray);
  bool high=orbit>.5;
- if(!high && cameraPosition.y<0.){gl_FragColor=vec4(submerged(vec3(0.),d*500.,time),1.);return;}
+ vec3 local=normalize(ray);
+ vec3 d=high?local:compass*local;
+ if(!high && cameraPosition.y<0.){gl_FragColor=vec4(submerged(vec3(0.),local*500.,time,world>1.5),1.);return;}
  vec3 rd=high?normalize(vec3(ray.xy*vec2(aspect,1.)*.53,-1.)):d;
  vec3 ro=high?vec3(0.,0.,range):vec3(-1.45,-1.42,4.);
  vec3 sun=normalize(vec3(-.83,.46,.38));
@@ -59,6 +61,8 @@ void main(){
   p.xz=spin(longitude+time*.012)*p.xz;
   p.x+=world*17.+(high?0.:7.);
   float elevation=hills(3.3*p);
+  if(world>.5&&world<1.5)elevation=.83*elevation+.17*hills(14.*p)-.033;
+  if(world>1.5)elevation=.44+.28*abs(2.*hills(p*vec3(4.,2.,8.))-1.);
   float relief=1.-abs(2.*hills(22.*p+elevation)-1.);
   elevation+=.085*(relief-.58);
   float height=max(elevation-.5,0.)*(.055+.14*relief*relief);
@@ -87,7 +91,7 @@ void main(){
   col+=air*pow(rim,2.8)*(.21+.96*smoothstep(-.3,.6,sunlit));
   col/=1.+max(col-.84,vec3(0.));
  }else if(b>0.) col+=air*.56*exp(min(disc,0.)*19.)*(.62-.45*rd.x);
- if(world>.5){
+ if(world>.5&&world<1.5){
   vec3 axis=normalize(vec3(-.31,1.,.29));
   float hit=-dot(ro,axis)/dot(rd,axis);
   if(hit>0.&&hit<t){
@@ -105,11 +109,15 @@ void main(){
   vec3 l=normalize(vec3(-.5,.24,-1.));
   float delta=length(d-l);
   vec2 st=vec2(atan(d.x,-d.z)/6.283+.53,.5+asin(max(d.y,0.))*.318);
-  float haze=exp(-max(d.y,0.)*5.4);
+  float radius=world<1.5?${radius(1)}.:${radius(2)}.;
+  float h=max(cameraPosition.y,0.);
+  float limb=-sqrt(h*(2.*radius+h))/(radius+h);
+  float haze=exp(-abs(local.y-limb)*5.4);
+  col+=air*.5*exp(-abs(local.y-limb)*44.);
   float curtain=sin(7.*d.x+2.*d.z+time*.08+noise3(5.*d)*2.);
   float glow=exp(-abs(d.y-.37-.084*curtain)*12.);
   if(world>1.5)col+=vec3(.042,.57,.37)*glow*(.26+.74*noise3(vec3(90.*d.x,4.*d.y,38.*d.z+time*.09)));
-  col=mix(col,air*.19,haze)+texture2D(cloud,st).rgb*gold*.19;
+  col=mix(col,air*.19,haze)+texture2D(cloud,st).rgb*gold*.19*(1.-smoothstep(100.,900.,h));
   col+=gold*(.006/(.002+delta*delta)+haze*.49);
  }
  gl_FragColor=vec4(col,1.);
@@ -134,6 +142,7 @@ export function planets(marine) {
     grain: { value: grain },
     cloud: { value: tex.dusk },
     world: { value: 0 },
+    compass: { value: new T.Matrix3() },
     orbit: { value: 1 },
     aspect: { value: 1 },
     range: { value: 3 },
@@ -174,7 +183,12 @@ export function planets(marine) {
     u.latitude.value = pitch
     u.range.value = range / Math.min(cam.aspect, 1)
     for (const [key, site] of sites) site.group.visible = !orbit && key === id
-    if (!orbit && id) sites.get(id).update(cam.position)
+    if (!orbit && id) {
+      const a = cam.position.x / radius(id), b = cam.position.z / radius(id)
+      const { sin, cos } = Math
+      u.compass.value.set(cos(a), sin(a)*cos(b), -sin(a)*sin(b), -sin(a), cos(a)*cos(b), -cos(a)*sin(b), 0, sin(b), cos(b))
+      sites.get(id).update(cam.position, u.compass.value)
+    }
     renderer.render(scene, cam)
   }
   return { land, draw }
@@ -186,13 +200,17 @@ function shore(id, marine) {
   const noise = new SimplexNoise({ random })
   const group = new T.Group(),
     warm = id === 1
-  const n = 512,
-    step = 9
+  // Keep nine-metre samples around the landing. Spread the outer rows to the poles and seam.
+  const n = 640, step = 9, inner = 176, R = radius(id), half = Math.PI * R
+  const coordinate = (i, limit) => Math.sign(i) * (Math.min(Math.abs(i), inner) * step +
+    Math.max(0, Math.abs(i) - inner) * (limit - inner * step) / (n / 2 - inner))
+  const index = (x, limit) => n / 2 + Math.sign(x) * (Math.min(Math.abs(x) / step, inner) +
+    Math.max(0, Math.abs(x) - inner * step) * (n / 2 - inner) / (limit - inner * step))
   const mesh = new T.PlaneGeometry(1, 1, n, n),
     pos = mesh.attributes.position
   for (let k = 0; k < pos.count; k++) {
-    const x = ((k % (n + 1)) - n / 2) * step,
-      z = (Math.floor(k / (n + 1)) - n / 2) * step
+    const x = coordinate(k % (n + 1) - n / 2, half),
+      z = coordinate(Math.floor(k / (n + 1)) - n / 2, half / 2)
     const d = Math.hypot(x, z)
     const u = x + id * 2345,
       v = z + 1234
@@ -205,23 +223,54 @@ function shore(id, marine) {
     const mask = clamp((channel - 53) / 169, 0, 1)
     y = y * mask + (mask - 1) * 18 + shelf
     y += 7 * noise.noise(x / 55, z / 61) + 3 * noise.noise(x / 25, z / 29)
-    y = (y + 28) * clamp((1740 - Math.max(Math.abs(x), Math.abs(z))) / 320, 0, 1) - 28
+    // Beyond the first bay, broken chains of mesas or parallel glacial valleys.
+    const reach = T.MathUtils.smoothstep(d, 500, 1700)
+    const belt = noise.noise(x / 1750, z / 1580)
+    const spine = Math.abs(noise.noise(x / 820 + belt, z / 2350))
+    const land = warm ? Math.floor((belt + ridge * .46 - .13) * 5) * 46 + shelf
+      : (spine * spine * 430 + belt * 180 + ridge * 55 - 54)
+    y = T.MathUtils.lerp(y, land, reach)
+    // Meridians converge at the poles. Fade high ridges into low islands before
+    // the same east-west relief would be squeezed into rows of narrow fins.
+    const polar = T.MathUtils.smoothstep(Math.cos(z / R), .04, .68)
+    y = (y + 28) * polar * T.MathUtils.smoothstep(half - Math.abs(x), 0, 800) - 28
     if (y < -11) y = -11 - 10 * (1 - Math.exp((y + 11) / 10))
     const mix = clamp((d - 33) / 67, 0, 1)
     pos.setXYZ(k, x, (1 - mix) * (8 - 0.004 * d * d + noise.noise(x / 18, z / 18) * 0.62) + mix * y, z)
   }
   mesh.computeVertexNormals()
-  function height(x, z) {
-    const u = x / step + n / 2,
-      v = z / step + n / 2,
-      i = Math.floor(u),
-      j = Math.floor(v),
-      a = u - i,
-      b = v - j,
-      k = i + j * (n + 1)
-    return a + b < 1
-      ? pos.getY(k) * (1 - a - b) + pos.getY(k + 1) * a + pos.getY(k + n + 1) * b
-      : pos.getY(k + n + 2) * (a + b - 1) + pos.getY(k + 1) * (1 - b) + pos.getY(k + n + 1) * (1 - a)
+  // A flat interpolation can miss a curved ridge by metres. Cast from the centre
+  // through the visitor into the same triangles as the renderer.
+  const ray = new T.Ray(), hit = new T.Vector3(), corners = Array.from({ length: 4 }, () => new T.Vector3())
+  function radial(v, x, z, r) {
+    const a = x / R, b = z / R
+    return v.set(Math.sin(a) * Math.cos(b) * r, Math.sin(b) * r, Math.cos(a) * Math.cos(b) * r)
+  }
+  function sample(v, i) {
+    radial(v, pos.getX(i), pos.getZ(i), R + pos.getY(i))
+  }
+  function height(x, z, retry = true) {
+    x = clamp(x, -half, half)
+    z = clamp(z, -half / 2, half / 2)
+    const i = Math.min(n - 1, Math.floor(index(x, half)))
+    const j = Math.min(n - 1, Math.floor(index(z, half / 2)))
+    radial(ray.direction, x, z, 1)
+    const [a, b, c, d] = corners
+    // An edge along a parallel bows slightly towards the pole.
+    for (const row of [j, j + (z > 0 ? -1 : 1)]) {
+      if (row < 0 || row >= n) continue
+      const k = i + row * (n + 1)
+      sample(a, k)
+      sample(b, k + 1)
+      sample(c, k + n + 1)
+      sample(d, k + n + 2)
+      if (ray.intersectTriangle(a, b, c, false, hit) || ray.intersectTriangle(d, c, b, false, hit))
+        return hit.length() - R
+    }
+    // A ray exactly on a shared edge can round outside both triangles.
+    // Retry at most one millimetre into the cell on each axis.
+    if (retry) return height(x + (i + .5 - index(x, half)) * .002, z + (j + .5 - index(z, half / 2)) * .002, false)
+    return -21 // the seam and both poles are deep water
   }
   // Elevations at the same vertices used for foot placement drive the shoals and surf.
   const depths = new T.DataTexture(
@@ -240,30 +289,43 @@ function shore(id, marine) {
     for (let d = 2; d <= 36; d += 2) {
       const sample = k - d * (n + 1) - d / 2
       if (sample < 0 || k % (n + 1) < d / 2) break
-      horizon = Math.max(horizon, (pos.getY(sample) - y) / (step * d))
+      horizon = Math.max(horizon, (pos.getY(sample) - y) / (pos.getZ(k) - pos.getZ(sample)))
     }
     shade[k] = 255 * clamp((horizon - 0.15) * 4, 0, 1)
   }
   const shelter = new T.DataTexture(shade, n + 1, n + 1, T.RedFormat)
   shelter.magFilter = shelter.minFilter = T.LinearFilter
   shelter.needsUpdate = true
+  const sun = new T.Vector3(), inverse = new T.Matrix3()
   const surface = (water) =>
     new T.ShaderMaterial({
       side: water ? T.DoubleSide : T.FrontSide,
       uniforms: {
         time,
         shelter: { value: shelter },
+        sun: { value: sun },
         depths: { value: depths },
         rock: { value: tex.rock },
         waves: { value: tex.normal },
       },
-      vertexShader: `varying vec3 pt,n;
-  void main(){pt=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`,
-      fragmentShader: `uniform float time;uniform sampler2D rock,waves,depths,shelter;varying vec3 pt,n;
+      vertexShader: `${globe(id)}
+  varying vec3 pt,n,place;varying vec2 grid;
+  void main(){
+    pt=position;${water ? 'pt.y=0.;' : ''}
+    grid=(vec2(uv.x,1.-uv.y)*${n}.+.5)/${n+1}.;
+    place=globe(pt);
+    vec3 up=normalize(place-vec3(cameraPosition.x,-${R}.,cameraPosition.z));
+    ${water ? 'n=up;' : `
+    float b=cameraPosition.z/${R}.;
+    vec3 east=normalize(cross(up,vec3(0.,sin(b),cos(b))));
+    n=mat3(east,up,cross(east,up))*normal;`}
+    gl_Position=projectionMatrix*viewMatrix*vec4(place,1.);
+  }`,
+      fragmentShader: `uniform float time;uniform vec3 sun;uniform sampler2D rock,waves,depths,shelter;varying vec3 pt,n,place;varying vec2 grid;
   ${waterHaze}
   void main(){
-   vec3 v=normalize(cameraPosition-pt);
-   vec3 l=normalize(vec3(-.5,.24,-1.));
+   vec3 v=normalize(cameraPosition-place);
+   vec3 l=sun;
    vec3 fog=${warm ? 'vec3(.91,.61,.4)' : 'vec3(.48,.76,.84)'};
    vec3 col;
    ${
@@ -274,22 +336,22 @@ function shore(id, marine) {
     if(cameraPosition.y<0.){
       vec3 r=reflect(-v,normalize(vec3(w.x,1.5,w.y)));
       vec3 surface=mix(vec3(.021,.21,.27),vec3(.94,1.,1.),smoothstep(.46,.74,-r.y));
-      gl_FragColor=vec4(submerged(surface,pt-cameraPosition,time),1.);return;
+      gl_FragColor=vec4(submerged(surface,place-cameraPosition,time,${!warm}),1.);return;
     }
-    float depth=52.-texture2D(depths,.5+st/4617.).r*63.75;
+    float depth=52.-texture2D(depths,grid).r*63.75;
     float shoal=texture2D(rock,st*.012+w*.024).r;
     float streak=texture2D(waves,st*.004+time*.001).r;
     float current=texture2D(rock,st*.003+w*.02).g;
     float bath=depth+6.*streak-9.*shoal+1.8*w.x+6.*current;
     float lace=texture2D(waves,st*.029+vec2(.004,-.003)*time+current*.09).x;
-    vec3 r=reflect(-v,normalize(vec3(w.x*.31,1.,w.y*.31)));
+    vec3 r=reflect(-v,normalize(n+vec3(w.x*.31,0.,w.y*.31)));
     float shine=pow(max(dot(l,r),0.),164.);
     vec3 deep=${warm ? 'vec3(.013,.138,.204)' : 'vec3(.014,.073,.19)'};
     vec3 shallows=${warm ? 'vec3(.12,.78,.65)' : 'vec3(.24,.74,.85)'};
     col=mix(shallows,deep,smoothstep(-3.,26.,bath));
     col*=.65+.34*streak+.37*shoal+.16*lace;
     col+=vec3(.26,.37,.31)*smoothstep(.63,.91,lace)*smoothstep(.4,.87,streak);
-    float fresnel=.055+.77*pow(1.-abs(v.y),3.);
+    float fresnel=.055+.77*pow(max(0.,1.-abs(dot(v,normalize(n)))),3.);
     col=mix(col,fog*(.7+.54*streak),fresnel)+fog*shine*2.;
     float breaker=sin(depth*2.-time*1.6+3.*w.x);
     float foam=(1.-smoothstep(.3,6.,depth))*(.35+.62*smoothstep(.52,1.,breaker))*smoothstep(.06,.46,length(w));
@@ -301,12 +363,12 @@ function shore(id, marine) {
       vec2 chop=texture2D(waves,st*.074+.017*time).xy+texture2D(waves,st.yx*.128-.023*time).yx-1.;
       float ripple=sin(12.*st.x+2.*sin(st.y*1.81));
       float pattern=.62+.58*texture2D(rock,st*.28).r+.071*ripple+1.6*pow(max(0.,1.-length(chop)*2.7),3.);
-      gl_FragColor=vec4(submerged(vec3(.34,.66,.71)*pattern,pt-cameraPosition,time),1.);return;
+      gl_FragColor=vec4(submerged(${warm ? 'vec3(.67,.58,.34)' : 'vec3(.35,.59,.82)'}*pattern,place-cameraPosition,time,${!warm}),1.);return;
     }
     float large=texture2D(rock,st*.004).g;
     float small=texture2D(rock,st*.063).g;
     float veins=texture2D(rock,st*.019+large*.3).r;
-    float slope=normalize(n).y;
+    float slope=dot(normalize(n),normalize(place-vec3(cameraPosition.x,-${R}.,cameraPosition.z)));
     float snow=smoothstep(${warm ? '211.,269.' : '28.,112.'},pt.y+large*88.+slope*61.-47.);
     float ledge=sin(.45*pt.y+large*12.+small*4.+veins*6.);
     vec3 cliff=${warm ? 'vec3(.59,.242,.098)' : 'vec3(.103,.26,.39)'};
@@ -320,15 +382,16 @@ function shore(id, marine) {
     col*=.54+max(0.,dot(normalize(n),l))*1.21;
    `
    }
-   col*=mix(vec3(1.),vec3(.41,.55,.71),texture2D(shelter,.5+pt.xz/4617.).r);
+   col*=mix(vec3(1.),vec3(.41,.55,.71),texture2D(shelter,grid).r);
    float air=mix(.00081,.00032,smoothstep(55.,440.,cameraPosition.y));
-   gl_FragColor=vec4(mix(col,fog,1.-exp(-distance(pt,cameraPosition)*air)),1.);
+   gl_FragColor=vec4(mix(col,fog,1.-exp(-distance(place,cameraPosition)*air)),1.);
   }`,
     })
-  group.add(
-    new T.Mesh(mesh, surface(false)),
-    new T.Mesh(new T.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), surface(true)),
-  )
+  for (const water of [false, true]) {
+    const layer = new T.Mesh(mesh, surface(water))
+    layer.frustumCulled = false
+    group.add(layer)
+  }
   // Grouped outcrops leave the landing approach open.
   const stone = new T.InstancedMesh(
     warm ? new T.DodecahedronGeometry(1, 1) : new T.CylinderGeometry(0.19, 0.56, 2, 6),
@@ -368,6 +431,12 @@ function shore(id, marine) {
     }
   }
   stone.count = count
+  stone.frustumCulled = false
+  stone.material.onBeforeCompile = (shader) => {
+    shader.vertexShader = globe(id) + shader.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition=viewMatrix*vec4(globe((instanceMatrix*vec4(transformed,1.)).xyz),1.);
+      gl_Position=projectionMatrix*mvPosition;`)
+  }
   const forest = garden(group, time, warm ? 'SAFFRON' : 'ICE')
   const canopy = new T.IcosahedronGeometry(1)
   const pine = conifer(random)
@@ -422,10 +491,11 @@ function shore(id, marine) {
   }
   forest.finish()
   const lamp = new T.DirectionalLight(warm ? 0xffc38b : 0xb8e5ff, 2.5)
-  lamp.position.set(-0.5, 0.24, -1)
   group.add(stone, lamp, new T.HemisphereLight(0xffeee9, 0x836f89, 1.2))
   let reef
-  function update(eye) {
+  function update(eye, compass) {
+    sun.set(-0.5, 0.24, -1).normalize().applyMatrix3(inverse.copy(compass).transpose())
+    lamp.position.copy(sun)
     stone.visible = eye.y >= 0
     if (eye.y < 0 && !reef && marine) reef = marine(group, time, height, warm)
     reef?.(eye)

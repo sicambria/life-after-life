@@ -58,10 +58,11 @@ const CARE = /ward|care-home|hospital|clinic|staff room|visiting/i,
   KITCHEN = /kitchen|staff room/i
 export function world(ctx) {
   const place = String(ctx.place ?? ''),
-    who = preset(ctx.life)
+    who = preset(String(ctx.life).split(' ')[0]), // a place after the crossing is named after the life it belongs to
+    lived = who?.scenes.find((s) => s.place === place)
   return {
     place,
-    scene: who?.scenes.find((s) => s.place === place),
+    scene: lived && ctx.things ? { ...lived, things: ctx.things } : lived, // seen again later, it is the same room with other things in it
     at: who?.scenes.findIndex((s) => s.place === place) ?? -1,
     home: HOMES[who?.id] ?? HOMES.ana,
     life: who?.id ?? 'ana',
@@ -69,7 +70,7 @@ export function world(ctx) {
     office: OFFICE.test(place),
     h: ctx.h ?? 2.7,
     index: ctx.index,
-    seed: `${ctx.life}|${place}|${ctx.index ?? 0}`,
+    seed: `${lived ? who.id : ctx.life}|${place}|${ctx.index ?? 0}`,
   }
 }
 /** This scene's keepsakes or people in a prop's own frame: the prop at ctx.index when it matches, else any of its type. */
@@ -1646,6 +1647,16 @@ const MAKE = {
     k.loft('metal', [at(-0.045, 0.762, 0.03), at(-0.012, 0.768, 0.05), at(-0.002, 0.79, 0.055), at(0, 0.93, 0.05), at(0.003, 0.947, 0.053)], 0xa9adb2, { caps: [0] })
     k.lathe('metal', [[0, 0], [0.026, 0.001], [0.03, 0.004]], hx, 0.7625, hz, 0x6d7176)
     for (let i = 0; i < 9; i++) k.rod('metal', 0.0032, 0.33, -0.15 + i * 0.05, 0.9484, 0.015, 0xa9adb1, { axis: 'z', seg: 6 })
+    // Perforated strainer and the last drops between the ridges of the draining board.
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4
+      k.rod('matte', 0.0036, 0.0006, hx + 0.016 * cos(a), 0.7633, hz + 0.016 * sin(a), 0x171d20, { seg: 8 })
+    }
+    const drops = seeded('drainer')
+    for (let i = 0; i < 36; i++) {
+      const x = -0.125 + (i % 8) * 0.05 + (drops() - 0.5) * 0.026
+      k.ball('gloss', 0.001 + 0.003 * drops(), x, 0.9475, 0.015 + (drops() - 0.5) * 0.32, 0x8fadb4, { s: [1, 0.42, 1.3], seg: 7, rows: 4 })
+    }
     const tz = -0.195
     k.lathe('metal', [[0, 0], [0.026, 0], [0.024, 0.01], [0.015, 0.016], [0.014, 0.05], [0, 0.05]], hx, 0.9475, tz, 0xd6d9dc)
     k.tube('metal', [[hx, 0.99, tz], [hx, 1.12, tz], [hx, 1.2, tz + 0.045], [hx, 1.2, tz + 0.115], [hx, 1.145, tz + 0.15], [hx, 1.125, tz + 0.15]], 0.0105, 0xd6d9dc, { steps: 36, seg: 12 })
@@ -1788,6 +1799,27 @@ const MAKE = {
     if (kind === 'ben' || kind === 'ibrahim') k.stack(4, 0.14, 1.99, 0.1, cells, 0.24)
     if (kind === 'peter') k.box('satin', 0.32, 0.24, 0.24, 0.3, 2.11, 0, 0xb9bcc0), k.page('plain', 0.1, 0.05, 0.3, 2.12, 0.1205)
     return k.done([0.61, 0.2], [], B)
+  },
+
+  /** A Ludo board on a table, in the middle of a game: four yards, the cross between them, the men and the die. */
+  ludo(k) {
+    const y = 0.804, c = [0xb8473a, 0x4d8a5a, 0xd9a441, 0x3f6f9f], u = 0.026
+    k.box('wood', 0.44, 0.012, 0.44, 0, y, 0, 0xc79a63, { r: 0.004 })
+    k.box('matte', 0.41, 0.003, 0.41, 0, y + 0.0075, 0, 0xf1e6cc, { r: 0 })
+    c.forEach((tint, i) => {
+      const a = i < 2 ? -1 : 1, b = i === 1 || i === 2 ? 1 : -1
+      k.box('matte', 0.15, 0.003, 0.15, a * 0.125, y + 0.0095, b * 0.125, tint, { r: 0 })
+      k.box('matte', 0.11, 0.003, 0.11, a * 0.125, y + 0.0115, b * 0.125, 0xf1e6cc, { r: 0 })
+    })
+    for (let i = -7; i <= 7; i++) for (const j of [-1, 0, 1]) for (const across of [false, true]) {
+      if (abs(i) < 2) continue
+      const home = j === 0 && abs(i) < 7, tint = home ? c[across ? (i < 0 ? 0 : 2) : i < 0 ? 3 : 1] : 0xffffff
+      k.box('matte', u - 0.004, 0.002, u - 0.004, (across ? i : j) * u, y + 0.01, (across ? j : i) * u, tint, { r: 0 })
+    }
+    const man = (tint, x, z) => k.lathe('gloss', [[0, 0], [0.011, 0], [0.011, 0.004], [0.005, 0.014], [0.0045, 0.02], [0.0075, 0.025], [0.0055, 0.032], [0, 0.034]], x, y + 0.011, z, tint, { seg: 20 })
+    for (const [i, x, z] of [[0, -0.15, -0.15], [0, -4 * u, -u], [0, -0.1, -0.1], [1, -0.15, 0.1], [1, -u, 5 * u], [1, 0, 3 * u], [2, 0.1, 0.15], [2, 5 * u, u], [2, 3 * u, 0], [2, 2 * u, 0], [3, 0.15, -0.1], [3, u, -3 * u]]) man(c[i], x, z)
+    k.box('gloss', 0.017, 0.017, 0.017, 0.26, y + 0.004, 0.09, 0xf7f2e6, { r: 0.003, seg: 3, ry: 0.5 })
+    return k.done([0.1, 0.1], [], y)
   },
 
   bedside(k, w) {
@@ -2073,6 +2105,28 @@ const MAKE = {
     return k.done([0.4, 0.3], [], 0.75)
   },
 
+  /** A small round table with a lamp burning low on it: one evening waits here. */
+  plinth(k, w) {
+    const c = w.home.wood
+    k.lathe('wood', [[0, 0.02], [0.17, 0.018], [0.17, 0], [0.05, 0.05], [0.032, 0.12], [0.028, 0.6], [0.05, 0.72], [0.24, 0.735], [0.25, 0.75], [0.24, 0.765], [0, 0.765]], 0, 0, 0, c, { seg: 48 })
+    k.lathe('metal', [[0, 0.002], [0.036, 0], [0.03, 0.012], [0.008, 0.02], [0.007, 0.07], [0.022, 0.08], [0.024, 0.086]], 0, 0.765, -0.15, BRASS, { seg: 32 })
+    k.lathe('glass', [[0.022, 0.086], [0.034, 0.12], [0.03, 0.165], [0.018, 0.2]], 0, 0.765, -0.15, 0xffffff, { seg: 28 })
+    k.ball('glow', 0.009, 0, 0.885, -0.15, new T.Color(3.4, 2.3, 1.1), { s: [1, 2.4, 1] })
+    return k.done([0.24, 0.24], [{ at: [0, 1.12, -0.1], colour: 0xffb870, power: 3.4, range: 4.2 }], 0.765)
+  },
+  /** A washstand: a wide white bowl on a wooden table, a jug beside it, water nearly to the rim. */
+  basin(k, w) {
+    const c = w.home.wood, y = 0.8
+    k.box('wood', 1.1, 0.03, 0.5, 0, y - 0.015, 0, c, { r: 0.01, seg: 2 })
+    for (const s of [-1, 1]) for (const e of [-1, 1]) taper(k, 'wood', s * 0.48, e * 0.19, y - 0.03, c, 0.024, 0.015)
+    k.box('wood', 0.96, 0.1, 0.018, 0, y - 0.09, 0.2, c, { r: 0.004 })
+    k.lathe('gloss', [[0, 0.004], [0.09, 0], [0.095, 0.014], [0.17, 0.07], [0.215, 0.13], [0.226, 0.134], [0.218, 0.124], [0.165, 0.06], [0.08, 0.02], [0, 0.018]], -0.12, y, 0, 0xf7f5ef, { seg: 64 })
+    k.lathe('glass', [[0, 0.112], [0.198, 0.112]], -0.12, y, 0, 0xcfe6ea, { seg: 48 })
+    k.lathe('gloss', [[0, 0.003], [0.055, 0], [0.085, 0.07], [0.08, 0.14], [0.045, 0.2], [0.052, 0.25], [0.056, 0.252]], 0.2, y, -0.1, 0xf7f5ef, { seg: 40 })
+    k.tube('gloss', [[0.24, y + 0.21, -0.1], [0.31, y + 0.19, -0.1], [0.3, y + 0.1, -0.1], [0.272, y + 0.08, -0.1]], 0.008, 0xf7f5ef, { steps: 24 })
+    return k.done([0.55, 0.26], [], y)
+  },
+
   stand(k, w) {
     const up = 1.15,
       a = -0.42
@@ -2240,7 +2294,8 @@ const MAKE = {
     const printed = w.life === 'rosa' ? 'patchwork' : child ? 'stars' : null
     const make = (kit, person, shift) => {
       const head = 0.86 - person + shift,
-        z0 = person ? max(-0.42, head + 0.34 * (person / 1.75)) : -0.4
+        // Whoever is awake has the sheet at the chest, so that one sees them speak.
+        z0 = person ? max(-0.42, head + 0.34 * (person / 1.75)) + (lying && !child && !lying.line?.startsWith('(') ? 0.13 : 0) : -0.4
       cover(kit, printed ? counterpane(printed) : 'linen', printed ? 0xffffff : quilt, { half: 0.625, top: 0.55, low: 0.3, z0: z0 + 0.12, z1: 1.0, person, shift, quilted: 13, ...(printed && { uv: 'keep' }) })
       // The sheet turned down over the quilt, a wool throw across the foot.
       cover(kit, 'linen', 0xf6f2ea, { half: 0.634, top: 0.566, low: 0.33, z0: z0 - 0.02, z1: z0 + 0.17, person, shift, nv: 9 })

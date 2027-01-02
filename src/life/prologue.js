@@ -2,6 +2,7 @@ import { byMouse } from '../shared/look.js'
 import { bare as unkeyed, hold as holdable, pad, touchy } from '../shared/touch.js'
 import * as T from 'three'
 import { buildSet, tall } from './sets.js'
+import { arms, grips } from './own.js'
 import { figure, faceFor, loadCast, paintAhead, sweep } from '../shared/figure.js'
 import { lead, printed } from './lead.js'
 import { prepare, tick as aheadTick } from '../shared/ahead.js'
@@ -11,8 +12,12 @@ import { neighbourhood, studio } from './outdoors.js'
 import { workshop } from './fixtures.js'
 import { bakeCrust, keepsake } from './keepsakes.js'
 import { film } from '../shared/film.js'
+import { glide } from '../shared/glide.js'
+import { audit } from '../shared/routes.js'
 import { loudness, scape } from '../shared/scape.js'
 import { common, neutral, presets, renamed } from './presets.js'
+import { GLOW } from './traces.js'
+import { shine } from './forms.js'
 import { clip } from '../shared/voice.js'
 import { t } from '../shared/locale.js'
 import './prologue.css'
@@ -25,21 +30,28 @@ import './prologue.css'
 // Things and people answer whoever comes close; only real choices wait for a key: what is decided once, and what is
 // said to the bereaved. Sitting down and resting the eyes follow from coming close and staying still.
 const { sin, cos, min, max, hypot, PI } = Math
+const testing = new URLSearchParams(location.search).has('test') || import.meta.env?.DEV
 const clamp = (v, a, b) => min(b, max(a, v))
 const GUIDE = 'Medical_Female_01' // Lia, here and at the shore (lights.js)
 const G = { gated: true }
-const FLAT = new Set(['paper', 'mobile', 'watch', 'keys', 'remote', 'book', 'cloth'])
+const FLAT = new Set(['paper', 'drawing', 'board', 'mobile', 'watch', 'keys', 'remote', 'book', 'cloth'])
 // “Your daughter” reads “your daughter” inside a sentence, “Nurse” reads “the nurse”.
-const plainly = (name) => (/^Your /.test(name) ? name[0].toLowerCase() + name.slice(1) : /^(Boy|Girl|Nurse|Young|Colleague|Ward)/.test(name) ? 'the ' + name[0].toLowerCase() + name.slice(1) : name)
+const plainly = (name) => (/^(Your|The|Someone|An?) /.test(name) ? name[0].toLowerCase() + name.slice(1) : /^(Boy|Girl|Nurse|Young|Colleague|Ward|Senior)/.test(name) ? 'the ' + name[0].toLowerCase() + name.slice(1) : name)
 const LIGHT = 'radial-gradient(circle at 50% 44%,#fffaf0 0,#ffeccb 40%,#ecc993 78%,#b98a5c 100%)' // as .stage-veil.light
 const LAMP = 'I am Lia. I have been keeping this lamp. You may come through when you wish, or stay. I will not follow unless you signal.'
 const STAGES = ['A life', 'Light thinning', 'Leaving', 'Near the living', 'The gateway']
 
-export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
+/** A person who described themselves keeps their own face; the life's own person keeps theirs. */
+export function lookOf(preset, person) {
+  const style = person.style || preset.look.style
+  if (!(person.tone && (person.body || person.tone !== preset.look.skin || style !== preset.look.style))) return preset.look
+  return { ...preset.look, skin: person.tone, style, face: faceFor(person.tone, style, person.body), silver: preset.look.years ? 0.5 : 0, tint: undefined, manner: preset.look.manner && { ...preset.look.manner, wears: undefined } } // nobody else's hands or body
+}
+export function createPrologue({ onDone, onExit, onPause, onWalk, onPages, onTouched, onApproach, music }) {
   const ui = document.createElement('section')
   ui.id = 'life'
   ui.innerHTML = `<div class="life-mist"></div><div class="life-veil"></div><div class="life-vignette"></div>
-  <header><button data-do="menu"></button></header><div class="life-stage" role="status"><small></small><strong></strong><ol></ol></div>
+  <header><button data-do="pages" class="pages-button" hidden></button><button data-do="menu"></button></header><div class="life-stage" role="status"><small></small><strong></strong><ol></ol></div>
   <div class="life-guide" aria-hidden="true" hidden><i></i></div>
   <div class="life-place" aria-hidden="true"></div><div class="life-card" hidden><small></small><h2></h2><p></p><div></div></div>
   <div class="life-dock"><div class="life-caption" aria-live="polite" hidden><b></b><span></span><i hidden title="Prototype wording, awaiting review">†</i></div>
@@ -61,7 +73,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     audio = new Audio()
   let motion = 0, glimmer = 1, sitStep = 0, busy = false, bare = false, cardTimer = 0, back = null
   let lastCam, turning = 0, camera, pending = null, doing = null, leading = null, haze = 0, taught = { walk: false, look: 0, touch: false, sit: false, rise: false, told: 0 }, idle = 0, echo = '', fill, speaker = null, visit = 0, streets, dissolve = 0, spoken = ''
-  let life, index, set, phase, yaw, pitch, drag, previous, clock, focus, held, heldT, textOnly = false, gentle = false
+  let task = null // what one's own hands are busy with
+  let life, index, set, phase, yaw, pitch, drag, previous, clock, focus, held, heldT, textOnly = false, wordy = false, gentle = false
+  let word = null // what was said to the living, where it was said
   let lineQueue = [], lineT = 0, lineHold = 0, seated = false, body, loved, beacon, guide, tunnel, exterior, saturation = 1, thin = 0
   let pre = false, farewell = 'none', aboveT = 0, inGate = false, stepAcc = 0, waitAct = null, rise = 0, lightShown = false, dawnT = 0, spoke = false, wanderT = 0, gateT = 0, done = false, scriptStep = 0, script = []
 
@@ -74,6 +88,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   // Lines about dying, one's own body and the bereaved carry † until their wording is reviewed.
   function say(who, text, { gated = false, rest = 0 } = {}) {
     if (!text) return
+    if (life.scenes?.[index]?.gated) gated = true
     // What is seen of somebody, and not said by them, belongs to no speaker.
     const seen = text.startsWith('('),
       plain = (l) => (seen ? l.replace(/^\(|\)$/g, '') : l)
@@ -84,6 +99,8 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       recording = clip(own ? neutral(life, text) : text),
       mine = visit
     caption.hidden = false
+    // A word that was not heard on the last day is noticed now.
+    if (text === life.scenes?.[index]?.passing?.hears && set?.cast[0]) set.cast[0].minds = null
     caption.querySelector('b').textContent = who ? t(who) : ''
     caption.querySelector('span').textContent = plain(own ? shown : t(text))
     caption.querySelector('i').hidden = !gated
@@ -91,7 +108,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     caption.dataset.speaker = who || 'narrator'
     speaker = null
     audio.pause()
-    lineT = 0
+    lineT = stuck = 0
     silence = beat()[1] + rest
     lineHold = 2.2 + text.length * 0.062 + max(0, silence - 0.8)
     spoken = text
@@ -117,8 +134,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     audio.pause()
   }
   const voiced = () => !scape.muted && loudness('voice') > 0
-  // Nothing is being said: silent, finished, or a clip that never came.
-  const hushed = () => audio.paused || audio.ended || !!audio.error
+  // Nothing is being said: silent, finished, a clip that never came, or one that has not moved for three seconds.
+  let heard = 0, stuck = 0
+  const hushed = () => audio.paused || audio.ended || !!audio.error || stuck > 3
+  const listen = (dt) => (stuck = audio.paused || audio.currentTime !== heard ? 0 : stuck + dt, (heard = audio.currentTime))
   // How far through the current line the voice is, 0..1, for lips. Falls back to reading pace without a clip.
   const pace = (text) => () => {
     if (spoken !== text) return null
@@ -126,9 +145,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     if (voiced() && audio.ended && audio.src) return null
     return lineT < 0.3 ? 0 : (lineT - 0.3) / (text.length * 0.06)
   }
-  const tell = (lines, o = {}, rests = {}) => (lineQueue = lines.map((l, i) => ['', l, rests[i] ? { ...o, rest: rests[i] } : o]).filter(([, l]) => l))
+  // A line is what is seen, or [who, what they say].
+  const tell = (lines, o = {}, rests = {}) => (lineQueue = lines.map((l, i) => [...(Array.isArray(l) ? l : ['', l]), rests[i] ? { ...o, rest: rests[i] } : o]).filter(([, l]) => l))
   function setStage(i, place) {
-    stageEl.querySelector('small').textContent = t(i === 0 ? 'A life · ' : 'After · ') + life.name
+    stageEl.querySelector('small').textContent = life.after ? t('Life after Life') : t(i === 0 ? 'A life · ' : 'After · ') + life.name
     stageEl.querySelector('strong').textContent = t(place || STAGES[i])
     stageEl.querySelector('ol').replaceChildren(
       ...STAGES.map((name, j) => {
@@ -197,6 +217,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   // What the wait said goes with it.
   const waited = () => (endWait(), (awaiting = hint.textContent = ''))
+  let atDoor = false
   let awaiting = '', next = null, spare = null, depart = null, going = -1, smooth = 16.7, vel = [0, 0], placeTimer = 0
   function* placeAhead(p, i, soft) {
     const desc = p.scenes[i],
@@ -206,6 +227,16 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       yield Promise.all([loadSet(), loadCast(looks.map((l) => l.face).filter(Boolean))])
       for (const l of looks) yield* paintAhead(l)
       made = yield* buildSet(desc, { gentle: soft, life: p.id })
+      // One's own arms. After the crossing they wear what everybody wears there. Whoever is only just born has one use for them, and the skin
+      // of whoever stands at the window.
+      if (p.look) {
+        const born = desc.form === 'cradle', look = born ? { face: `${looks[0].face}~f4eee2~f4eee2~` } : p.after ? { ...p.look, tint: undefined, face: `${p.look.face ?? faceFor(p.look.skin, p.look.style)}~f4eee2~f4eee2~` } : p.look
+        yield loadCast([look.face ?? faceFor(look.skin, look.style)])
+        made.own = arms(look)
+        made.own.root.visible = true // so that it is made ready with the rest
+        made.scene.add(made.own.root)
+        yield 'own hands'
+      }
       const [x, z] = desc.spawn
       lens.position.set(x, 1.6, z)
       lens.lookAt(0, 1.3, 0)
@@ -213,12 +244,13 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       // Curtains, people and lamps take their first pose, so what is measured below is what will be seen.
       made.update(0, lens.position, 0.016)
       yield* camera.warm(made.scene, lens, undefined, made.shadowed)
+      if (made.own) made.own.root.visible = false // until they have something to do
       made.env = yield* camera.bounce(made.scene, made.centre, made.bounce)
       Object.assign(made, yield* camera.meter(made.scene, made.centre, made.key))
       made.ready = true
       return made
     } finally {
-      if (made && !made.ready) camera.settled().then(() => (made.env?.dispose(), made.dispose()))
+      if (made && !made.ready) camera.settled().then(() => (made.own?.dispose(), made.env?.dispose(), made.dispose()))
     }
   }
   const release = (s) => s && prepare('tidy', function* () {
@@ -267,10 +299,12 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     el.querySelector('small').textContent = small
     el.querySelector('strong').textContent = t(big)
     // Upper left, unless somebody's head is there: then upper right.
-    lastCam?.position.copy(eye)
-    lastCam?.rotation.set(pitch, yaw, 0, 'YXZ')
-    lastCam?.updateMatrixWorld()
-    const there = [...(set?.cast ?? []).map((p) => p.figure), body, loved?.figure].some((f) => f?.head && lastCam && (f.head.getWorldPosition(tmp).project(lastCam), tmp.z < 1 && tmp.x > -1.05 && tmp.x < 0.1 && tmp.y > 0.35 && tmp.y < 1.25))
+    // The shared camera may still hold the valley position needed on return.
+    const labelCam = lastCam?.clone(false)
+    labelCam?.position.copy(eye)
+    labelCam?.rotation.set(pitch, yaw, 0, 'YXZ')
+    labelCam?.updateMatrixWorld()
+    const there = [...(set?.cast ?? []).map((p) => p.figure), body, loved?.figure].some((f) => f?.head && labelCam && (f.head.getWorldPosition(tmp).project(labelCam), tmp.z < 1 && tmp.x > -1.05 && tmp.x < 0.1 && tmp.y > 0.35 && tmp.y < 1.25))
     el.classList.toggle('other', there)
     el.classList.add('shown')
     clearTimeout(placeTimer)
@@ -304,8 +338,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     waited()
     busy = true
     clearWords()
-    if (!pre) await fade(1, 260)
+    if (!pre && !atDoor) await fade(1, 260)
     if (stale()) return
+    atDoor = false
     const first = pre
     pre = false
     if (made) {
@@ -314,7 +349,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         if (next && next.task.value !== made) free(next)
         next = null
       }
-      set = made
+      set = made, (task = null)
       if (old && old !== made) release(old)
       // Sharpness is settled between places. Only a card that keeps falling behind lowers it on the way (main.ts).
       if (smooth > 21) camera.sharp.value = max(0.7, camera.sharp.value - 0.12)
@@ -326,12 +361,12 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       last = i === life.scenes.length - 1
     lineQueue = []
     phase = 'life'
-    seated = false
+    seated = rose = false
     saturation = 1
     thin = 0
     ;[eye.x, eye.z, yaw] = desc.spawn
     eye.y = 1.6
-    pitch = -0.05
+    pitch = desc.spawn[3] ?? -0.05
     vel = [0, 0]
     focus = held = pending = doing = null
     echo = ''
@@ -343,30 +378,34 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       for (const th of set.things) th.text = told(th)
     }
     dropGuests()
+    onTouched?.()
+    if (testing && set) for (const what of faults()) console.error('Bad placing · ' + what)
     // A little light of attention: whoever the entrant turns to can be seen.
     fill = set?.fill
     dissolve = 0
     rise = wanderT = gateT = 0
     inGate = false
     lightShown = spoke = false
+    word = null
     setStage(0, desc.place)
     scape.set(desc.sound, 0.9)
     scape.clarity(1)
     offer(null)
     caption.hidden = true
-    const naming = () => name(life.name + ' · ' + t(i === 0 ? 'One day' : last ? 'The last day' : 'Another day'), desc.place, i)
+    const naming = () => name(life.after ? t('Life after Life') : life.name + ' · ' + t(i === 0 ? 'One day' : last ? 'The last day' : 'Another day'), desc.place, i)
     if (!walkingIn) naming() // out of the pale light, once it can be read
     goal = null
     doorway = false
     busy = false
     // What comes next starts now, while this place is being lived in.
-    if (!bare) last ? prepareDeparture() : expect(life, i + 1)
+    if (!bare) last ? life.after || prepareDeparture() : expect(life, i + 1)
     await fade(0, walkingIn ? (gentle ? 700 : 2200) : first ? 900 : 520)
     if (walkingIn && !stale()) (walkingIn = false), (veil.style.background = '#05070c'), naming()
     if (stale()) return
     lineT = -beat()[0]
-    tell([desc.open])
-    if (!textOnly && last && life.turned) lineQueue.push(['', life.turn[life.turned].later, { gated: true }])
+    tell([desc.open].flat())
+    if (set) life.after?.dress?.(set, desc, gentle)
+    if (!textOnly && last && life.turned && life.turn) lineQueue.push(['', life.turn[life.turned].later, { gated: true }])
     if (textOnly) buildScript()
     if (lost) hint.textContent = t('The scenery could not be opened. The day goes on in words.')
   }
@@ -458,22 +497,27 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   function buildScript() {
     const d = life.scenes[index],
       things = d.things.filter(stands).map((th) => ({ ...th, text: told(th) })),
-      people = (d.people ?? []).map((p) => ({ ...p })),
+      people = (d.people ?? []).filter((p) => !p.later).map((p) => ({ ...p })),
       last = index === life.scenes.length - 1
-    script = [
-      ...(last && life.turned ? [() => say('', life.turn[life.turned].later, { gated: true })] : []),
-      ...things
-        .filter((th) => !turnHere(th) && !deedHere(th))
-        .map((th) => () => examine(th, true)),
-      ...people.map((p) => () => speakTo(p)),
-      ...things.filter(turnHere).sort((a, b) => (turnHere(a) === life.turn) - (turnHere(b) === life.turn)).flatMap((th) => [ // the smaller choice first
-        () => examine(th, true),
+    // A choice in words. The smaller one comes first.
+    const asked = (list) =>
+      list.sort((a, b) => (turnHere(a) === life.turn) - (turnHere(b) === life.turn)).flatMap((th) => [
+        // Of things among which one chooses one, the rest are passed over once it is chosen.
+        () => (th.one && things.some((o) => o.one && o.mended && !o.seen) ? (scriptStep++, advanceScript()) : life.after ? say(th.label, th.text) : examine(th, true)), // which evening this is has to be said
         () => {
           const { act, leave } = turnHere(th),
-            take = (way, { text }) => () => (choose(way, th), text ? offer('Continue', advanceScript) : advanceScript())
+            take = (way, { text, go }) => () => { const stays = choose(way, th); return go && !stays ? 0 : text || stays ? offer('Continue', advanceScript) : advanceScript() }
           offer(act.label, take('act', act), leave.label, take('leave', leave))
         },
-      ]),
+      ])
+    script = [
+      ...asked(things.filter((th) => turnHere(th) && th.first)),
+      ...(last && life.turned && life.turn ? [() => say('', life.turn[life.turned].later, { gated: true })] : []),
+      ...things
+        .filter((th) => !turnHere(th) && !deedHere(th))
+        .map((th) => () => (reachable(th, things) ? examine(th, true) : advanceScript())),
+      ...people.map((p) => () => (reachable(p, things) ? speakTo(p) : advanceScript())),
+      ...asked(things.filter((th) => turnHere(th) && !th.first)),
       // What the hands do comes last, so that the closing line answers its last step.
       ...things.filter(deedHere).flatMap((th) => [
         // Left alone, it is passed over together with the closing line that would answer it.
@@ -492,11 +536,14 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       ...(d.passing
         ? [
             () => {
+              if (!reachable(d.passing, things)) return leaveScene()
               sitStep = scriptStep - 1
               sit()
               offer('Continue', advanceScript, 'Stand up again', standUp)
             },
-            ...d.passing.lines.map((l) => () => (say('', l, { gated: true }), offer('Continue', advanceScript, 'Stand up again', standUp))),
+            ...d.passing.lines.map((l) => () => (say(...(Array.isArray(l) ? l : ['', l]), { gated: true }), offer('Continue', advanceScript, 'Stand up again', standUp))),
+            // What one can do while sitting there is offered in words as well.
+            ...(d.passing.act ? [() => offer(d.passing.act.label, () => (gestured(d.passing.act), offer('Go on', advanceScript)), 'Go on', advanceScript)] : []),
             () => restEyes(),
           ]
         : [() => leaveScene()]),
@@ -506,6 +553,8 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   function advanceScript() {
     if (busy) return
+    // Where one is comes first, also for somebody who presses on before it has been said.
+    if (!scriptStep && lineQueue.length) return lineQueue[0][2]?.does?.(), say(...lineQueue.shift())
     const step = script[scriptStep++]
     if (!step) return
     lineQueue = []
@@ -518,6 +567,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     script = [
       ...above().filter(Boolean).map((l) => () => say('', l, { gated: true })),
       () => say('', d.after, { gated: true }),
+      () => offer('Lay a hand on your own hand', () => (layHand(), offer('Continue', advanceScript)), 'Leave it be', advanceScript),
       ...(who
         ? [
             () => {
@@ -525,11 +575,12 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
               offer('Speak to ' + plainly(who.name), () => (unheard(), offer('Continue', advanceScript)), 'Leave the room to them', () => ((farewell = 'quiet'), advanceScript()))
             },
           ]
-        : []),
+        : [() => offer('Say something out loud', () => (unheard(), offer('Continue', advanceScript)), 'Leave it unsaid', advanceScript)]),
       () => (setStage(3), (phase = 'wander'), say('', drift()[0], G)),
       ...drift().slice(1).map((l) => () => say('', l, G)),
       () => say('', life.far ?? common.light, G),
       () => say('Lia', LAMP, G),
+      () => offer('Hold your hands to the lamp', () => (holdLamp(), offer('Continue', advanceScript)), 'Leave it be', advanceScript),
       () => (setStage(4), say('', gate()[0], G)),
       ...gate().slice(1).map((l) => () => say('', l, G)),
       () => finish(),
@@ -544,7 +595,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   const turnHere = (th) => (!life.turned && isAt(life.turn, th) ? life.turn : !life.picked && isAt(life.second, th) ? life.second : th.mend && !th.mended ? th.mend : null)
   // Some things stand here only after one way of an earlier choice, and some words know that the hands left something be.
   const stands = (th) => (!th.way || th.way === life.turned) && (!th.when || th.when === life.picked)
-  const told = (th) => (!life.acted && th.undone) || th.text
+  const told = (th) => th.says ?? ((!life.acted && th.undone) || th.text)
   function decide(th) {
     const { act, leave } = turnHere(th),
       take = (way) => () => (choose(way, th), (pending = null))
@@ -576,17 +627,78 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       }
     if (!textOnly && close && (closeAfter === way || closeAfter === 'both')) lineQueue = [['', close, {}]]
   }
+  // ---------- one's own hands ----------
+  // What they are busy with: { kind, th or at, t, from, until }. What is held up to be looked at is always held by them.
+  const occupy = (kind, more = {}) => set?.own && !textOnly && (task = { kind, t: 0, from: 0, until: 5, ...more })
+  const measured = ({ group, make }) => {
+    const thin = FLAT.has(make) || make === 'phone'
+    const b = new T.Box3(), one = new T.Box3()
+    group.traverse((o) => { if (o.isMesh && o.visible && o.geometry) o.geometry.boundingBox ?? o.geometry.computeBoundingBox(), b.union(one.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)) })
+    const c = b.getCenter(new T.Vector3()), r = b.getSize(new T.Vector3()).multiplyScalar(0.5)
+    return [c, { wide: Math.max(r.x, r.z), low: -r.y, high: r.y, thin }]
+  }
+  function reaching(dt) {
+    if (textOnly || !set?.own || (life.scenes[index].form === 'cradle' && phase !== 'passing')) return null
+    const g = grips(eye, yaw)
+    if (task && (task.t += dt) > task.until) task = null
+    if (held?.group && phase === 'life') {
+      const [c, size] = measured(held)
+      if (hypot(c.x - eye.x, c.z - eye.z) > 0.72) return null // too big to lift: it is looked at where it stands
+      return g.under(c, size, size.wide > 0.085)
+    }
+    const th = doing?.th ?? task?.th
+    if (th?.group?.visible && !task?.at) {
+      const [c, size] = measured(th)
+      if (hypot(c.x - eye.x, c.z - eye.z) > 1.15 || task?.t < task?.from) return null // set down out of reach, it has been let go
+      return c.y > eye.y - 0.45 ? g.under(c, size, size.wide > 0.085) : g.over(c, size)
+    }
+    if (!task || task.t < task.from) return null
+    if (task.kind === 'small') {
+      // It finds the finger wherever the large hand has come to rest.
+      task.tips ??= ['L', 'R'].map((s) => { let b = null; set.cast[0].figure.root.traverse((o) => (o.isBone && o.name.endsWith(s + '_Finger11') ? (b = o) : 0)); return b }).filter(Boolean)
+      const near = task.tips.map((b) => b.getWorldPosition(new T.Vector3())).sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye))[0]
+      return near?.distanceTo(eye) < 0.85 ? g.small(near) : null
+    }
+    return task.kind === 'dip' ? g.dip(task.at) : task.kind === 'warm' ? g.warm(task.at ?? eye.clone().add(new T.Vector3(-sin(yaw), 0, -cos(yaw)))) : task.kind === 'over' ? g.over(task.at, { high: 0 }) : task.kind === 'give' ? g.give(task.at) : g.open(task.kind === 'open')
+  }
   // A smaller choice, or something mended: what it does to the thing is seen at once.
   function lesser(what, way, th) {
-    const { text, to, gone } = what[way]
+    const { text, to, gone, go } = what[way]
+    if (go) return scape.touch(), go(th)
     held = null
     scape.touch()
     if (what === life.second) life.picked = way
-    else if (way === 'leave') return void (th.leftBe = true) // said once is enough: from now on only E asks
+    else if (way === 'leave') return void ((th.leftBe = true), what.act.bed && folded(th), text && say('', text)) // said once is enough: from now on only E asks
     else (th.mended = true), th.way && (life.amended = true)
+    if (what[way].did) life.after?.did?.(what[way].did, set)
+    if (what[way].hands) occupy(what[way].hands, what[way].hands === 'warm' ? { from: 1, until: 9 } : {})
+    else if (!what[way].stand && !what[way].bed && !gone && th.group) occupy('over', { th, until: what[way].moves ? what[way].moves.at(-1)[0] + 0.3 : 3.2 })
+    if (what[way].sends || what[way].stirs) set?.use({ sends: what[way].sends, stirs: what[way].stirs })
+    if (what[way].moves && th.home && !textOnly) set?.use(Object.assign(Object.create(th), { moves: what[way].moves, brings: null, stirs: null, sends: null }))
+    // A sound that everybody listens to with their eyes closed, until it has gone.
+    if (what[way].hush && !textOnly) {
+      const here = visit, { sound } = life.scenes[index]
+      scape.bell()
+      for (const s of sound) scape.lower(s, 0.12)
+      for (const [i, p] of set.cast.entries()) setTimeout(() => here === visit && p.figure.shut(), 700 + i * 350)
+      // Their eyes close, and one's own. When they open again, whoever has not moved is looking at the others, who are still listening.
+      const x = eye.x, z = eye.z, was = yaw, stays = () => here === visit && !done, still = () => stays() && phase === 'life' && hypot(eye.x - x, eye.z - z) < 0.05 && Math.abs(yaw - was) < 0.05
+      setTimeout(() => still() && fade(1, 1500), 1300)
+      setTimeout(() => (still() ? ((yaw = Math.atan2(eye.x, eye.z)), (pitch = -0.1)) : stays() && fade(0, 600)), 3000) // whoever walks on is not left in the dark
+      setTimeout(() => stays() && fade(0, 2600), 6200)
+      setTimeout(() => stays() && (sound.forEach((s) => scape.lower(s, 1)), set.cast.forEach((p) => p.figure.wake())), 8800)
+    }
+    if (what[way].bed && !textOnly) return void (vanish(th), bearAway(th, text))
+    // Some mornings one can go and stand in.
+    if (what[way].stand && !textOnly) {
+      const [x, z, a, low = -0.02] = what[way].stand, here = visit
+      fade(1, gentle ? 700 : 400).then(() => here === visit && ((eye.x = x), (eye.z = z), (yaw = a), (pitch = low), fade(0, 900)))
+    }
     say('', text)
+    if (!textOnly) for (const p of set?.cast ?? []) p.figure?.follow?.(text, pace(text))
     echo = th.text = text
     if (to && th.home) th.home.set(...(th.at = to))
+    if (!textOnly && (what[way].sees || what[way].sends || to || what[way].moves)) watch = { th: to || what[way].moves ? th : null, who: !to && set?.cast.find((p) => p.name === what[way].sends?.[0][0]), at: what[way].sees, t: clock }
     if (gone) vanish(th)
     else if (what !== life.second && th.then) {
       for (const o of th.group.children) o.visible = o === th.then
@@ -596,13 +708,56 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       taken = [eye.x, eye.z]
     }
   }
+  // The sheet is put away, and those who held it have their hands free.
+  function folded(th) {
+    vanish(th)
+    for (const p of set?.cast ?? []) if (th.mend.act.bed.includes(p.name)) p.figure.hands(''), (p.line = '(They nod to you. The sheet is folded, and lies where it can be found again.)')
+  }
+  // Two people carry whoever lets them to the bed, feet first, and walk on either side.
+  function bearAway(th, text) {
+    const { seat } = life.scenes[index].passing, two = th.mend.act.bed.map((n) => set.cast.find((p) => p.name === n)), here = visit
+    say('', text)
+    offer(null)
+    borne = { t: 0, th, two, way: new T.CatmullRomCurve3([[eye.x, eye.z], [1.2, -0.55], [-1.6, -0.6], [-2.75, 0.1], [seat[0], seat[1]]].map(([x, z]) => new T.Vector3(x, 0, z))), yaw, here }
+    if (!gentle) for (const p of two) p.figure.walk(true, 0.7), p.block?.fill(1e4)
+  }
+  function borneOn(dt) {
+    const b = borne
+    if (b.here !== visit || phase !== 'life') {
+      // Whoever skips ahead meanwhile lies there at once, and the two who carried come to rest.
+      if (b.here === visit) b.two.forEach((p) => p.figure.walk(false)), folded(b.th)
+      return void (borne = null)
+    }
+    // Gently: the words are read to their end, then a breath of dark, and one lies there.
+    if (gentle) {
+      if (!b.dark && lineT > lineHold && hushed()) (b.dark = true), fade(1, 700).then(() => b.here === visit && phase === 'life' && (folded(b.th), (borne = null), sit(), fade(0, 900)))
+      return
+    }
+    b.t = min(1, b.t + dt / 9.5)
+    const k = T.MathUtils.smoothstep(b.t, 0, 1), at = b.way.getPoint(k), on = b.way.getTangent(min(0.99, k)), a = Math.atan2(-on.x, -on.z), down = T.MathUtils.smoothstep(b.t, 0, 0.16)
+    eye.set(at.x, 1.6 - 0.62 * down + 0.008 * sin(clock * 5) * (1 - k), at.z)
+    // Feet first, and at the bed the feet go to its foot.
+    const end = T.MathUtils.smoothstep(b.t, 0.62, 0.95), want = a + Math.atan2(sin(-a), cos(-a)) * end
+    yaw = b.yaw + Math.atan2(sin(want - b.yaw), cos(want - b.yaw)) * down
+    pitch = 0.06 + 0.12 * k
+    b.two.forEach((p, i) => {
+      if (b.t > 0.84) return void p.figure.walk(false)
+      const side = i ? 1 : -1, x = at.x - 0.42 * sin(a) + side * 0.62 * cos(a), z = at.z - 0.42 * cos(a) - side * 0.62 * sin(a), root = p.figure.root, near = 1 - Math.exp(-dt * 5)
+      root.position.x += (x - root.position.x) * near, root.position.z += (z - root.position.z) * near
+      p.at[0] = root.position.x, p.at[1] = root.position.z
+      root.rotation.y += Math.atan2(sin(a + PI - root.rotation.y), cos(a + PI - root.rotation.y)) * near
+    })
+    // They step back to the window, and leave one to rest.
+    if (b.t === 1) (borne = null), folded(b.th), set.use({ sends: b.two.map((p, i) => [p.name, i ? 1.9 : 0.4, -1.55, 0.5 + i * 0.7]) }), sit()
+  }
+  let borne = null
   // `later`: it comes to hand at once, and its words wait for whoever is still speaking.
   function examine(th, quick, byItself = false, later = false) {
     th.seen = true
     th.away = false
     th.byItself = byItself
     taken = [eye.x, eye.z]
-    held = quick || th.id === 'hand' || (deedHere(th) && !life.deed.hold) ? null : th
+    held = quick || th.moves || th.id === 'hand' || (deedHere(th) && !life.deed.hold) ? null : th
     if (!quick && deedHere(th)) (doing = { th, t: 9 }), (life.step ??= 0)
     // Played where it stands, it turns its strings to whoever plays.
     if (doing?.th === th && th.make === 'guitar') th.facing = Math.atan2(eye.x - th.home.x, eye.z - th.home.z)
@@ -615,6 +770,16 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     }
     heldT = 0
     scape.touch()
+    if (th.did) life.after?.did?.(th.did, set)
+    if (th.did === 'wash' && set?.form?.water) occupy('dip', { at: set.form.water(), until: 6.5 })
+    else if (th.moves) occupy('over', { th, until: th.moves.at(-1)[0] + 0.3 })
+    if (th.moves || th.brings || th.stirs) (eye.yaw = yaw), set?.use(th)
+    // What is for somebody is taken to them: a breath of dark, and one stands by them with it. Whoever has walked off stays where they are.
+    if (th.serves && !textOnly) {
+      const [when, x, z, a, low] = th.serves, here = visit, stays = () => here === visit && phase === 'life' && hypot(eye.x - taken[0], eye.z - taken[1]) < 0.5
+      setTimeout(() => stays() && fade(1, 450).then(() => (stays() && ((eye.x = x), (eye.z = z), (yaw = a), (pitch = low), (taken = [x, z])), here === visit && fade(0, 800))), when * 1000)
+    }
+    if (th.sends && !textOnly) watch = { who: set.cast.find((p) => p.name === th.sends[0][0]), t: clock + 2 }
     taught.touch = true
     // Walked away from and come back to before the answer: the answer comes first.
     const owed = deedHere(th) && lineQueue.find(([, , o]) => o.by)
@@ -738,6 +903,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     p.said = full
     say(p.name, line)
     if (!p.figure) return
+    if (p.shifts) set.use({ slides: [p, ...p.shifts] }), (p.shifts = null) // they make room, once
     speaker = p.figure
     if (p.pose !== 'lie') p.figure.nod(true)
     if (!line.startsWith('(')) p.figure.speak(line, pace(line))
@@ -746,44 +912,110 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     if (kind === 'person') return speakTo(ref)
     pending = turnHere(ref) ? ref : null
     examine(ref, false, byItself, later)
+    onTouched?.(ref.id)
   }
   function leaveScene() {
     if (index + 1 < life.scenes.length) set?.openDoor(), open(index + 1)
+    else if (life.after) set?.openDoor(), out('on')
+  }
+  /** A place of the valley ends by walking out of it, back to the same stop, and never by a passing. */
+  async function out(how, dark = false) {
+    if (done) return
+    done = busy = true
+    motion++
+    endWait()
+    offer(null)
+    clearWords()
+    const mine = visit,
+      { after } = life
+    veil.style.background = dark ? '#05070c' : LIGHT
+    await fade(1, gentle ? 400 : 1000)
+    if (mine !== visit) return
+    leave()
+    after.done(how)
   }
   // The light thins only after the entrant chooses to sit. Nothing is shown of why.
   function sit() {
     const d = life.scenes[index].passing
     const [x, z, a] = d.seat
     phase = 'passing'
+    opened = false
+    afloat = null // from now on in the place one sits in, not the last one
     stirred = -1
     still = 0
     goal = null
     vel = [0, 0]
     seated = taught.sit = true
-    eye.set(x, d.lie ? 0.95 : 1.12, z)
+    rose = false
+    eye.set(x, d.eye ?? (d.stand ? 1.5 : d.lie ? 0.95 : 1.12), z)
     yaw = (a ?? 0) + PI
-    pitch = d.lie ? 0.25 : -0.05
+    pitch = d.pitch ?? (d.eye ? -0.24 : d.lie ? 0.25 : d.stand ? (set?.cast[0]?.pose === 'sit' ? -0.24 : -0.1) : -0.05) // whoever is visited stays clear of the words
     held = pending = focus = null
     glimmer = 1
     caption.hidden = true
     audio.pause()
     // Someone sitting close is what one looks at.
-    const near = set?.cast.find((p) => p.pose !== 'lie' && hypot(p.at[0] - x, p.at[1] - z) < 2.4)
+    const near = !d.ahead && set?.cast.find((p) => p.pose !== 'lie' && hypot(p.at[0] - x, p.at[1] - z) < 2.4)
     if (near) {
       yaw = Math.atan2(eye.x - near.at[0], eye.z - near.at[1])
       pitch = 0.05
     }
-    setStage(1)
+    life.after ? setStage(0, life.scenes[index].place) : setStage(1)
     // Sound thins with the light. No heartbeat and no monitor: nothing here measures a life.
     scape.set(life.scenes[index].sound.filter((s) => !['voices', 'keys', 'monitor'].includes(s)), 0.8)
+    if (d.did) life.after?.did?.(d.did, set)
+    if (d.turns) set?.turn(d.turns)
+    if (life.after) for (const p of set?.cast ?? []) p.figure.settle?.()
+    if (d.sleeps) setTimeout(() => phase === 'passing' && set?.cast.find((p) => p.name === d.sleeps)?.figure.sleep(), 7000)
     if (!textOnly) {
       tell(d.lines, { gated: true }, life.pace?.[1])
-      offer(null, null, 'Stand up again', standUp)
+      offer(null, null, d.stand ? 'Step back' : 'Stand up again', standUp)
     }
+  }
+  // One gesture may be made where one sits. Those who are there answer it in the same way.
+  let opened = false,
+    gaze = null, // where one's own look goes by itself for a moment: [yaw, pitch, seconds left]
+    afloat = null // sitting in a boat that carries whoever is in it
+  function gestured({ text, did, sends, lifts, holds, shows, board, hands: mine, meets, lays, answers, looks, after = 0 }) {
+    opened = true
+    if (looks && !gentle && !textOnly) gaze = [...looks, 4]
+    if (mine) occupy(mine, { at: meets && new T.Vector3(...meets), from: after, until: 1e4 })
+    if (board && !textOnly && set?.form?.board) {
+      // Into the boat: a breath of dark, and one sits in it, with what was laid there.
+      const here = visit
+      fade(1, gentle ? 700 : 500).then(() => {
+        if (here !== visit) return // the next place has a veil of its own
+        if (phase !== 'passing') return fade(0, 600)
+        const laid = set.things.filter((th) => th.one && th.mended)
+        afloat = { laid: laid.map((th) => [th, th.home.clone()]), turn: set.form.board() }
+        yaw = afloat.turn
+        pitch = -0.02
+        fade(0, 1100)
+      })
+    }
+    offer(null)
+    // Whoever it is held out to puts a hand into it, and looks at whose it is.
+    if (lays && !textOnly && meets) {
+      const here = visit, who = set?.cast.find((p) => p.name === lays[0])
+      setTimeout(() => here === visit && phase === 'passing' && who && ((who.minds = null), (who.turned = null), who.figure.tend(new T.Vector3(...meets), 'hold')), lays[1] * 1000)
+    }
+    life.after?.did?.(did, set)
+    if (sends || holds) set?.use({ sends, holds })
+    // Something that stands within reach is taken up from where one sits: [which, its way].
+    const lifted = lifts && set?.things.find((th) => th.id === lifts[0])
+    if (lifted?.home && !textOnly) set.use(Object.assign(Object.create(lifted), { moves: lifts[1] })), occupy('over', { th: lifted, until: lifts[1].at(-1)[0] })
+    if (shows) (set?.cast ?? []).forEach((p, i) => setTimeout(() => p.figure?.show?.(...shows), 1400 + i * 1500))
+    lineT = 0
+    say('', text)
+    // Then one of them answers in a way of their own.
+    if (answers) lineQueue.push(['', answers[1], { does: () => set?.cast.find((p) => p.name === answers[0])?.figure.show?.(answers[1], answers[2]) }])
+    ;(set?.cast ?? []).forEach((p, i) => (p.figure?.follow?.(text, pace(text)), setTimeout(() => p.figure?.nod?.(true), 900 + i * 700)))
   }
   // Sitting is not a promise. Until the eyes are rested, standing up returns the room as it was.
   function standUp() {
     motion++ // standing up withdraws a rest that was still being prepared
+    task = null
+    set?.turn(false)
     if (depart) depart.hurry = false
     waited()
     const d = life.scenes[index]
@@ -794,9 +1026,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     lineQueue = []
     caption.hidden = true
     audio.pause()
+    if (afloat) afloat.laid.forEach(([th, v]) => th.home.copy(v)), set?.form?.board?.(false), (afloat = null)
     ;[eye.x, eye.z, yaw] = d.spawn
     eye.y = 1.6
-    pitch = -0.05
+    pitch = d.spawn[3] ?? -0.05
     set?.burn((glimmer = 1))
     scape.set(d.sound, 0.9)
     setStage(0, d.place)
@@ -808,6 +1041,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   async function restEyes() {
     if (busy || awaiting) return
     const mine = visit
+    if (life.after) return life.scenes[index].passing.woken ? wake() : out('on')
     // The eyes close on a scene that is ready to open again. Until then the room stays, and so does standing up.
     if (depart && !depart.done && !depart.dropped) {
       const chosen = ++motion
@@ -832,6 +1066,42 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     await fade(0, gentle ? 600 : 1800)
     if (stale()) return
     busy = false
+  }
+  /** A rest, and nothing more: the eyes close, music comes from far off, and one gets up when one likes. */
+  async function wake() {
+    busy = true
+    const step = ++motion,
+      stale = () => step !== motion,
+      desc = life.scenes[index],
+      { woken, wake: at = desc.spawn } = desc.passing
+    offer(null)
+    phase = 'closing'
+    clearWords()
+    scape.set(['pad'], 0.35)
+    veil.style.background = 'radial-gradient(circle at 50% 40%,#5a4436 0,#2a1f1c 60%,#120e10 100%)' // light behind the lids
+    await fade(1, gentle ? 600 : 2600)
+    if (stale()) return
+    await new Promise((r) => setTimeout(r, textOnly ? 600 : 3200))
+    if (stale()) return
+    life.scenes[index] = { ...desc, passing: null }
+    phase = 'life'
+    rose = seated = false
+    path = { t: -1 }
+    ;[eye.x, eye.z, yaw] = at
+    eye.y = 1.6
+    pitch = -0.02
+    life.after.woke?.(set)
+    for (const th of set?.things ?? []) if (th.mend?.act.bed) folded(th) // whoever has slept is not carried to bed
+    hint.textContent = ''
+    scape.set(desc.sound, 0.7)
+    setStage(0, desc.place)
+    await fade(0, gentle ? 600 : 2600)
+    if (stale()) return
+    veil.style.background = '#05070c'
+    busy = false
+    lineT = -1
+    tell([woken].flat(), { gated: true })
+    if (textOnly) (script = [() => leaveScene()]), (scriptStep = 0), offer('Continue', advanceScript)
   }
   // Looking back at one's own resting body: peaceful, whole, never a spectacle.
   function leaveBody() {
@@ -886,7 +1156,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     if (!who || loved) return
     // Someone already in the room stays where they are; anyone else comes in by the door.
     const here = set.cast.find((p) => p.name === who.name)
-    if (here) return void (loved = { ...who, figure: here.figure, t: 1, here: true, said: false })
+    if (here) return void ((loved = { ...who, figure: here.figure, t: 1, here: true, said: false }), who.to && set.use({ sends: [[who.name, ...who.to, 0]] })) // up from the table, and over to the chair
     const f = depart?.value?.loved
     if (!f) return
     const [w, d] = set.size,
@@ -965,11 +1235,75 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       left = Math.atan2(head.x - position.x, head.z - position.z) - rotation.y
     rotation.y += Math.atan2(sin(left), cos(left)) * min(1, dt * 4)
   }
+  // The body one has just left has a hand, too.
+  let laid = false, closer = null
+  function layHand() {
+    laid = true
+    fill?.color.set(0xffc489) // one's own light turns warm; what has gone dark in the room stays dark
+    // The warmth that is still in it, where the two hands lie on each other.
+    const far = (o) => o.getWorldPosition(new T.Vector3()).distanceTo(eye),
+      [hand] = ['L', 'R'].map((s) => body?.root.getObjectByName(`Bip01_${s}_Hand`)).filter(Boolean).sort((a, b) => far(a) - far(b))
+    if (hand) {
+      const glow = shine(0xffb060, 0.5, 0.85), nearness = eye.clone().sub(hand.getWorldPosition(glow.position)).setLength(0.12)
+      glow.position.add(nearness)
+      // One goes up to oneself for it, as near as a hand needs, and the face is there to be seen.
+      const there = hand.getWorldPosition(new T.Vector3()), face = body.head.getWorldPosition(new T.Vector3()), lies = life.scenes[index].passing.lie, off = eye.clone().sub(there).setY(0)
+      if (off.length() < 0.2) off.set(sin(yaw), 0, cos(yaw))
+      if (lies) {
+        // Beside the bed, on the side where nobody is standing, and never through a wall.
+        const along = face.clone().sub(there).setY(0).normalize(), [bw, bd] = set.size, side = [1, -1].map((q) => new T.Vector3(-along.z * q, 0, along.x * q)),
+          room = (v) => { const p = there.clone().addScaledVector(v, 0.7); return (Math.abs(p.x) < bw / 2 - 0.2 && Math.abs(p.z) < bd / 2 - 0.2 ? 2 : 0) + (loved && p.distanceTo(loved.figure.root.position.clone().setY(p.y)) < 0.7 ? 0 : 1) + 0.2 * Math.sign(v.dot(off)) }
+        off.copy(room(side[0]) > room(side[1]) ? side[0] : side[1]).addScaledVector(along, 0.15)
+      }
+      else {
+        // Before the chair, never from behind it: round to where the face is.
+        const front = new T.Vector3(sin(body.root.rotation.y), 0, cos(body.root.rotation.y)), side = new T.Vector3(front.z, 0, -front.x)
+        if (off.clone().normalize().dot(front) < 0.35) off.copy(front).addScaledVector(side, 0.7 * (Math.sign(off.dot(side)) || 1))
+      }
+      if (!gentle) closer = { t: 0, from: eye.clone(), to: there.clone().add(off.setLength(0.66)).setY(there.y + (lies ? 0.85 : 0.72)), yaw, pitch, at: there.clone().lerp(face, lies ? 0.5 : 0.42) }
+      if (!gentle || hypot(there.x - eye.x, there.z - eye.z) < 1.2) occupy('over', { at: there.clone().add(new T.Vector3(0, lies ? 0.25 : 0.03, 0)), from: gentle ? 0.3 : 1.7, until: 14 })
+      set.scene.add(glow)
+    }
+    say('', common.laid, { gated: true })
+    offer(null)
+  }
+  let handed = false, ember = null, lent = 0
+  /** Hands held to the lamp Lia keeps. Some of it comes along, on through the light. */
+  function holdLamp() {
+    handed = true
+    occupy('warm', { at: guide?.root.visible ? guide.root.position.clone().setY(1.1) : null, until: 7 })
+    if (set?.scene) {
+      ember = new T.Group()
+      ember.add(shine(GLOW[life.id]?.[0] ?? 0xffb469, 0.62, 1), shine(0xffe2b0, 0.2, 1), shine(0xffe2b0, 0.09, 1))
+      set.scene.add(ember)
+    }
+    say('', common.warmed, { gated: true })
+    offer(null)
+  }
   function unheard() {
     spoke = true
     farewell = 'spoke'
     say('', life.unheard ?? common.unheard, { gated: true })
     offer(null)
+    if (textOnly || !set) return
+    // Nobody hears it, and it is not lost: a small light stays in the room where it was said, and whoever is there lays a
+    // hand on their own heart, as people do in such a room.
+    const at = loved?.figure.head.getWorldPosition(new T.Vector3()) ?? eye.clone().add(new T.Vector3(-sin(yaw) * 1.6, -0.1, -cos(yaw) * 1.6))
+    if (loved) at.lerp(eye, 0.32), (at.y = Math.max(1.05, at.y - 0.28))
+    word = shine(0xffc987, 0.62, 0)
+    word.add(shine(0xfff3dc, 0.26, 0))
+    word.position.copy(at)
+    set.scene.add(word)
+    const f = loved?.figure
+    if (f) setTimeout(() => loved?.figure === f && f.gesture('heart'), 900)
+    // One is with the person one speaks to: round to where their face is, near enough to see that they have not heard.
+    if (f && !gentle) {
+      const head = f.head.getWorldPosition(new T.Vector3()), y = f.root.rotation.y, front = new T.Vector3(sin(y), 0, cos(y)), side = new T.Vector3(front.z, 0, -front.x), [bw, bd] = set.size,
+        spot = [1, -1].flatMap((q) => [0.5, 0.95].map((k) => head.clone().addScaledVector(front, 1.25 * cos(k)).addScaledVector(side, 1.25 * sin(k) * q)))
+          .sort((a, b) => (set.kind === 'yard' ? 0 : (Math.abs(a.x) > bw / 2 - 0.25 || Math.abs(a.z) > bd / 2 - 0.25 ? 9 : 0) - (Math.abs(b.x) > bw / 2 - 0.25 || Math.abs(b.z) > bd / 2 - 0.25 ? 9 : 0)) + a.distanceTo(eye) - b.distanceTo(eye))[0]
+      closer = { t: 0, from: eye.clone(), to: spot.setY(head.y + 0.04), yaw, pitch, at: head.clone().setY(head.y - 0.12) }
+      word.position.lerpVectors(head, spot, 0.35).setY(head.y - 0.42)
+    }
   }
   // Time near the living is a full path. Nothing here runs out.
   const above = () => [life.leaving[0], life.beheld ?? common.above[0]]
@@ -1069,14 +1403,14 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      uniforms: { time: { value: 0 }, near: { value: 0 } },
+      uniforms: { time: { value: 0 }, near: { value: 0 }, own: { value: new T.Color(GLOW[life.id]?.[0] ?? 0xffb469) } }, // the evening light of this life
       vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 q;uniform float time,near;
+      fragmentShader: `varying vec2 q;uniform float time,near;uniform vec3 own;
        float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
        float n(vec2 p,float wrap){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.x,wrap),b=mod(i.x+1.,wrap);return mix(mix(h(vec2(a,i.y)),h(vec2(b,i.y)),f.x),mix(h(vec2(a,i.y+1.)),h(vec2(b,i.y+1.)),f.x),f.y);}
        void main(){float z=clamp(q.y,0.,1.);float s=n(vec2(q.x*24.,z*9.-time*.12),24.)*.6+n(vec2(q.x*60.,z*22.-time*.2),60.)*.4;
        float veil=smoothstep(.38,.95,s);float reach=smoothstep(0.,.06,z)*mix(.22,1.5,pow(z,2.2));
-       vec3 c=mix(vec3(1.,.5,.17),vec3(1.,.9,.72),z);gl_FragColor=vec4(c*(veil*1.5+.12)*reach*near,1.);}`,
+       vec3 c=mix(own,mix(own,vec3(1.,.95,.85),.7),z);gl_FragColor=vec4(c*(veil*1.5+.12)*reach*near,1.);}`,
     })
     const tube = new T.CylinderGeometry(9.5, 4.4, 196, 96, 1, true)
     tube.rotateX(-PI / 2)
@@ -1125,6 +1459,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     guide.gesture('wave')
     guide.root.visible = beacon.visible = tunnel.visible = true
     tunnel.position.copy(far)
+    tunnel.userData.flow.uniforms.own.value.set(GLOW[life.id]?.[0] ?? 0xffb469)
     tunnel.rotation.y = yaw
     Object.assign(tunnel.userData, { far, dir: new T.Vector3(-sin(yaw), 0, -cos(yaw)) })
     scape.set(['pad', 'shimmer'], 0.6)
@@ -1133,6 +1468,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   async function finish() {
     if (done) return
+    if (life.after) return out('on')
     done = busy = true
     motion++ // whatever was opening or closing stops here
     endWait()
@@ -1150,7 +1486,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     veil.style.background = 'radial-gradient(circle at 50% 42%, #fffdf4 0, #fff1d2 34%, #efcf9c 72%, #c99a68 100%)'
     await fade(1, gentle ? 600 : 1500)
     if (mine !== visit) return
-    const person = { ...life.person, farewell, turn: life.turned, amended: !!life.amended, acted: !!life.acted || !!(life.deed?.reply && life.step) }
+    const person = { ...life.person, farewell, turn: life.turned, picked: life.picked, amended: !!life.amended, words: wordy, acted: !!life.acted || !!(life.deed?.reply && life.step) }
     // The light stays while the valley takes its place beneath it, then opens. The line is spoken over the water.
     const cover = document.createElement('div'),
       words = voiced() && clip(common.arrive) ? new Audio(clip(common.arrive)) : null
@@ -1191,6 +1527,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     }
     if (e.repeat) return
     if (e.code === 'KeyE' || e.code === 'Enter') doAct()
+    if (e.code === 'KeyJ' && card.hidden) onPages?.()
     if (e.code === 'KeyQ') more.hidden ? help && endHelp() : more.click()
     e.stopPropagation()
   }
@@ -1205,7 +1542,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       echo = ''
       if (!hushed()) audio.pause()
     }
-    if (lineQueue.length && lineT > 0.4) lineT = 99
+    if (lineQueue.length && lineT > 0.4) lineT = max(lineT, 99) // pressing again never makes anyone wait longer
   }
   // Where Q would end the help, a tap on it does.
   $('.life-hint').onclick = () => touchy && help && endHelp()
@@ -1217,6 +1554,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     e.target.blur()
     if (what === 'act') doAct()
     if (what === 'menu') onPause()
+    if (what === 'pages') onPages?.()
   }
   // Everything a hand on the keys can do, a finger or one hand on the mouse can do too.
   const stroll = pad(keys, t)
@@ -1259,7 +1597,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     if (busy || done || !(phase || textOnly)) return // before the first place stands there is nothing to skip
     if (textOnly) return advanceScript()
     if (phase === 'life' && index + 1 < life.scenes.length) return open(index + 1)
-    if (phase === 'life') return sit()
+    if (phase === 'life') {
+      const pass = life.scenes[index].passing
+      return life.after && !(pass && reachable(pass, set?.things ?? [])) ? out('on') : sit()
+    }
     if (phase === 'passing') return restEyes()
     if (phase === 'above') return wander()
     if (phase === 'wander' && !lightShown) return showLight()
@@ -1268,7 +1609,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   function labels() {
     const m = $('[data-do=menu]')
     m.textContent = t('Menu')
-    m.title = t('Menu') + ' · Esc'
+    m.title = t('Menu') + t(' · Esc')
     stroll.name('Hold to walk · W')
     height.firstChild.textContent = t('Rise')
     height.lastChild.textContent = t('Lower')
@@ -1283,7 +1624,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     [() => (document.pointerLockElement ? 'Look around with the mouse' : 'Drag across the view to look around'), () => help.turned > 0.7],
     [() => (byHand() ? 'Hold the arrows to walk' : 'Walk with W A S D'), () => help.walked > 0.9],
     [() => 'Come close to the soft light. Things and people answer by themselves', () => taught.touch],
-    [() => 'When there is a choice, E and Q answer it. Esc opens the menu', () => (help.t += 1 / 60) > 7],
+    [() => 'When two options appear, E chooses the first and Q the second. Esc opens the menu', () => (help.t += 1 / 60) > 7],
   ]
   function endHelp() {
     help = null
@@ -1298,16 +1639,21 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   // The next thing in a place: whatever has not been met yet, nearest first, with what is decided once left for last.
   // It stays the same until it is done, so the light never wanders. After that, the way on.
+  // A seat, a person or a thing may wait for something: nobody in the fog is spoken to before a light has been offered.
+  const reachable = (pass, things) => !pass.needs || !!things.find((th) => th.id === pass.needs)?.mended
   function nextHere() {
-    const there = (g) => (g.kind === 'thing' ? !g.ref.seen && set.things.includes(g.ref) : g.kind === 'person' && !g.ref.spoken)
-    if (goal && there(goal)) return goal
-    const list = [...set.things.map((ref) => ({ kind: 'thing', ref, at: ref.home })), ...set.cast.map((ref) => ({ kind: 'person', ref, at: { x: ref.at[0], y: ref.pose === 'lie' ? 0.9 : 1.55, z: ref.at[1] } }))].filter(there)
+    const there = (g) => (g.kind === 'thing' ? !g.ref.seen && set.things.includes(g.ref) : g.kind === 'person' && !g.ref.spoken) && reachable(g.ref, set.things)
+    if (goal && there(goal)) {
+      if (goal.kind === 'person') (goal.at.x = goal.ref.at[0]), (goal.at.z = goal.ref.at[1]) // who walks on is still where they are
+      return goal
+    }
+    const list = [...set.things.map((ref) => ({ kind: 'thing', ref, at: ref.home })), ...set.cast.filter((p) => p.figure.root.visible).map((ref) => ({ kind: 'person', ref, at: { x: ref.at[0], y: ref.pose === 'lie' ? 0.9 : 1.55, z: ref.at[1] } }))].filter(there)
     if (list.length) {
-      const cost = (g) => hypot(g.at.x - eye.x, g.at.z - eye.z) + (g.kind !== 'thing' ? 0 : turnHere(g.ref) ? (turnHere(g.ref) === life.turn ? 60 : 30) : deedHere(g.ref) ? 20 : 0)
+      const cost = (g) => hypot(g.at.x - eye.x, g.at.z - eye.z) + (g.ref.first ? -50 : g.kind !== 'thing' ? 0 : turnHere(g.ref) ? (turnHere(g.ref) === life.turn ? 60 : 30) : deedHere(g.ref) ? 20 : 0)
       return list.reduce((a, b) => (cost(b) < cost(a) ? b : a))
     }
     const pass = life.scenes[index].passing
-    if (pass) return { kind: 'seat', ref: pass, at: { x: pass.seat[0], y: 0.9, z: pass.seat[1] } }
+    if (pass && reachable(pass, set.things)) return { kind: 'seat', ref: pass, at: { x: pass.seat[0], y: 0.9, z: pass.seat[1] } }
     return set.door ? { kind: 'door', ref: set.door, at: { x: set.door.x, y: 1.3, z: set.door.z } } : null
   }
   const words = (g) =>
@@ -1317,7 +1663,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       ? t(g.ref.label)
       : g.kind === 'person'
         ? t('Speak with ' + plainly(g.ref.name))
-        : t(g.kind === 'door' ? (life.scenes[index].kind !== 'yard' ? 'Through the open door, when you are ready' : set.size[0] * set.size[1] < 25 ? 'Back inside, when you are ready' : 'Through the gate, when you are ready') : g.ref.lie ? 'Lie down, when you are ready' : 'Sit down, when you are ready'))
+        : t(g.kind === 'door' ? (life.scenes[index].kind !== 'yard' ? 'Through the open door, when you are ready' : set.size[0] * set.size[1] < 25 ? 'Back inside, when you are ready' : 'Through the gate, when you are ready') : g.ref.stand ? 'Stay a moment' : g.ref.lie ? 'Lie down, when you are ready' : 'Sit down, when you are ready'))
   // A point of soft light over it, or at the edge of the view on the side to turn to.
   function point(cam) {
     const g = !paused && !busy && card.hidden && !textOnly && !pending && !doing && !echo && goal
@@ -1333,6 +1679,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   // The music under all of it: low beneath the day, stronger with every part of the crossing, gentler while someone speaks.
   function score() {
+    if (life.after) return music?.swell?.(Math.round((life.after.music?.(phase, index) ?? 0.3) * (hushed() ? 1 : 0.65) * 50) / 50, 2.4)
     const level = !phase || phase === 'life' ? 0.32 : phase === 'passing' ? 0.36 : phase === 'closing' ? 0.42 : phase === 'above' ? 0.46
       : ui.dataset.stage === STAGES[4] ? 0.8 + 0.2 * min(1, gateT / 150)
         : lightShown && beacon ? 0.62 + 0.16 * clamp(1 - eye.distanceTo(beacon.position) / 92, 0, 1) : 0.54
@@ -1341,9 +1688,18 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
 
   // ---------- frame ----------
   const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b))
+  // What one has just set going is followed with the eyes for a few seconds: slowly, and only while nobody steers.
+  let watch = null
+  function follow(dt) {
+    if (!watch || gentle || seated || clock - watch.t > 5.5 || drag || turning > watch.t - 2 || hypot(...vel) > 0.08) return void (watch = null)
+    if (clock - watch.t < 0.5) return // what it does is read first
+    const { th, who, at } = watch, [x, y, z] = at ?? (who ? [who.at[0], 1.35, who.at[1]] : th.home.toArray()), ease = (d) => clamp(d * min(1, dt * 1.7), -dt, dt), far = hypot(x - eye.x, z - eye.z), d = Math.atan2(eye.x - x, eye.z - z) - yaw
+    if (far > 0.3) (yaw += ease(Math.atan2(sin(d), cos(d)))), (pitch += ease(clamp(Math.atan2(y - eye.y, far) + 0.06, -0.75, 0.4) - pitch))
+  }
   function step(dt) {
     clock += dt
     score()
+    follow(dt)
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => keys.has(k))) turning = clock
     yaw += axis('ArrowLeft', 'ArrowRight') * dt * 1.7
     taught.look += Math.abs(axis('ArrowLeft', 'ArrowRight')) * dt * 1.7
@@ -1354,12 +1710,15 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       u = axis('Space', 'KeyC')
     // Lines arrive one at a time and wait for the entrant; nothing auto-advances past a choice.
     lineT += dt
+    listen(dt)
     if (lineQueue.length && lineT >= 0 && (caption.hidden || (lineT > lineHold && hushed()))) {
       const [who, text, o] = lineQueue.shift()
-      o.by ? speakTo(o.by) : say(who, text, o)
+      o?.does?.()
+      o?.by ? speakTo(o.by) : say(who, text, o)
     }
     if (!set) return
-    if (phase === 'life' && !textOnly && !busy) {
+    if (borne) borneOn(dt)
+    else if (phase === 'life' && !textOnly && !busy) {
       if (thin > 0) {
         thin = max(0, thin - dt * 0.8)
         saturation = 1 - thin * 0.7
@@ -1385,10 +1744,11 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         const dx = vel[0] * dt,
           dz = vel[1] * dt
         if (hypot(dx, dz) > 1e-5) {
-          if (set.free(eye.x + dx, eye.z)) eye.x += dx
-          else (vel[0] = 0), (round = 0.9)
-          if (set.free(eye.x, eye.z + dz)) eye.z += dz
-          else (vel[1] = 0), (round = 0.9)
+          const [x, z, went] = glide(set.free, eye.x, eye.z, dx, dz)
+          if (went < hypot(dx, dz) * 0.98) round = 0.9
+          if (!went) vel = [0, 0]
+          eye.x = x
+          eye.z = z
           stepAcc += hypot(dx, dz)
           if (help) help.walked += hypot(dx, dz)
           if (stepAcc > 0.5 && !taught.walk) (taught.walk = true), (taught.told = 0) // looking has its own few seconds
@@ -1396,7 +1756,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
             stepAcc = 0
             scape.step(['carpet', 'turf'].includes(life.scenes[index].floor))
           }
-          eye.y = 1.6 + (gentle ? 0 : sin(stepAcc * 8.7) * 0.012 * min(1, hypot(...vel)))
+          eye.y = 1.6 + (set.form?.depth?.(eye.x, eye.z) ?? 0) + (gentle ? 0 : sin(stepAcc * 8.7) * 0.012 * min(1, hypot(...vel)))
         }
       }
       // What is in front of the entrant, by nearness and gaze. Prompts say can, never should.
@@ -1419,10 +1779,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
           best = { kind, ref }
         }
       }
-      for (const th of set.things) consider('thing', th, th.home.x, th.home.y, th.home.z, 1.9)
-      for (const p of set.cast) consider('person', p, p.at[0], p.pose === 'lie' ? 0.7 : 1.4, p.at[1], 2.6)
+      for (const th of set.things) if (reachable(th, set.things)) consider('thing', th, th.home.x, th.home.y, th.home.z, 1.9)
+      for (const p of set.cast) if (p.figure.root.visible && reachable(p, set.things)) consider('person', p, p.at[0], p.pose === 'lie' ? 0.7 : 1.4, p.at[1], 2.6)
       const pass = life.scenes[index].passing
-      if (pass) consider('seat', pass, pass.seat[0], 0.6, pass.seat[1], 1.9)
+      if (pass && reachable(pass, set.things)) consider('seat', pass, pass.seat[0], 0.6, pass.seat[1], 1.9)
       if (set.door) consider('door', set.door, set.door.x, 1.2, set.door.z, 1.7)
       if (echo && (spoken !== echo || (lineT > lineHold && hushed()))) echo = ''
       for (const p of set.cast) if (p.rested && best?.ref !== p && lineT > 1.2) p.rested = false
@@ -1465,7 +1825,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       else if (!best) offer(null)
       else if (best.kind === 'thing') offer(best.ref.label, () => meet(best))
       else if (best.kind === 'person') offer('Speak with ' + plainly(best.ref.name), () => meet(best))
-      else if (best.kind === 'seat') offer(pass.lie ? 'Lie down and rest' : 'Sit down and rest', sit)
+      else if (best.kind === 'seat') offer(pass.stand ? 'Stay a moment' : pass.lie ? 'Lie down and rest' : 'Sit down and rest', sit)
       else if (best.kind === 'door') offer('Go on', leaveScene)
       // Coming close is enough. Whoever is speaking finishes first; E moves things on sooner.
       dwell.t = best && best.ref === dwell.ref ? dwell.t + dt : 0
@@ -1482,7 +1842,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         else if (quiet && (weighty ? !it.leftBe && (!it.seen || it.away) : best.kind === 'person' && (!it.spoken || (it.away && lineOf(it) !== it.said)))) meet(best, true)
       }
       // Having stood up, one sits again with a fresh step to the seat, or with E: not by the same step going on.
-      if (rose === 'still' && (f > 0 || hypot(eye.x - pass.seat[0], eye.z - pass.seat[1]) > 2)) (rose = false), (dwell.t = 0)
+      if (rose === 'still' && (!pass || f > 0 || hypot(eye.x - pass.seat[0], eye.z - pass.seat[1]) > 2)) (rose = false), (dwell.t = 0)
       if (rose === 'moving' && !f && !s) rose = 'still'
       goal = nextHere()
       // Whoever has not found their feet yet is told how, beside what comes next, and never again after the first step.
@@ -1500,9 +1860,16 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     }
     if (phase === 'passing') {
       thin = min(1, thin + dt * 0.085)
-      saturation = 1 - thin * 0.7
-      scape.clarity(1 - thin * 0.8)
-      if (!textOnly && !lineQueue.length && lineT > 1.5 && thin > 0.5) offer('Rest your eyes', restEyes, 'Stand up again', standUp)
+      if (afloat && set?.form?.afloat) {
+        const { at, turn } = set.form.afloat()
+        eye.copy(at)
+        yaw += turn - afloat.turn
+        afloat.turn = turn
+        for (const [th, v] of afloat.laid) set.form.along(th.home.copy(v)), th.group.position.copy(th.home)
+      }
+      if (!life.after) (saturation = 1 - thin * 0.7), scape.clarity(1 - thin * 0.8)
+      const { act: open } = life.scenes[index].passing
+      if (!textOnly && !lineQueue.length && lineT > 1.5 && thin > 0.5) open && !opened ? offer(open.label, () => gestured(open), 'Go on', restEyes) : offer(life.after && !life.scenes[index].passing.woken ? 'Go on' : 'Rest your eyes', restEyes, life.scenes[index].passing.stand ? 'Step back' : 'Stand up again', standUp)
       // Rosa's lamp goes out as the words say it does, and stays out (sets.js, passing.shift).
       if (glimmer > 0 && (glimmer < 1 || lineQueue.length < life.scenes[index].passing.lines.length - 1)) set.burn((glimmer = max(0, glimmer - dt * 0.4)))
       // Stillness is the way on, and moving is the way back: neither needs a key to be found.
@@ -1512,8 +1879,17 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       else if (stirred >= 0) stirred += dt // whoever arrived with a key held down is not standing up again
       still = ready && !moving && document.hasFocus() ? still + dt : 0
       if (stirred > 0.45 && !busy) return standUp()
-      if (still > 3 + 3 * (life.pace?.[0] ?? 1)) still = 0, restEyes() // each life rests at its own pace
-      hint.textContent = awaiting || (textOnly ? '' : t(ready ? 'Stay still, and your eyes will close. Move to stand up again' : 'There is nothing to do now. Listen. Move to stand up again'))
+      // After the crossing nobody is walked out of a place for sitting still: people may be on their way to them.
+      if ((!life.after || life.scenes[index].passing.woken) && still > 3 + 3 * (life.pace?.[0] ?? 1)) still = 0, restEyes() // each life rests at its own pace
+      hint.textContent = awaiting || (textOnly ? '' : life.after && ready && !life.scenes[index].passing.woken ? '' : t(ready ? 'Stay still, and your eyes will close. Move to stand up again' : 'There is nothing to do now. Listen. Move to stand up again'))
+    }
+    if (closer && (phase !== 'above' || f || s || u)) closer = null // whoever moves goes where they like
+    if (closer && closer.t < 1) {
+      closer.t = min(1, closer.t + dt / 2.6)
+      const k = T.MathUtils.smootherstep(closer.t, 0, 1), d = closer.at.clone().sub(closer.to), to = Math.atan2(-d.x, -d.z)
+      eye.lerpVectors(closer.from, closer.to, k)
+      yaw = closer.yaw + Math.atan2(sin(to - closer.yaw), cos(to - closer.yaw)) * k
+      pitch = T.MathUtils.lerp(closer.pitch, Math.atan2(d.y, hypot(d.x, d.z)), k)
     }
     if ((phase === 'above' || phase === 'wander') && !textOnly) {
       // Between the room and the street there is nothing to see, so one is through it quickly.
@@ -1578,7 +1954,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
             gateT = along
             hint.textContent = t('Go on into the light. You can rest here, or turn back')
             saturation = min(1, 0.85 + along / 400)
-            if (streets) streets.group.visible = along < 24
+            if (streets) streets.group.visible = along < 6
             if (along > 150) finish()
           } else if (inGate) {
             // Stepping out sideways is as good as turning back.
@@ -1587,7 +1963,8 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
             setStage(3)
           } else hint.textContent = t('Next') + ' · ' + t(near > 9 ? 'Toward the light, whenever you wish. It can wait' : 'On through the light, whenever you wish. Lia waits either way')
           goal = inGate ? null : { kind: 'light', ref: beacon, at: near > 9 ? beacon.position : tmp.copy(far).addScaledVector(dir, 40).clone() }
-          offer(null)
+          !inGate && near < 9 && !handed && guide.userData?.met ? offer('Hold your hands to the lamp', holdLamp, 'Leave it be', () => (handed = true)) : offer(null)
+          ember?.position.set(eye.x - 0.75 * sin(yaw), eye.y - 0.3 + (gentle ? 0 : 0.008 * sin(clock * 1.3)), eye.z - 0.75 * cos(yaw))
         }
       } else {
         // Rising is the entrant's own act (the viewpoint moves only on input).
@@ -1624,13 +2001,15 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         }
         hint.textContent = t(free ? 'Next · Walk on, through the walls, when you are ready' : clock - aboveT < 12 ? (byHand() ? 'Look around, if you wish' : taught.rise ? 'Space rises, C lowers' : 'Take a step, if you wish. It will lift you') : 'Stay a while. There is no hurry')
         if (!lineQueue.length && lineT > 2) {
-          if (who?.said && !spoke) offer('Speak to ' + plainly(who.name), unheard, 'Leave the room to them', () => ((farewell = farewell === 'spoke' ? farewell : 'quiet'), wander()))
+          if (body && !laid && (!who?.said || spoke)) offer('Lay a hand on your own hand', layHand, 'Leave it be', () => ((laid = true), offer(null)))
+          else if (who?.said && !spoke) offer('Speak to ' + plainly(who.name), unheard, 'Leave the room to them', () => ((farewell = farewell === 'spoke' ? farewell : 'quiet'), wander()))
+          else if (!who && !spoke && !life.scenes[index].passing.loved) offer('Say something out loud', unheard, 'Let the walls go', wander)
           else if (!who || spoke) offer('Let the walls go', wander)
         }
       }
     }
     // Whoever is standing turns to the person who comes to them.
-    const near = focus?.kind === 'person' && focus.ref.pose === 'stand' ? focus.ref.figure.root : null
+    const near = focus?.kind === 'person' && focus.ref.pose === 'stand' && !focus.ref.minds ? focus.ref.figure.root : null
     if (near && phase === 'life') {
       const want = Math.atan2(eye.x - near.position.x, eye.z - near.position.z) - near.rotation.y,
         turn = Math.atan2(sin(want), cos(want))
@@ -1643,7 +2022,13 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       const seen = doing || pending || heldT < 5
       held.side = (held.side ?? 0) + ((seen ? 0 : 1) - (held.side ?? 0)) * min(1, dt * 2.2)
       const aside = held.side * held.far
-      const target = tmp.set(eye.x - sin(yaw) * cos(pitch) * held.far + cos(yaw) * aside * 0.7, eye.y + sin(pitch) * held.far - held.drop - aside * 0.46, eye.z - cos(yaw) * cos(pitch) * held.far - sin(yaw) * aside * 0.7)
+      // It is never held up in front of somebody's face.
+      const before = set.cast.some(({ figure }) => {
+        const x = figure.root.position.x - eye.x, z = figure.root.position.z - eye.z
+        return figure.root.visible && hypot(x, z) < 4 && Math.abs(Math.atan2(sin(Math.atan2(-x, -z) - yaw), cos(Math.atan2(-x, -z) - yaw))) < 0.34
+      })
+      held.below = (held.below ?? 0) + ((before ? 0.34 : 0) - (held.below ?? 0)) * min(1, dt * 3)
+      const target = tmp.set(eye.x - sin(yaw) * cos(pitch) * held.far + cos(yaw) * aside * 0.7, eye.y + sin(pitch) * held.far - held.drop - aside * 0.46 - held.below * held.far * (1 - held.side), eye.z - cos(yaw) * cos(pitch) * held.far - sin(yaw) * aside * 0.7)
       held.group.position.lerp(target, k * 0.25)
       const h = doing?.th === held && handle(doing)
       if (h) held.group.position.x += h.x * 0.25, held.group.position.y += h.y * 0.25
@@ -1666,7 +2051,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         // Strings, frets and worn top toward whoever holds it; it sways enough to show its side, never its back.
         const swing = yaw + (gentle ? 0.25 : 0.25 + 0.5 * sin(heldT * 0.6)) - held.group.rotation.y
         held.group.rotation.y += Math.atan2(sin(swing), cos(swing)) * min(1, dt * 5)
-      } else held.group.rotation.y += dt * 0.6
+      } else held.group.rotation.y += gentle ? 0 : dt * 0.35 * sin(heldT * 0.5) // turned a little in the hand, one way and back
     }
     if (doing) {
       doing.t += dt
@@ -1690,8 +2075,11 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         th.group.rotation.x += (th.lean - th.group.rotation.x) * min(1, dt * 6)
       }
     if (leading && !leading.update(eye, yaw, dt, goal?.at ?? eye, { walk: taught.walk, look: taught.look > 0.5 }, phase !== 'life' || index > 0 || !!held)) leading = null
+    if (gaze) (gaze = (gaze[2] -= dt) > 0 && phase === 'passing' ? gaze : null), gaze && ((yaw += (gaze[0] - yaw) * Math.min(1, dt * 1.6)), (pitch += (gaze[1] - pitch) * Math.min(1, dt * 1.6)))
+    set.own?.update(dt, eye, yaw, reaching(dt))
     set.update(clock, eye, dt, goal?.ref)
     body?.update(clock, null, dt)
+    if (word) (word.material.opacity += ((gentle ? 0.7 : 0.7 + 0.06 * sin(clock * 1.7)) - word.material.opacity) * min(1, dt * 1.1)), (word.children[0].material.opacity = word.material.opacity * 1.3)
     loved?.figure.update(clock, body ? body.head.getWorldPosition(new T.Vector3()) : null, dt)
     guide?.update(clock, eye, dt)
     if (beacon) {
@@ -1708,7 +2096,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       const u = tunnel.userData,
         k = inGate ? 1 : T.MathUtils.smoothstep(42 - eye.distanceTo(u.far), 0, 28)
       u.flow.uniforms.time.value = gentle ? 0 : clock
-      u.flow.uniforms.near.value = k
+      lent += ((ember ? 1 : 0) - lent) * min(1, dt * 0.8)
+      u.flow.uniforms.near.value = k * (1 + 0.7 * lent)
+      beacon.children[0].scale.setScalar(1 + 0.45 * lent)
       u.end.material.color.setRGB(3.2 * k, 2.6 * k, 1.8 * k)
       tunnel.children[1].material.opacity = 0.9 * k
       // The glow that carries across a town is gentle up close, so the person beside it can be seen.
@@ -1727,6 +2117,8 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     }
   }
   function render(renderer, cam, dt, light = false) {
+    // Keep the valley camera until the room can take over, even when reading with one key.
+    if (atDoor && !set && !bare) return onApproach()
     if (!previous) {
       previous = {
         position: cam.position.clone(),
@@ -1760,7 +2152,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       after = phase === 'above' || phase === 'wander'
     look.saturation.value = saturation
     look.tint.value.setRGB(...(phase === 'wander' ? [1 + 0.1 * dawnT, 1, 1 - 0.14 * dawnT] : set.balance))
-    look.exposure.value = phase === 'wander' ? 1.25 + 0.2 * dawnT : set.exposure * (1 + thin * 0.18)
+    look.exposure.value = phase === 'wander' ? 1.25 + 0.2 * dawnT : set.exposure * (set.light ?? 1) * (1 + thin * 0.18)
     look.vignette.value = 0.3 + thin * 0.35
     // Beside someone at rest the glow is small: over white linen it would wash the face away.
     look.bloom.value = phase === 'above' ? 0.09 : 0.14 + thin * 0.12 + (after ? 0.05 : 0)
@@ -1785,7 +2177,10 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     // Nor across the seat somebody is coming to, nor, once they have left, across whoever and whatever they look back at.
     if (!low && goal?.kind === 'seat' && !seated && phase === 'life') low = (tmp.set(goal.at.x, goal.at.y, goal.at.z).distanceTo(eye) < 4 && (tmp.project(cam), tmp.z < 1 && Math.abs(tmp.x) < 0.5 && tmp.y < 0.2))
     if (after && !inGate) low = true
+    if (task && set.own?.root.visible) low = true // one's own hands are to be seen, too
     if (!low && !after) low = [...set.things.filter((th) => th !== held && (seated || !th.seen) && th.group.visible)].some((th) => (tmp.copy(th.home).project(cam), tmp.z < 1 && Math.abs(tmp.x) < 0.5 && tmp.y < -0.35 && tmp.y > -0.86))
+    // On a narrow screen the words above stand in the middle: not where a face is.
+    if (low && innerWidth < 1000) low = !set.cast.some((p) => p.figure.root.visible && (p.figure.head.getWorldPosition(tmp).project(cam), tmp.z < 1 && Math.abs(tmp.x) < 0.6 && tmp.y > 0.05 && tmp.y < 0.95))
     // A line keeps the place it took, and so do the words while hands are at work.
     const lifted = ui.classList.contains('lifted')
     if (lifted && (doing || (!caption.hidden && lineT > 0.1))) low = true
@@ -1808,7 +2203,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   /** Once per frame, on every screen: a few milliseconds of work for what comes next. */
   function tick(renderer, screen, still = true) {
     camera ??= film(renderer)
-    const menus = screen === 'entry' || screen === 'story'
+    const menus = screen === 'entry' || screen === 'story' || (screen === 'chair' && still) // the other chair asks first, and makes its room meanwhile
     if (!ui.isConnected) return aheadTick(menus || (screen === 'stage' && still), menus || screen === 'stage' ? 'menu' : screen)
     aheadTick(!phase || seated || (hypot(...vel) < 0.08 && clock - turning > 0.35 && !drag), phase ? 'life' : 'menu')
   }
@@ -1825,7 +2220,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     try {
       asked = localStorage.getItem('life.help') ?? 'ask'
     } catch {}
-    if (asked === 'ask' && !textOnly && !help) {
+    if (asked === 'ask' && !textOnly && !help && !life.after) {
       const answer = (yes) => {
         endHelp()
         if (yes) help = { step: 0, turned: 0, walked: 0, t: 0 }
@@ -1858,6 +2253,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   /** `direct` { begun, help, textOnly, skip }: everything was asked on the stage already, so the day opens at once. */
   function enter(preset, person = {}, onBack = onExit, backLabel = 'Back', direct = {}) {
     back = onBack
+    // Whoever lived the day in words goes on in words.
+    if (!preset.after) wordy = !!direct.textOnly
+    else if (preset.after && person.words) direct = { ...direct, textOnly: true }
     endArrival() // the last life's words do not follow into this one
     done = busy = bare = false
     awaiting = ''
@@ -1878,9 +2276,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     clearTimeout(cardTimer)
     life = { ...preset, name: person.name || preset.name, person: { ...person, preset: preset.id }, own: preset.name }
     life.called = person.name && person.name !== preset.name ? person.address || person.name : ''
-    // A person who described themselves keeps their own face; the life's own person keeps theirs.
-    const style = person.style || preset.look.style
-    if (person.tone && (person.body || person.tone !== preset.look.skin || style !== preset.look.style)) life.look = { ...preset.look, skin: person.tone, style, face: faceFor(person.tone, style, person.body), silver: preset.look.years ? 0.5 : 0, tint: undefined, manner: preset.look.manner && { ...preset.look.manner, wears: undefined } } // nobody else's hands or body
+    life.look = lookOf(preset, person)
+    // What was chosen on that day is still true here.
+    if (life.after) Object.assign(life, { turned: person.turn, picked: person.picked, acted: person.acted !== false, amended: person.amended })
     gentle = document.body.classList.contains('gentle')
     document.body.append(ui)
     clock = turning = round = 0
@@ -1888,6 +2286,9 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     textOnly = false
     lineQueue = []
     farewell = 'none'
+    laid = handed = false
+    ember = null
+    lent = 0
     set = null
     phase = null
     index = 0
@@ -1904,7 +2305,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     veil.style.transitionDuration = '0ms'
     veil.style.opacity = 1
     stageEl.querySelector('small').textContent = t('A life · ') + life.name
-    stageEl.querySelector('strong').textContent = t('Before you begin')
+    stageEl.querySelector('strong').textContent = life.after ? t(life.scenes[0].place) : t('Before you begin')
     stageEl.querySelector('ol').replaceChildren()
     ui.dataset.stage = 'Before you begin'
     caption.hidden = true
@@ -1913,8 +2314,8 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     // Intensity is chosen before anything moves or sounds.
     title(t('A life · ') + life.name + ', ' + preset.age, life.line, [common.intensity, preset.gentle], [
       ['Begin', begin, true],
-      ['Begin with text only', () => ((textOnly = true), begin())],
-      ['Skip to the crossing', finish],
+      ['Begin with text only', () => ((textOnly = wordy = true), begin())],
+      ...(life.after ? [] : [['Skip to the crossing', finish]]),
       [backLabel, () => (leave(), back())],
     ])
     // The first place has usually been made while this life was being chosen. The card floats over it; Begin can be
@@ -1927,7 +2328,13 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
       textOnly = !!direct.textOnly
       if (direct.help) help = { step: 0, turned: 0, walked: 0, t: 0 }
       // Out of the light the story ended in.
-      if (walkingIn) ui.classList.add('pale'), (veil.style.background = LIGHT), (card.hidden = true), ui.classList.remove('carded')
+      if (walkingIn) ui.classList.add('pale'), (veil.style.background = direct.dark ? '#05070c' : LIGHT), (card.hidden = true), ui.classList.remove('carded')
+    }
+    atDoor = !!life.after && direct.begun && !direct.dark && !!onApproach
+    if (atDoor) {
+      ui.classList.remove('pale')
+      veil.style.background = '#05070c'
+      veil.style.opacity = 0.2
     }
     const task = expect(life, 0)
     free(spare)
@@ -1963,7 +2370,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
         bare = textOnly = true
         next = null
         start[0].hidden = true
-        card.querySelector('p').textContent = t('The scenes for this day could not be opened. Keep the data folder beside the page. You can follow the day in words, or go on to the crossing.')
+        card.querySelector('p').textContent = t(life.after ? 'This place could not be opened. Keep the data folder beside the page. You can follow it in words, or go back.' : 'The scenes for this day could not be opened. Keep the data folder beside the page. You can follow the day in words, or go on to the crossing.')
       },
     )
     window.addEventListener('keydown', press, true)
@@ -1990,7 +2397,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     if (resume && !caption.hidden && voiced()) audio.play().catch(() => {})
   }
   // What the menu offers on the way: nothing here is ever more than two presses away.
-  const shortcuts = () => (!card.hidden || done ? [] : [...(phase && !textOnly ? [['Skip ahead', skip]] : []), ['Skip to the crossing', finish]])
+  const shortcuts = () => (!card.hidden || done ? [] : [...(phase && !textOnly ? [['Skip ahead', skip]] : []), life.after ? ['Back to the valley', () => out('back')] : ['Skip to the crossing', finish]])
   function leave() {
     visit++
     motion++
@@ -2055,6 +2462,18 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     done,
     card: !card.hidden,
   })
+  /** What is badly placed here, in words (shared/routes.js). Asked of every place as it opens under ?test. */
+  const faults = () => {
+    const d = life.scenes[index], { passing } = d,
+      // What any choice could leave here counts too. What has been laid where it belongs, such as a sign already in the boat, need not be reached again.
+      spots = [...(set.every ?? set.things).filter((th) => !th.mended && !th.kept).map((th) => [th.label, th.home.x, th.home.z, 'thing']), ...set.cast.filter((p) => p.figure.root.visible).map((p) => [p.name, p.at[0], p.at[1], 'person'])]
+    if (passing) spots.push(['the seat', passing.seat[0], passing.seat[1], 'seat', passing.lie ? 2 : 5])
+    if (set.door) spots.push(['the way out', set.door.x, set.door.z, 'door', 2])
+    const starts = [...(passing?.wake ? [['on waking', ...passing.wake]] : []), ...set.things.filter((th) => th.mend?.act?.stand).map((th) => [th.label + ', afterwards', ...th.mend.act.stand])]
+    return audit(set.free, d.spawn, spots, starts).map((what) => `${life.name} · ${d.place} · ${what}`)
+  }
+  /** Whose life this is and how far it has come, for the diary (menu/pages.js). */
+  const reader = () => life && { id: life.id, name: life.name, at: index, turn: life.turned, after: !!life.after }
   /** For a note from whoever is playing: enough to stand here again. */
   const where = () => ({ life: life?.id, phase, index, eye: eye.toArray().map((v) => +v.toFixed(2)), yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2), held: held?.id, choice: life?.turned, smaller: life?.picked })
   // For the checks: how far below each keepsake the nearest surface is, so nothing is left hanging in the air. `all` takes in
@@ -2110,6 +2529,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
     return Math.abs(r.z - th.roll) + Math.abs(r.x - th.lean) + position.distanceTo(th.home) + plates.reduce((a, b) => a + b, 0)
   }
   const pose = (x, y, z, a, b) => {
+    watch = null
     eye.set(x, y, z)
     yaw = a
     pitch = b
@@ -2178,5 +2598,7 @@ export function createPrologue({ onDone, onExit, onPause, onWalk, music }) {
   }
   let rehearsed = null
   const aheadState = () => (!next ? 'nothing asked' : next.task.done ? 'ready' : next.task.label + ' · ' + (next.task.at ?? 'not begun') + (next.task.blocked ? ' · waiting for a file' : ''))
-  return { film: () => camera, ahead: aheadState, enter, leave, warm, rehearse, expect: (p) => expect(p, 0), tick, render, gaps, askew, parts: () => ({ set, camera }), probe, where, pose, skip, act: () => more.hidden && !paused && doAct(), turn, hold, shortcuts, walking: () => card.hidden && !textOnly && !!ui.isConnected, keys }
+  /** Any one place of a life, for whoever asks: it is theirs to show, and to give back with `release`. */
+  const make = (p) => camera && prepare('place ' + p.id + ' again', () => placeAhead(p, 0, document.body.classList.contains('gentle')), { first: true })
+  return { film: () => camera, out, took: (yes) => (say('', yes ? 'It weighs almost nothing now.' : 'You put it back. It was yours either way.'), true), make, release, ahead: aheadState, enter, leave, warm, rehearse, expect: (p) => expect(p, 0), tick, render, gaps, askew, faults, reader, parts: () => ({ set, camera, passing: life.scenes[index].passing }), probe, where, pose, skip, act: () => more.hidden && !paused && doAct(), turn, hold, shortcuts, walking: () => card.hidden && !textOnly && !!ui.isConnected, keys }
 }

@@ -73,7 +73,8 @@ function blip(out, at, freq, dur, gain, type = 'sine', slide = 1) {
   o.start(at)
   o.stop(at + dur + 0.05)
 }
-let muted = false,
+let held = false,
+  muted = false,
   loud = 0
 const makers = {
   room: () => hiss('lowpass', 220, 0.3, 0.16),
@@ -95,6 +96,37 @@ const makers = {
     lfo.connect(depth).connect(h.filter.frequency)
     lfo.start()
     return { out: h.out, stop: () => (h.stop(), lfo.stop()) }
+  },
+  // Many small falls into a basin: a broad hush with a brighter edge that never quite repeats.
+  fountain: () => {
+    const a = hiss('bandpass', 1500, 0.5, 0.11),
+      b = hiss('highpass', 3800, 0.4, 0.028),
+      lfo = ctx.createOscillator(),
+      depth = ctx.createGain(),
+      out = ctx.createGain()
+    lfo.frequency.value = 0.37
+    depth.gain.value = 260
+    lfo.connect(depth).connect(a.filter.frequency)
+    lfo.start()
+    a.out.connect(out)
+    b.out.connect(out)
+    return { out, stop: () => (a.stop(), b.stop(), lfo.stop()) }
+  },
+  // A lake against the shore: two slow swells that drift apart, so no wave comes when the last one did.
+  waves: () => {
+    const out = ctx.createGain(),
+      parts = [[620, 0.13, 0.05], [1100, 0.09, 0.03]].flatMap(([freq, rate, gain]) => {
+        const h = hiss('lowpass', freq, 0.3, gain),
+          lfo = ctx.createOscillator(),
+          depth = ctx.createGain()
+        lfo.frequency.value = rate
+        depth.gain.value = gain * 0.85
+        lfo.connect(depth).connect(h.out.gain)
+        lfo.start()
+        h.out.connect(out)
+        return [h, lfo]
+      })
+    return { out, stop: () => parts.forEach((p) => p.stop()) }
   },
   street: () => hiss('lowpass', 160, 0.2, 0.2),
   clock: () => pulse((out, at) => blip(out, at, 2300, 0.025, 0.035, 'square'), () => 1),
@@ -172,7 +204,7 @@ export const scape = {
       layers[name] = { node, gain }
     }
     loud = level
-    master.gain.setTargetAtTime(muted ? 0 : level * loudness('ambience'), now(), 0.6)
+    master.gain.setTargetAtTime(muted || held ? 0 : level * loudness('ambience'), now(), 0.6)
   },
   // 1 = open air, 0 = heard through water. Used as the light thins.
   clarity(k) {
@@ -238,7 +270,12 @@ export const scape = {
   },
   mute(on) {
     muted = on
-    if (ctx) master.gain.setTargetAtTime(on ? 0 : loud * loudness('ambience'), now(), 0.3)
+    if (ctx) master.gain.setTargetAtTime(on || held ? 0 : loud * loudness('ambience'), now(), 0.3)
+  },
+  // Quiet while nobody is looking, and as it was when they come back.
+  hold(on) {
+    held = on
+    this.mute(muted)
   },
   stop() {
     if (!ctx) return

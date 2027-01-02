@@ -5,7 +5,9 @@ import { t } from './locale.js'
 // What is heard is the entrant's own volume times `level`, which the story moves: low under a day, rising through the
 // crossing, whole on arrival. The saved volume is never touched by the story.
 export function player() {
-  const decks = [new Audio(), new Audio()]
+  // The opening may be playing already. Its recording goes on without a break.
+  const begun = window.opening?.music
+  const decks = [begun ?? new Audio(), new Audio()]
   for (const deck of decks) {
     deck.hidden = true
     deck.preload = 'auto'
@@ -30,7 +32,8 @@ export function player() {
     if (saved && +saved >= 0 && +saved <= 1) volume = +saved
   } catch {}
   const url = (piece) => './data/music/' + piece.id + '.mp3'
-  current.src = url(track)
+  if (!begun?.src) current.src = url(track)
+  if (begun) level = aim = window.opening.level()
   const loud = () => (muted ? 0 : volume * level)
   function announce() {
     document.querySelectorAll('[data-song]').forEach((el) => {

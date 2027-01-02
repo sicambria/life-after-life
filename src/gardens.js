@@ -2,18 +2,35 @@ import * as T from 'three'
 import { fir } from './land.js'
 import { tex } from './base.js'
 
+// Surface positions store longitude and latitude as metres along the equator.
+// Express the globe in the visitor's east/up/south frame. Heights stay radial.
+export const radius = (id) => id === 1 ? 4200 : 3400
+export const globe = (id) => `
+vec3 globe(vec3 p){
+ const float R=${radius(id)}.;
+ vec2 a=vec2(p.x-cameraPosition.x,p.z)/R;
+ float b=cameraPosition.z/R;
+ float c=cos(a.y)*cos(a.x),s=sin(a.y);
+ vec3 up=vec3(cos(a.y)*sin(a.x),c*cos(b)+s*sin(b),s*cos(b)-c*sin(b));
+ return vec3(cameraPosition.x,-R,cameraPosition.z)+up*(R+p.y);
+}
+`
+
 export const waterHaze = `
-vec3 submerged(vec3 col,vec3 ray,float t){
+vec3 submerged(vec3 col,vec3 ray,float t,bool ice){
  vec3 d=normalize(ray);
  float a=(d.x-.42*d.y+.14*d.z)*24.;
  float shafts=.42+.22*sin(a+t*.23)+.14*sin(a*3.84-t*.29)+.12*cos(a*1.67+t*.14)+.082*cos(7.13*a-t*.53);
- vec3 haze=mix(vec3(.008,.096,.19),vec3(.107,.68,.77),smoothstep(-.73,.59,d.y));
+ float up=smoothstep(-.73,.59,d.y);
+ vec3 haze=ice?mix(vec3(.026,.061,.18),vec3(.28,.65,.94),up)
+              :mix(vec3(.008,.12,.16),vec3(.22,.78,.69),up);
  haze+=vec3(.106,.164,.147)*shafts*smoothstep(-.43,.49,d.y);
- return mix(col,haze,1.-exp(-length(ray)*.071));
+ return mix(col,haze,1.-exp(-length(ray)*(ice?.049:.057)));
 }
 `
 // Each prototype costs one draw per habitat. Color is linear in the valley render target.
 export function garden(parent, clock, habitat) {
+  const planet = habitat === 'ICE' ? 2 : habitat === 'SAFFRON' ? 1 : 0
   const groups = new Map(),
     m = new T.Object3D()
   function put(shape, x, y, z, w, h, d, color, yaw = 0, lean = 0, tilt = 0) {
@@ -35,7 +52,7 @@ export function garden(parent, clock, habitat) {
           water: { value: tex.normal },
         },
         defines: { [habitat]: 1, ...shape.userData },
-        vertexShader: `
+        vertexShader: `${planet ? globe(planet) : ''}
       uniform float clock;
       varying vec3 p,N,c,q;
       void main(){
@@ -58,6 +75,7 @@ export function garden(parent, clock, habitat) {
        #ifdef FISH
        p+=basis[2]*sin(clock*6.8+dot(instanceMatrix[3].xyz,vec3(.37,1.,.49))+q.x*5.)*pow(max(.22-q.x,0.),2.)*.42;
        #endif
+       ${planet ? 'p=globe(p);' : ''}
        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
         fragmentShader: `
@@ -118,7 +136,7 @@ export function garden(parent, clock, habitat) {
        float density=mix(.00081,.00032,smoothstep(55.,440.,cameraPosition.y));
        #endif
        #ifndef COVE
-       if(cameraPosition.y<0.)col=submerged(col,ray,clock);
+       if(cameraPosition.y<0.)col=submerged(col,ray,clock,${habitat === 'ICE'});
        else
        #endif
        col=mix(col,fog,1.-exp(-dist*density));
@@ -131,7 +149,7 @@ export function garden(parent, clock, habitat) {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
       })
-      if (shape.userData.GLIDER) mesh.frustumCulled = false
+      if (planet || shape.userData.GLIDER) mesh.frustumCulled = false
       parent.add(mesh)
     }
   }

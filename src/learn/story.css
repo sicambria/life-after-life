@@ -271,6 +271,7 @@
   font-size:.95em;
   font-style:italic;
 }
+.session-notes:not([hidden]) { display:block }
 .session-notes {
   margin-top:.75rem;
   padding:.9rem;

@@ -252,7 +252,7 @@ export function createStage({ film, expect, rehearse, music, listen }) {
     ui.classList.add('telling')
     who.classList.remove('shown')
     hint.textContent = bare(t('Go straight in') + ' · E')
-    $('[data-do=back]').textContent = bare(t(options.backLabel ?? 'Main menu') + ' · Esc')
+    $('[data-do=back]').textContent = t(options.backLabel ?? 'Main menu') + t(' · Esc')
     scape.start()
     music?.lead?.(p)
     music?.swell?.(0.62, 3)

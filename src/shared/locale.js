@@ -7,6 +7,7 @@ function preferred() {
     const saved = localStorage.getItem('life.language')
     if (Object.hasOwn(languages, saved)) return saved
   } catch {}
+  if (window.opening) return window.opening.language // chosen a moment ago, where nothing can be saved
   return (
     navigator.languages.map((code) => code.split('-')[0]).find((code) => Object.hasOwn(languages, code)) ||
     'en'
@@ -15,6 +16,9 @@ function preferred() {
 export let locale = preferred()
 export const t = (message) => {
   const said = worded(message)
+  // What somebody does without a word stands in brackets in the script. The catalog has it without them.
+  const inner = !Object.hasOwn(catalog, said) && /^\((.*)\)$/s.exec(said)?.[1]
+  if (inner && Object.hasOwn(catalog, inner)) return `(${bare(catalog[inner][locale] ?? inner)})`
   return bare(Object.hasOwn(catalog, said) ? (catalog[said][locale] ?? said) : said)
 }
 
@@ -22,12 +26,13 @@ export const t = (message) => {
 // never enter a translation scan. Keep WebGL, audio and timers alive.
 const staticLabels = new Map()
 for (const el of document.querySelectorAll(
-  '#beta b,#beta a,#restore,#hud small,.seal span,#loading > *,#title',
+  '#beta b,#beta a,#restore,#hud small,.seal span,#title',
 )) {
   staticLabels.set(el, el.textContent)
 }
 function refresh() {
   document.documentElement.lang = locale
+  window.opening?.speak(locale)
   document.title = t('Life after Life')
   document.querySelector('#world').setAttribute('aria-label', t('The valley of Spiritual Worlds'))
   document.querySelector('#routes').setAttribute('aria-label', t('Choose an activity'))
@@ -55,19 +60,23 @@ function refresh() {
   }
 }
 refresh()
+function change(code) {
+  locale = code
+  try {
+    localStorage.setItem('life.language', locale)
+  } catch {}
+  refresh()
+  document.dispatchEvent(new Event('life-language'))
+}
+if (window.opening) window.opening.onlanguage = change
 export function languageMenu(parent) {
   const control = document.createElement('select')
   control.setAttribute('aria-label', t('Language'))
   for (const [key, name] of Object.entries(languages)) control.add(new Option(name, key))
   control.value = locale
   control.onchange = () => {
-    locale = control.value
-    try {
-      localStorage.setItem('life.language', locale)
-    } catch {}
-    refresh()
+    change(control.value)
     control.setAttribute('aria-label', t('Language'))
-    document.dispatchEvent(new Event('life-language'))
   }
   parent.append(control)
   return control

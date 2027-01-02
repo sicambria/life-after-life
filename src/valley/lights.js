@@ -2,6 +2,7 @@ import * as T from 'three'
 import { paint } from '../base.js'
 import { gardenSeat } from './benches.js'
 import { grass } from './grass.js'
+import { doorway } from './doorway.js'
 import { figure, loadCast } from '../shared/figure.js'
 import { MANNERS } from '../life/manners.js'
 import { speech } from '../learn/conversation.js'
@@ -416,5 +417,5 @@ export function lights(scene, compile = () => {}) {
     branch.rotation.z = held ? 0.24 : 0
     knot.visible = held
   }
-  return { root, update, trail, seats, meet }
+  return { root, update, trail, seats, meet, door: doorway(root).show }
 }

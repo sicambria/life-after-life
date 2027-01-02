@@ -20,11 +20,30 @@ export function menu({ button, story, choose, settings }) {
     )
     return b
   }
+  // A finger still resting on the walking arrows when the menu opens is lifted over it. That chooses nothing.
+  const entry = document.querySelector('#entry')
+  let began
+  addEventListener('pointerdown', (e) => (began = e.target), true)
+  entry.addEventListener('click', (e) => {
+    if (e.detail && began && !entry.contains(began)) e.stopPropagation()
+    began = null // a reading aid may press without a finger
+  }, true)
+  // Whoever has a story waiting can step straight back into it.
+  const again = document.createElement('button')
+  again.id = 'again'
+  again.onclick = () => choose('continue')
+  routes.before(again)
+  const welcome = () => {
+    const last = story.latest()
+    again.hidden = !last
+    if (last) again.textContent = t('Welcome back. Your story is waiting: ') + last.name
+  }
+  document.addEventListener('life-language', welcome)
   route('start', 'Start', () => choose('start'))
   const load = route('load', 'Load', () => choose('resume'))
   route('explore', 'Explore', () => choose('fly'))
   route('meditate', 'Meditate', () => choose('quiet'))
   route('learn', 'Learn', () => earlyNotice(() => choose('practice')))
   route('settings', 'Settings', settings)
-  return () => (load.hidden = !story.hasSave())
+  return () => ((load.hidden = !story.hasSave()), welcome())
 }

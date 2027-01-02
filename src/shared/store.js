@@ -63,11 +63,15 @@ export const SURFACES = {
   linen: 'rough_linen',
   oak: 'oak_veneer_01',
   brick: 'red_brick',
+  ashlar: 'sandstone_blocks_08',
+  rock: 'worn_rock_natural_01',
 }
 const FURNITURE = ['Ukulele_01', 'electric_stove', 'hanging_picture_frame_01', 'metal_office_desk', 'painted_wooden_bench', 'tea_set_01', 'wooden_bookshelf_worn']
 const maps = {},
   pieces = {}
 let loading
+/** Whether what loadSet() brings is already here. */
+export const setLoaded = () => Object.keys(SURFACES).every((name) => maps[name])
 export function loadSet() {
   loading ??= load()
   loading.catch(() => (loading = null))

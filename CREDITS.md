@@ -14,7 +14,9 @@ Three.js 0.187.0 and GLTFLoader · MIT, see THREE-LICENSE. meshoptimizer decoder
 * [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet) · Jenelle van Heerden, Sergej Majboroda
 * [marble_01](https://polyhaven.com/a/marble_01) · Rob Tuytel
 * [rock_face_03](https://polyhaven.com/a/rock_face_03) · Dario Barresi, Rico Cilliers
+* [sandstone_blocks_08](https://polyhaven.com/a/sandstone_blocks_08) · Rob Tuytel
 * [stone_tiles_03](https://polyhaven.com/a/stone_tiles_03) · eye-candy.xyz
+* [worn_rock_natural_01](https://polyhaven.com/a/worn_rock_natural_01) · Dimitrios Savva, Rob Tuytel. Colour evened out and paled, so that it can be tinted
 * [white_plaster_02](https://polyhaven.com/a/white_plaster_02) · Rob Tuytel
 * [ceramic_vase_03](https://polyhaven.com/a/ceramic_vase_03) · James Ray Cock
 * [coffee_table_round_01](https://polyhaven.com/a/coffee_table_round_01) · Ulan Cabanilla

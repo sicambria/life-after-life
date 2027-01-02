@@ -14,24 +14,11 @@ button {
   touch-action: manipulation;
   min-height: 44px;
 }
-#loading,
 #entry,
 #story,
 #quiet {
   position: fixed;
   inset: 0;
-}
-#loading {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1em;
-  background: radial-gradient(ellipse at 50% 80%, #284747, #0a1d26);
-  z-index: 8;
-}
-#loading i {
-  color: var(--gold);
-  font: italic 44px var(--display);
 }
 #entry {
   display: flex;
@@ -99,6 +86,15 @@ button {
   text-align: left;
   padding: 0;
   color: var(--ivory);
+}
+#entry #again {
+  margin: 0 0 0.9em;
+  padding: 8px 18px;
+  border: 1px solid #f1d49980;
+  border-radius: 99px;
+  font: italic 18px/1.35 var(--display);
+  color: var(--gold);
+  overflow-wrap: anywhere;
 }
 #routes {
   width: min(100%, 408px);
@@ -409,7 +405,7 @@ button {
 #walk-stage{position:absolute;left:50%;top:13%;transform:translateX(-50%);width:min(94vw,900px);display:grid;gap:4px;justify-items:center;pointer-events:none;
   opacity:0;transition:opacity 2.4s ease;text-shadow:0 2px 18px #000c,0 1px 3px #000}
 #walk-stage::before{content:'';position:absolute;z-index:-1;inset:-4px 6%;border:solid transparent;border-width:0;background:none;box-shadow:none;border-image:var(--plate) 24 fill/24px/16px stretch}
-@media (min-width:1000px){#walk-stage{left:4vw;top:9%;transform:none;width:auto;max-width:44vw;justify-items:start}#walk-stage::before{inset:-4px -20px}}
+@media (min-width:1000px){#walk-stage{left:4vw;top:9%;transform:none;width:auto;max-width:44vw;justify-items:start;text-align:left;text-wrap:balance}#walk-stage::before{inset:-4px -20px}}
 #walk-stage.shown{opacity:1;transition-duration:1.6s}
 #walk-stage small{font:600 12px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#f3dca6}
 #walk-stage strong{font:400 clamp(30px,4.4vw,56px)/1.1 var(--display)}
@@ -513,4 +509,45 @@ dialog.note p{margin:.6em 0 0;font:400 16px var(--display);color:#e9e1d1}
   #walk .walk-dock:has(#talk [data-study]) {max-height:74svh;pointer-events:auto}
   #walk #talk:has([data-study]) {padding:10px 18px}
   #talk .study-print {max-height:9vh}
+}
+/* What one can read along the way: a quiet button beside the menu, warmer when a page has opened. */
+#life header button.pages-button,#walk .pages-button{width:auto;height:44px;padding:0 14px!important;font:400 16px var(--display)!important;color:#fff3d6;background:#06171c80!important;border:1px solid #ffe2a033!important;border-radius:12px!important;box-shadow:none;opacity:.85;pointer-events:auto;text-shadow:none}
+#life header button.pages-button::before,#walk .pages-button::before{display:none!important}
+#life header button.pages-button.fresh,#walk .pages-button.fresh{color:#ffdd96;border-color:#ffdd96aa!important;opacity:1}
+#walk .pages-button{position:absolute;top:14px;right:72px;margin:0}
+/* On a narrow screen the notice of the public test runs across the top: what one can press begins under it. */
+@media (max-width:700px),(max-height:500px){#life header{padding-top:25px}#walk .pages-button{top:25px}}
+#panel[data-room=pages]{width:min(720px,94vw)}
+#panel[data-room=pages] .tabs{display:flex;gap:8px;margin:0 0 14px}
+#panel[data-room=pages] .reading,#panel[data-room=pages] .reading :is(p,h3,h4,dt,dd){text-align:left}
+#panel[data-room=pages] .reading{font:400 19px/1.6 var(--display);color:#f4ead6;outline-offset:6px}
+#panel[data-room=pages] .reading p{margin:.4em 0!important;max-width:62ch}
+#panel[data-room=pages] h3{font:400 20px/1.3 var(--display);color:#ffdd96;margin:0 0 .2em}
+#panel[data-room=pages] h4{font:400 16px/1.3 var(--display);color:#ffdd96;margin:1em 0 0}
+#panel[data-room=pages] .from,#panel[data-room=pages] .later{font-size:16px;color:#d9ceb8}
+#panel[data-room=pages] dl{display:grid;grid-template-columns:max-content 1fr;gap:.3em 1em;margin:0 0 1.4em}
+#panel[data-room=pages] dt{color:#ffe9bd}
+#panel[data-room=pages] dd{margin:0}
+#panel[data-room=pages] section{margin:0 0 1.3em;padding:0 0 0 14px;border-left:2px solid #ffe2a033}
+#panel[data-room=pages] section.letter,#panel[data-room=pages] section.photo{padding:14px 18px;border:1px solid #cbb48a;border-radius:4px;background:#f3e8d0;color:#2f2618}
+#panel[data-room=pages] :is(section.letter,section.photo) h3{color:#6a4513}
+#panel[data-room=pages] section.here{outline:2px solid #ffdd96;outline-offset:4px}
+#panel[data-room=pages] details{border-bottom:1px solid #ffe2a033;padding:.5em 0}
+#panel[data-room=pages] summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#ffdd96;font-size:20px}
+#panel[data-room=pages] summary::before{content:'';width:8px;height:8px;margin:0 14px 0 4px;border:solid #ffdd96;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#panel[data-room=pages] details[open]>summary::before{transform:rotate(45deg)}
+@media(max-width:560px){#panel[data-room=pages] dl{grid-template-columns:1fr;gap:0}#panel[data-room=pages] dd{margin:0 0 .6em}}
+/* A phone on its side has no room above the menu: a waiting story stands in the free corner, near the thumb. */
+@media (max-height: 520px) and (min-width: 600px) {
+  #entry #again {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: 18px;
+    max-width: 44vw;
+    margin: 0;
+    background: #0d1f2cc0;
+  }
+  #entry #routes button {
+    min-height: 40px;
+  }
 }

@@ -36,14 +36,14 @@ export function film(renderer) {
       vec3 r=at(c+vec2(t1.x,0.))-p,l=p-at(c-vec2(t1.x,0.)),u=at(c+vec2(0.,t1.y))-p,b=p-at(c-vec2(0.,t1.y));
       vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(u.z)<abs(b.z)?u:b));
       float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853,sum=0.;
-      // Two reaches: creases and where things meet, then the broad dimness of corners.
-      for(int i=0;i<16;i++){
-       float k=(float(i)+.5)/16.,rad=mix(.02,.62,k*k),t=a+float(i)*2.3999632;
+      // Keep contact shadows close to seams and keep distant silhouettes out.
+      for(int i=0;i<12;i++){
+       float k=(float(i)+.5)/12.,rad=mix(.016,.32,k*k),t=a+float(i)*2.3999632;
        vec2 o=vec2(cos(t),sin(t))*rad/(lens*-p.z)*.5;
        vec3 v=at(snap(c+o))-p;float dd=length(v);
-       sum+=max(0.,dot(n,v)/(dd+.0001)-.06)*smoothstep(1.15,.2,dd)*(1.35-.55*k);
+       sum+=max(0.,dot(n,v)/(dd+.0001)-.06)*(1.-smoothstep(.11,.48,dd))*(1.35-.55*k);
       }
-      gl_FragColor=vec4(vec3(pow(clamp(1.-sum/16.*1.75,0.,1.),1.25)),1.);
+      gl_FragColor=vec4(vec3(clamp(1.-sum/12.*1.38,.32,1.)),1.);
      }`,
   )
   const blur = pass(
@@ -87,7 +87,7 @@ export function film(renderer) {
       float o=texture2D(ao,uv0).r;
       // Contact shading fades out of bright light and keeps the colour of what it darkens.
       float l=dot(c,vec3(.2126,.7152,.0722));
-      c*=mix(mix(vec3(o),pow(vec3(o),vec3(.72,.94,1.08)),.6),vec3(1.),smoothstep(.7,3.,l));
+      c*=mix(o,1.,smoothstep(.7,3.,l));
       vec3 glow=texture2D(halo,uv0).rgb;
       c+=glow*bloom+vec3(1.,.8,.6)*glow*bloom*.15;
       c*=exposure*tint*(1.-vignette*smoothstep(.12,1.05,r));
@@ -196,6 +196,18 @@ export function film(renderer) {
    */
   // Shaders still being made. Whoever throws away a half-prepared place waits for them, or the driver is asked about one that is gone.
   let compiling = Promise.resolve()
+  /** Resolves when the driver has made these paints. Three.js's own `compileAsync` waits for ever for a shader that was let go
+   * while it was being made: the driver answers `null` for it, which is neither yes nor no. One that is gone is waited for no longer. */
+  const made = (paints) => new Promise((ok) => {
+    const look = () => {
+      for (const m of paints) {
+        const program = renderer.properties.get(m).currentProgram
+        if (!program?.program || program.isReady() !== false) paints.delete(m)
+      }
+      paints.size ? setTimeout(look, 10) : ok()
+    }
+    look()
+  })
   function* warm(scene, lens, roots = scene.children, shadowed = []) {
     blank ??= borrow(() => pmrem.fromScene(new T.Scene(), 0, 0.1, 10, { size: 128 }))
     scene.environment ??= blank.texture
@@ -220,7 +232,7 @@ export function film(renderer) {
       const known = renderer.info.programs.length
       borrow(() => {
         renderer.setRenderTarget(frame)
-        ready = renderer.compileAsync(m, lens, scene)
+        ready = made(renderer.compile(m, lens, scene))
       })
       compiling = Promise.allSettled([compiling, ready]).then(() => {}) // nothing of the place is kept
       // Most paints share a program that is there already: nothing to wait for. New ones are made two at a time, since a

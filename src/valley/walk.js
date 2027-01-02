@@ -7,11 +7,13 @@ import { chapters } from './chapter.js'
 import { preset as lifeOf, concepts, common, neutral, renamed } from '../life/presets.js'
 import { clip } from '../shared/voice.js'
 import { keepsake } from '../life/keepsakes.js'
-import { loudness } from '../shared/scape.js'
+import { loudness, scape } from '../shared/scape.js'
 import { t } from '../shared/locale.js'
-import { route, bearing } from './route.js'
+import { route, bearing, onward as left } from './route.js'
 import { lights } from './lights.js'
 import { printed } from '../life/lead.js'
+import { lifeFor, memory } from '../life/evenings.js'
+import { loadSet, setLoaded } from '../shared/store.js'
 
 // [INVENTED] Positions are interaction points on the Crown deck.
 // A destination never sets the camera. Only entry, Map and Park can move the walker.
@@ -92,9 +94,14 @@ const places = {
   relief: park,
   awe: overlook,
   benchRest: park,
+  bed: park,
+  dusk: overlook,
+  house: home,
+  visit: [-7, 43],
   study: desk,
   meeting: shore,
 }
+const FOUNTAINS = [[-21, 49], [21, 49]] // the two basins, places.js
 const $ = (id) => document.getElementById(id)
 const distance = (p, [x, z]) => Math.hypot(x - p.x, z - p.z)
 const set = (el, value) => {
@@ -102,6 +109,28 @@ const set = (el, value) => {
   if (el.textContent !== value) el.textContent = value
 }
 
+// The way through, for whoever has lived a day here: cared for, one can look; having looked, one can be seen; having been
+// seen, one can give. Each stop opens into a place of its own (after.js) and leads to the next. All of it can be passed.
+const DOORS = {
+  shore: ['landing', 'park', 'The landing', 'The light you came through opens onto a jetty. At the far end of it there is a garden, and somebody with a lamp.', 'Step out onto the jetty', 'Walk on'],
+  park: ['lodge', 'review', 'The house by the water', 'From the jetty one sees a white house with its door open. Lia has gone on ahead, to put the broth on. Take as long as you like.', 'Go inside', 'Walk on'],
+  review: ['hall', 'glade', 'The house of evenings', 'Whoever has rested can look. There are three evenings in here, seen from the other side: one, or all of them, or none.', 'Go inside', 'Walk on'],
+  glade: ['table', 'council', 'A table under the trees', 'Whoever comes out of the house of evenings comes out hungry, and people here know that. You hear plates, and somebody laughing. There is a free chair.', 'Come to the table', 'Walk on'],
+  helped: ['bench', 'bed', 'The bench by the path', 'The extra cup from the table has been carried out to someone who has only come as far as this bench. They are sitting very still, and have not touched it.', 'Go nearer', 'Leave them in peace'],
+  council: ['round', 'helped', 'The quiet room', 'On the way from the table someone with grey hair nods toward a round white room further in, and goes ahead. It has no door, and one seat in it is free. Nothing will be asked of you.', 'Go inside', 'Walk on'],
+  bed: ['ward', 'dusk', 'The house by the water, again', 'Whoever sat on the bench has got up, and has managed to walk as far as the white house. The lamp is lit. Lia has been on her feet since the morning, and asks nobody for help.', 'Go inside', 'Walk on'],
+  dusk: ['dusk', 'house', 'The steps, at dusk', 'A lamp is waiting for you by the steps, Lia says, and it belongs with the others. Down there it is dusk already, and people are passing with theirs. One can go down to the water with them.', 'Go down with them', 'Walk on'],
+  house: ['house', 'gardenRest', 'A house with its lights on', 'Coming back up from the water you see one lit window that you know. It has been lit since your first morning. The door is not locked.', 'Go inside', 'Walk on'],
+  gardenRest: ['garden', 'visit', 'The water garden', 'A square fish goes by, a little above the ground, on its way home, and Teo goes after it. Where they are heading you hear water, and grown people laughing.', 'Go and see', 'Walk on'],
+  visit: ['visit', 'awe', 'A room you know', 'A lopsided bird has flown on this way, to a room where one used to live. One can look in, for a moment. It is morning there.', 'Look in', 'Walk on'],
+  awe: ['coil', 'service', 'The winding path', 'There is some of a good wish left over, and it would like to go somewhere. From here a path leads to a field of lavender, and round and round to its middle.', 'Follow it in', 'Walk on'],
+  service: ['mist', 'ring', 'The edge of the fog', 'There is a light in the middle of the lavender, and it can be seen from far out. In the grey, someone who has not found the shore has begun to look toward it. Noor is going out with a lamp, to sit near them. It is grey and quiet out there. This part is for people of sixteen and over. You can turn back at any step.', 'I am sixteen or older, and I will come', 'Not today'],
+  ring: ['mornings', 'threshold', 'Two mornings', 'Out where Noor has been sitting the grey has grown thin, and the first light comes through. It goes on across the lavender, as far as a round house that is still blue. Somebody has left both its arches open, and there is a morning in each. You can look, and that is all.', 'Go inside', 'Not now', 'hub'],
+  threshold: ['gate', 'dawn', 'The gate above the water', 'Down at the water a boat has come in, for whoever would like to see one of those mornings from nearer. Somebody is calling a name across the water, quite cheerfully. A path goes down to an arch.', 'Go up to it', 'Walk on'],
+  dawn: ['early', 'hub', 'First light', 'This is only a glimpse. Whatever you choose, you can come back and change it.', 'Begin the glimpse', 'Walk on'],
+}
+/** What the map offers whoever has lived a day here: the places of the way, each as it stands, in any order. */
+const AGAIN = ['shore', 'park', 'review', 'glade', 'council', 'helped', 'bed', 'dusk', 'house', 'gardenRest', 'visit', 'awe', 'service', 'ring', 'threshold', 'dawn']
 export function walking({
   compile,
   scene,
@@ -116,6 +145,8 @@ export function walking({
   exit,
   explore,
   browse,
+  visit,
+  foresee,
   open,
   dialog,
   button,
@@ -141,27 +172,28 @@ export function walking({
   for (const [i, ids] of [
     'shore meeting light warm orient doorstep bench song evening still above',
     'wait pool waitSeat escort',
-    'park arch sip warmed memento declined received hold helped space reflect listen end restSeat',
+    'bed park arch sip warmed memento declined received hold helped space reflect listen end restSeat',
     'review past kitchen tree chair',
     'glade desk rest council silence',
-    'library water listenStudy invite hub school commons gardenRest guides books benchRest study service sit relief awe',
+    'library water listenStudy invite hub school commons gardenRest guides books benchRest study service sit relief awe dusk',
     'ring watch inside riverDay fireDay plan theme setting agreement prepare threshold dawn',
   ].entries())
     for (const id of ids.split(' ')) stageOf[id] = i
   let shown = '',
     settling
   function showStage(id) {
-    const i = stageOf[id] ?? 5,
+    const i = led(id) && id === 'park' ? 2 : (stageOf[id] ?? 5),
       // In Jo's garden the entrant is the one who helps, or who leaves room for someone else to.
-      name = ['received', 'hold', 'helped', 'space'].includes(id) ? 'Giving care' : STAGES[i]
-    if (name === shown) return
-    shown = name
+      name = ['received', 'hold', 'helped', 'space', 'bed'].includes(id) ? 'Giving care' : STAGES[i],
+      here = led(id) ? DOORS[id][2] : name // a place of the way goes by its own name
+    if (here === shown) return
+    shown = here
     const small = document.createElement('small'),
       strong = document.createElement('strong'),
       kind = document.createElement('em')
     small.textContent = t('Life after Life')
-    strong.textContent = t(name)
-    kind.textContent = t(KINDS[i])
+    strong.textContent = t(here)
+    kind.textContent = t(led(id) ? KINDS[1] : KINDS[i])
     ribbon.replaceChildren(small, strong, kind)
     ribbon.dataset.stage = STAGES[i]
     ribbon.classList.add('shown')
@@ -207,9 +239,13 @@ export function walking({
     paused = false,
     draft,
     arrived = false
-  const at = () => (stage === 'dawn' && story.plan.setting === 'City household' ? home : places[stage])
+  const at = (id) => (id === 'dawn' && story.plan.setting === 'City household' ? home : places[id])
+  // Nobody is walked into: an arm's length is kept from everyone who stands here. Stepping back from them always works.
+  const ROOM = 0.95
+  const free = (x, z) => !cast?.some((c) => c && Math.hypot(x - c[0], z - c[1]) < Math.min(ROOM, Math.hypot(p.x - c[0], p.z - c[1])))
   const allowed = (x, z) =>
     clear(x, z) &&
+    free(x, z) &&
     !art.seats.some(([a, b]) => Math.hypot(x - a, z - b) < 0.62) &&
     Math.hypot(x + 34, z + 7) > 0.55
   function silent() {
@@ -243,6 +279,8 @@ export function walking({
     said.pause()
     said.onended = null
     art.root.visible = false
+    scape.stop()
+    within = stood = null
     $('walk').hidden = true
   }
   // What the entrant's own choice left in their last room stands on the welcome table, beside the cup.
@@ -257,13 +295,19 @@ export function walking({
     cupModel.userData.beside = null
     cupModel.userData.shadowAt = null
     if (!thing) return
+    // Whoever comes back straight to the valley may be here before the cloth and paper it is made of.
+    const put = () => made === key && lay(thing)
+    setLoaded() ? put() : loadSet().then(put, (error) => ((made = ''), console.warn(error)))
+    return thing
+  }
+  function lay(thing) {
     const it = keepsake(thing.make, thing)
     it.rotation.order = 'YXZ'
     it.userData.upright = thing.make === 'cup'
     it.userData.rests = [-44.4, new Box3().setFromObject(cupModel).min.y - new Box3().setFromObject(it).min.y, -31.62]
     cupModel.userData.beside = it
+    cupModel.userData.shadowAt = null
     scene.add(it)
-    return thing
   }
   // Brought near to be looked at, or back in its place on the table.
   function lift(it, near) {
@@ -292,25 +336,27 @@ export function walking({
       [0, 1],
       [0, 0],
     ]) {
-      if (!allowed(x + dx, z + dz)) continue
+      if (!allowed(x + dx, z + dz) || cast.some((c) => c && Math.hypot(x + dx - c[0], z + dz - c[1]) < 1.4)) continue
       view(x + dx, 5.68, z + dz, who ? Math.atan2(x + dx - who[0], z + dz - who[1]) : Math.atan2(dx, dz), -0.12, false)
       return
     }
   }
   function commit(next, letter) {
-    if (stage === 'dawn' && next === 'hub') whole = true
+    // Leaving a preview or declining it ends the trail too. Every door remains available.
+    if (next === 'hub' && stageOf[stage] === stageOf.ring) story.person.freeRoam = true
     story.step = next
     story.notice = story.save(next, letter)
     if (letter !== undefined) story.page = letter
     enter(next)
   }
+  const led = (id) => !paused && lifeFor(story.person) && DOORS[id]
   function enter(id) {
     if (stage) dispatchEvent(new Event('walk-on'))
     leave()
     stage = id
     question = 0
     crossed = false
-    goal = at()
+    goal = at(id)
     art.trail([])
     arrived = near = false
     trail = []
@@ -513,6 +559,7 @@ export function walking({
           title = t(place)
           const other = life.turn?.review?.[person.turn]
           const here = (x) => x?.[0] === ['kitchen', 'tree', 'chair'].indexOf(id)
+          options = [['Go inside', 'chairIn'], ...options]
           body = t(here(other) ? other[1] : person.acted === false && here(life.passedBy) ? life.passedBy[1] : memory)
         }
         body = '† PLACEHOLDER · ' + body
@@ -537,7 +584,7 @@ export function walking({
           (plan.guide === 'A question' ? t('Where would you like to begin?') : body) +
           ' ' +
           Object.values(plan).map(t).join(' · ')
-        options = [['Free Fly', 'fly'], ['People of the valley', 'browse'], ...actions, ['Council', 'council']]
+        options = [['Free Fly', 'fly'], ['People of the valley', 'browse'], ...(lifeFor(story.person) ? AGAIN.map((id) => [DOORS[id][2], id]) : [...actions, ['Council', 'council']])]
         break
       case 'library':
       case 'school':
@@ -567,9 +614,16 @@ export function walking({
         ]
         break
     }
-    if (['kitchen', 'tree', 'chair'].includes(id))
-      body +=
-        ' ' + t('Who might that have helped? What burden did it carry? What, if anything, would you like to do differently next time?')
+    // After the quiet room or the letter, the way leads on to whoever has just arrived.
+    if (life && ['council', 'silence', 'desk'].includes(id)) options = options.map(([label, to, ...k]) => [label, ['library', 'rest'].includes(to) ? 'helped' : to, ...k])
+    const door = led(id)
+    if (door) {
+      title = t(door[2])
+      body = t(door[3])
+      options = [[door[4], 'in'], [door[5], door[6] ?? door[1]], ...(id === 'park' ? [['Sit by the water', 'restSeat'], ['Signal the guide', 'talk'], ['Hear about this place', 'wonder']] : id === 'review' ? [['Read the three memories', 'past']] : id === 'glade' ? [['Visit the quiet room', 'council']] : [])]
+    }
+    const evening = ['kitchen', 'tree', 'chair'].indexOf(id)
+    if (evening >= 0 && life) body += ' ' + t(memory(person, evening).ask)
     if (['shore', 'meeting'].includes(id)) cast = [[-20, 61]]
     else if (['light', 'orient', 'warm', 'wait', 'escort', 'guides'].includes(id))
       cast = [[goal[0] + 1, goal[1] - 1]]
@@ -589,11 +643,7 @@ export function walking({
               [45, 25],
               [44, 26.5],
             ]
-          : [
-              [goal[0] - 2, goal[1] - 1],
-              [goal[0] + 2, goal[1] - 1],
-              [goal[0], goal[1] - 2],
-            ]
+          : opened()
     else if (
       ['bench', 'sit', 'agreement'].includes(id) ||
       (id === 'dawn' && plan.company === 'Meet Jo') ||
@@ -601,6 +651,15 @@ export function walking({
     )
       cast = [null, [goal[0] + 1.5, goal[1] - 1]]
     if (id === 'park' && escort) cast = []
+  }
+  // Friends stand in a half circle on the far side, so that it lies open toward whoever comes, from wherever they come.
+  function opened() {
+    const from = Math.atan2(p.x - goal[0], p.z - goal[1])
+    return [-1.15, 1.15, 0].map((a) => {
+      const turn = from + Math.PI + a,
+        spot = (r) => [goal[0] + Math.sin(turn) * r, goal[1] + Math.cos(turn) * r]
+      return [2.2, 1.8, 2.6, 1.4].map(spot).find(([x, z]) => clear(x, z)) ?? spot(2.2)
+    })
   }
   function seat(i) {
     sit(art.seats[i])
@@ -623,6 +682,7 @@ export function walking({
       enter(story.step)
     else silent()
     escort = false
+    if (document.hidden) scape.stop(), (within = stood = null) // nothing sounds behind another tab
   }
   function next() {
     if (near && options.length > 1) index = (index + 1) % options.length
@@ -639,6 +699,21 @@ export function walking({
       return explore()
     }
     if (to === 'browse') return browse()
+    if (to === 'in' || to === 'chairIn') {
+      const [which, after] = DOORS[to === 'in' ? stage : 'review']
+      silent()
+      scape.stop()
+      within = stood = null
+      // Walked out of, it leads on. Left early, it is still there.
+      return visit(which, story.person, (how) => {
+        if (how !== 'on') {
+          // Keep what was done and read, without advancing past the door.
+          story.notice = story.save(story.step)
+          return enter(stage)
+        }
+        commit(after)
+      })
+    }
     if (to === 'return') {
       if (!previous) return exit()
       story = previous
@@ -657,7 +732,7 @@ export function walking({
       const keys = [...(life ? [life.ask[1]] : []), 'state', 'where', 'judged', 'hear', 'lost', 'back', 'must', 'wrong', 'long', 'help', 'thought', 'leave']
       silent()
       title = t('Hear about this place')
-      body = 'Things people often wonder when they arrive. Lia answers each one plainly, and you can stop whenever you like. Q moves to the next.'
+      body = printed(t('Things people often wonder when they arrive. Lia answers each one plainly, and you can stop whenever you like. Q moves to the next.'))
       options = [...new Set(keys)].map((k) => [k === life?.ask[1] ? life.ask[0] : concepts[k][0], 'q:' + k])
       options.push(['That is enough for now', 'wonderEnd'])
       index = 0
@@ -666,7 +741,7 @@ export function walking({
     if (to?.startsWith('q:')) {
       const [, reply] = concepts[to.slice(2)]
       title = 'Lia'
-      body = reply
+      body = t(reply)
       narrate(reply)
       index = (index + 1) % options.length
       return
@@ -686,13 +761,6 @@ export function walking({
           'Whom did it lighten?',
           'Is there one amend you’d like to carry?',
         ][question++ % 3]
-      if (!writing.firstChild) {
-        const words = document.createElement('textarea')
-        words.maxLength = 320
-        words.setAttribute('aria-label', t('Private answer · discarded on leaving'))
-        words.placeholder = t('Private answer · discarded on leaving')
-        writing.append(words)
-      } else writing.firstChild.value = ''
       index = 0
       return
     }
@@ -722,7 +790,7 @@ export function walking({
       if (stage === 'glade') return commit('rest')
       if (paused) return rest()
       escort = false
-      return enter(stage === 'park' ? 'arch' : stage)
+      return enter(stage === 'park' && !lifeFor(story.person) ? 'arch' : stage)
     }
     if (to === 'declined' || to === 'sit') return enter(to)
     if (to === 'meeting') {
@@ -765,10 +833,13 @@ export function walking({
     theme: 'plan', setting: 'plan', agreement: 'plan', prepare: 'plan',
     school: 'hub', commons: 'hub', gardenRest: 'hub', guides: 'hub', books: 'hub', service: 'hub', sit: 'hub', relief: 'hub', awe: 'hub', benchRest: 'hub',
   }
-  let whole = false // the new morning has been seen: from here on nothing is next, and every door stays open
+  // An older save may already record a visit through First light.
+  const roaming = () => story?.person.freeRoam || story?.person.been?.includes('early+') || false
   function onward() {
-    if (paused) return story.step === 'park' ? 'arch' : story.step
-    if (stage === 'hub') return whole ? '' : 'ring'
+    if (paused) return story.step === 'park' && !lifeFor(story.person) ? 'arch' : story.step
+    if (led(stage)) return DOORS[stage][1]
+    if (lifeFor(story.person) && ['silence', 'desk', 'rest'].includes(stage)) return 'helped'
+    if (stage === 'hub') return roaming() ? '' : 'ring'
     // Walking toward the panorama, within 50 degrees, enters the private review. Walking any other way passes it.
     if (stage === 'review' && arrived && !near) {
       const [ax, az, bx, bz] = [p.x - goal[0], p.z - goal[1], places.past[0] - goal[0], places.past[1] - goal[1]]
@@ -794,9 +865,34 @@ export function walking({
   function nameOf(id) {
     const memory = ['kitchen', 'tree', 'chair'].indexOf(id),
       life = memory >= 0 && lifeOf(story.person.life || (story.person.preset === 'Ana' ? 'ana' : story.person.preset))
+    if (DOORS[id] && lifeFor(story.person)) return t(DOORS[id][2])
     return t(life ? life.review[memory][0] : (NAMES[id] ?? passage[id]?.[1] ?? chapters[id] ?? ''))
   }
-  function update(yaw) {
+  // The place is heard as well as seen: water that grows as one nears it, leaves and birds outside, a quiet room within.
+  // Every sound follows the entrant's own volume and mute.
+  let stood = null,
+    walked = 0,
+    trod = 0,
+    within = null
+  function sounds(inside) {
+    if (within !== !!inside) {
+      within = !!inside
+      scape.start()
+      scape.clarity(1)
+      scape.set(within ? ['room', 'fountain'] : ['wind', 'birds', 'fountain'], within ? 0.7 : 0.55)
+    }
+    const near = Math.min(...FOUNTAINS.map(([x, z]) => Math.hypot(x - p.x, z - p.z)))
+    scape.lower('fountain', (within ? 0.25 : 1) * Math.min(1, (7 / Math.max(7, near)) ** 1.3))
+    const gone = stood ? Math.hypot(p.x - stood[0], p.z - stood[1]) : 0
+    stood = [p.x, p.z]
+    if (gone > 2) return // set down somewhere else, not walked
+    walked += gone
+    // The view moves faster than anyone walks, and faster still in a hurry; feet keep a calm pace all the same.
+    const now = performance.now()
+    if (walked > 0.74 && now - trod > 430) (walked = 0), (trod = now), scape.step(within)
+  }
+  function update(yaw, inside) {
+    sounds(inside)
     const d = distance(p, goal)
     const reach = goal === cup ? 1.7 : goal === garden ? 2 : 2.6
     near = sitting || d < reach + (arrived ? 0.45 : 0)
@@ -812,6 +908,7 @@ export function walking({
     if (stage === 'shore' && crossed && !sitting && p.z < 57) return commit('park')
     if (near && !arrived) {
       arrived = true
+      if (led(stage)) foresee(DOORS[stage][0], story.person)
       if (stage === 'arch') speak('cup')
       if (stage === 'received') speak('garden')
       if (stage === 'park' && escort) {
@@ -829,12 +926,12 @@ export function walking({
     }
     // From the moment of arrival the lights already run on to what follows.
     const to = near ? onward() : '',
-      ahead = near ? to && (places[to] ?? goal) : goal,
+      ahead = near ? to && (at(to) ?? goal) : goal,
       far = ahead ? distance(p, ahead) : 0
     if (heading !== ahead) (heading = ahead), (trail = []), art.trail([])
-    if (ahead && far > 0.9 && (!trail.length || distance(p, trail[0]) > 0.86)) {
-      trail = route(p, ahead, allowed)
-      art.trail(trail)
+    if (ahead && far > 0.9) {
+      const rest = left(p, trail, allowed), now = rest.length ? rest : route(p, ahead, allowed)
+      if (now !== trail) (trail = now), art.trail(trail)
     }
     const [x, z] = bearing(p, trail, allowed) || ahead || goal
     const turn = Math.atan2(p.x - x, p.z - z) - yaw
@@ -866,6 +963,7 @@ export function walking({
     // Words stand at the right, unless somebody is there.
     const aside = Math.max(...company.filter(Boolean).map(([x, z]) => Math.hypot(x - p.x, z - p.z) < 9 ? (x - p.x) * Math.cos(yaw) - (z - p.z) * Math.sin(yaw) : -9), -9)
     if (Math.abs(aside) > 0.5) $('walk').classList.toggle('leftward', aside > 0)
+    art.door(led(stage) && DOORS[stage][0], lifeFor(story.person)?.id, goal, p, allowed, cast)
     art.update(
       p,
       ahead || null,
@@ -879,9 +977,7 @@ export function walking({
     open('Journey map')
     text(title + ' · ' + body)
     text(story.notice || 'This visit only')
-    text(
-      'Follow the lights or go directly. E selects the current choice. Q cycles through alternatives. Move to stand up. Escape opens the menu.',
-    )
+    text(printed(t('Follow the lights or go directly. E selects the current choice. Q cycles through alternatives. Move to stand up. Escape opens the menu.')))
     // Everything on offer here, side by side.
     if (near)
       options.forEach(([name], i) =>
@@ -903,9 +999,9 @@ export function walking({
   }
   function start(data) {
     previous = null
-    if (data.person !== story?.person) whole = false // another life; coming back from flying is the same one
     story = data
     paused = escort = false
+    within = stood = null // whatever sounded before this is over
     // Never restore pending contact or force a seated pose on re-entry.
     enter(story.step)
     spawn(goal)
@@ -923,8 +1019,8 @@ export function walking({
   function rise() {
     if (!sitting) return
     if (stage === 'reflect') commit('end')
-    else if (stage === 'silence') commit('library')
+    else if (stage === 'silence') commit(lifeFor(story.person) ? 'helped' : 'library')
     else action()
   }
-  return { warm: art.meet, start, study, update, action, next, map, rest, interrupt, hide, allowed, rise }
+  return { person: () => story?.person, warm: art.meet, start, study, update, action, next, map, rest, interrupt, hide, allowed, lead: { route, bearing, left }, spots: () => ({ benches: art.seats, stops: places }), rise, get roams() { return roaming() || stage === 'hub' } }
 }

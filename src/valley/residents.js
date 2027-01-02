@@ -3,7 +3,8 @@
 import * as T from 'three'
 import { figure, loadPerson, retire } from '../shared/figure.js'
 import { hubs, deck, onDeck } from '../basins.js'
-import { blocks, clear } from '../places.js'
+import { blocks, clear, materials } from '../places.js'
+import { card } from '../base.js'
 import { mood } from '../light.js'
 import { gardenSeat } from './benches.js'
 import index from './people/index.json'
@@ -88,6 +89,38 @@ function lifted(m) {
   m.customProgramCacheKey = () => key + 'lift'
 }
 
+/** A bed that somebody tended together with the entrant: it opens, and is still in flower on every later visit. */
+const kept = () => { try { return JSON.parse(localStorage.getItem('life.beds.v1')).filter((k) => /^-?\d+\.\d -?\d+\.\d( \d+)?$/.test(k)) } catch { return [] } }
+const DROP = new T.SphereGeometry(0.013, 6, 4)
+function flowering(x, z, open, own) {
+  // The city's own flowers in white and blue, where the soil was bare: round the rim, each grown up out of the bed on its stems.
+  const g = new T.Group(), roll = chance(`${x} ${z}`), at = new T.Object3D(), N = 22, tint = own ? [0, 0.35, 0.55, 0.15].map((k) => new T.Color(own).lerp(new T.Color(1, 1, 1), k)) : [0xffffff, 0xaeb4ff, 0xe3c8ff, 0x8f9dff].map((c) => new T.Color(c)), // in the colour of the life that watered it
+    flowers = new T.InstancedMesh(card, materials.blossom, N * 2),
+    water = new T.InstancedMesh(DROP, new T.MeshBasicMaterial({ color: 0xe9fbff, transparent: true, opacity: 0.85 }), 190)
+  const heads = Array.from({ length: N }, (_, i) => { const a = (i / N) * 2 * PI + roll() * 0.12, d = 0.86 + roll() * 0.2; return { x: cos(a) * d, z: sin(a) * d, a: roll() * PI, late: roll() * 0.55, size: 0.62 + roll() * 0.3 } })
+  heads.forEach((_, i) => { flowers.setColorAt(i * 2, tint[i % 4]), flowers.setColorAt(i * 2 + 1, tint[i % 4]) })
+  g.add(flowers, water), g.position.set(x, deck, z)
+  for (const o of g.children) o.frustumCulled = false
+  let age = open ? 99 : 0
+  function grow(dt) {
+    if (age > 98 && dt) return
+    age += dt
+    heads.forEach((h, i) => {
+      const k = max(1e-3, T.MathUtils.smoothstep(age, 1.2 + h.late * 4, 3.4 + h.late * 4)) * h.size
+      for (const q of [0, 1]) at.position.set(h.x, 0.68 + k / 2, h.z), at.rotation.set(0, h.a + q * PI / 2, 0), at.scale.set(k * 0.9, k, 1), at.updateMatrix(), flowers.setMatrixAt(i * 2 + q, at.matrix)
+    })
+    water.visible = age < 4.5 && !document.body.classList.contains('gentle') // gently, the buds only open
+    if (water.visible) for (let i = 0; i < 190; i++) {
+      const f = (age * 1.5 + i / 190 * 7) % 1, a = i * 2.4, d = 0.75 * Math.sqrt((i % 61) / 61)
+      at.rotation.set(0, 0, 0), at.position.set(cos(a) * d, 2.35 - f * 0.85, sin(a) * d), age < 3.4 || f > (age - 3.4) ? at.scale.set(1, 4.5, 1) : at.scale.setScalar(1e-3), at.updateMatrix(), water.setMatrixAt(i, at.matrix)
+    }
+    for (const o of g.children) o.instanceMatrix.needsUpdate = true
+    if (age > 9) age = 99
+  }
+  grow(0)
+  return { g, grow }
+}
+
 export function residents(scene) {
   const people = index.map((who) => ({ ...who, hub: hubs[who.hub] })),
     byId = new Map(people.map((r) => [r.id, r]))
@@ -145,6 +178,15 @@ export function residents(scene) {
   }
   // ---------- their day ----------
   const from = new T.Vector3(), eye = new T.Vector3()
+  const grown = new Map(), bedAt = (r) => { const s = r.stops?.[r.at]; return s?.tend && hypot(r.x - s.x, r.z - s.z) < 0.4 ? s : null }
+  function flower(x, z, open, own) {
+    const key = `${x.toFixed(1)} ${z.toFixed(1)}`
+    if (grown.has(key)) return key
+    const f = flowering(x, z, open, own)
+    grown.set(key, f), scene.add(f.g)
+    return key
+  }
+  let before = kept() // planted once the city's own flowers are there
   let guest = null, // whoever is in conversation with the entrant
     clock = 0
   function live(r, p, dt, grounded) {
@@ -272,7 +314,8 @@ export function residents(scene) {
       if (!r.going) f.walk(false)
     }
     const s = r.stops?.[r.at],
-      busy = !near && !r.going && r.left > 0 && (s?.tend || (s?.read && from.set(s.look[0] + sin(r.yaw + PI) * 0.06, deck + 1.05, s.look[2] + cos(r.yaw + PI) * 0.06)))
+      busy = r.helped > clock && !r.going ? s?.tend && (r.aside ??= new T.Vector3()).copy(s.tend).lerp(from.set(r.x, deck + 1.02, r.z), 0.42) : // the leaves at the rim, not in among them
+        !near && !r.going && r.left > 0 && (s?.tend || (s?.read && from.set(s.look[0] + sin(r.yaw + PI) * 0.06, deck + 1.05, s.look[2] + cos(r.yaw + PI) * 0.06)))
     if (busy ? !r.held : r.held) f.tend(busy || null), (r.held = !!busy)
     f.root.position.set(r.x, deck, r.z)
     f.root.rotation.y = r.yaw
@@ -302,6 +345,8 @@ export function residents(scene) {
         if (next) embody(next)
       }
       for (const r of bodies) embodied(r, p, t, dt)
+      if (before && materials.blossom) { for (const key of before) { const [x, z, own] = key.split(' ').map(Number); flower(x, z, true, own) }; before = null }
+      for (const f of grown.values()) f.grow(dt)
     },
     /** Whoever the entrant is closest to, within `reach` metres. */
     nearest(p, reach) {
@@ -313,6 +358,17 @@ export function residents(scene) {
       return best && { who: best, far }
     },
     talk(r) { guest = r },
+    get flowering() { return grown.size },
+    /** Whether whoever this is stands at a bed that has not been tended together yet. */
+    bed(r) { const s = bedAt(r); return !!s && !grown.has(`${s.look[0].toFixed(1)} ${s.look[2].toFixed(1)}`) },
+    /** Watered together: the hand goes back to the bed, the buds open, and it is kept. */
+    water(r, own) {
+      const s = bedAt(r)
+      if (!s) return
+      r.helped = clock + 7
+      const key = flower(s.look[0], s.look[2], false, own) + (own ? ' ' + own : '')
+      try { localStorage.setItem('life.beds.v1', JSON.stringify([...new Set([...kept(), key])])) } catch {}
+    },
     /** A free place to stand before someone, and the way to face them. */
     before(r) {
       const facing = r.stops?.[r.at]

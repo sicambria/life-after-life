@@ -133,6 +133,21 @@
    "sha256": "b5b90e4d93ad8c6f51f4f3e2e186cb5184c83391b24647d84ff224158efc0795"
   },
   {
+   "file": "sandstone_blocks_08_arm",
+   "bytes": 3084,
+   "sha256": "0d4b2ff58082f6c3470df0671b84e5c3636e20dd1bf192deaae213feeedca999"
+  },
+  {
+   "file": "sandstone_blocks_08_diff",
+   "bytes": 22854,
+   "sha256": "95c7b15742bb31a12b982c323c95b1edadff4b8feb00242b75f27e574e44f6c9"
+  },
+  {
+   "file": "sandstone_blocks_08_nor_gl",
+   "bytes": 9488,
+   "sha256": "f5c7c07b7d8b1069e997f76c05aafa144c0ed2aa82dec7086c5359e40fbe991f"
+  },
+  {
    "file": "tea_set_01",
    "bytes": 1037776,
    "sha256": "cfd804e1cf51a855a0cd0f7af0422cd7d285265c809ff9b42767daca512ed370"
@@ -156,6 +171,21 @@
    "file": "wool_boucle_nor_gl",
    "bytes": 204682,
    "sha256": "a40cc3a9261a9cf840b781a7ea97ce1ce560d60fe767b22a32bd1cac797ccc5f"
+  },
+  {
+   "file": "worn_rock_natural_01_arm",
+   "bytes": 7542,
+   "sha256": "d0d1453ae8cfab368fda2f2059e91955b1dca922f1ac8219e7f5a41e13c47352"
+  },
+  {
+   "file": "worn_rock_natural_01_diff",
+   "bytes": 59744,
+   "sha256": "2287466cac3eb93a084067d7eb76db1b73cedcd464537ff1c8d8dfac35bf6d08"
+  },
+  {
+   "file": "worn_rock_natural_01_nor_gl",
+   "bytes": 124006,
+   "sha256": "aadd4490fdf4cf5cc51fda8d8960990be1caa4841d02d896584c639b1bd0f424"
   }
  ]
 }

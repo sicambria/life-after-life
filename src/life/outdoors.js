@@ -1438,26 +1438,36 @@ export function skyDome({ sky = 'day', sun = [7, 11, 8], colour = 0xffffff, moon
     low.copy(day).lerp(late, pow(clamp(night), 0.45))
   }
   set({ night: sky === 'night' ? 1 : 0 })
-  return { mesh, sunDir, moonDir: m.uniforms.moonDir.value, low, set }
+  // One hour goes over into another: `k` is how far.
+  const from = { night: m.uniforms.night.value, y: sunDir.y, at: sunDir.clone() }
+  const into = (other, k) => {
+    const B = PALETTE[other]
+    m.uniforms.uA.value.forEach((v, i) => v.set(...[0, 1, 2].map((j) => lerp(A[i][j], B[i][j], k))))
+    m.uniforms.night.value = lerp(from.night, other === 'night' ? 0.94 : 0, k)
+    m.uniforms.cover.value = lerp(A[6], B[6], k)
+    low.copy(day).lerp(horizon(other), k)
+    sunDir.copy(from.at).setY(lerp(from.y, { dusk: 0.1, night: -0.12, dawn: 0.14, day: 0.45 }[other], k)).normalize()
+  }
+  return { mesh, sunDir, moonDir: m.uniforms.moonDir.value, low, set, into }
 }
 
 // ---------- ground ----------
 const ROAD = { near: 3.2, far: 9.8, walk: 12.4 }
 /** About sixty metres of ground around a yard or road scene, fading into the fog colour before its edge. */
-export function ground(kind, w = 10, d = 9, { sky = kind === 'asphalt' ? 'night' : 'day', gentle = false } = {}) {
+export function ground(kind, w = 10, d = 9, { sky = kind === 'asphalt' ? 'night' : 'day', gentle = false, front = -34, open = false, dry } = {}) { // `dry`: grass the colour of straw instead of green
   const P = kind === 'asphalt' ? roadPlace(sky) : common(sky),
     K = kit(),
     group = new T.Group(),
     r = random(seedOf(kind) + Math.round(w * 7 + d)),
     R = 34
-  P.u.uFade.value.set(22, 33)
+  P.u.uFade.value.set(...(open ? [1e4, 1e5] : [22, 33]))
   sway.value = gentle ? 0.45 : 1
   const sheet = (k, x0, z0, x1, z1, y, colour, cells = 1) => {
     const g = new T.PlaneGeometry(x1 - x0, z1 - z0, cells, cells).rotateX(-PI / 2)
     K.add(k, g, (x0 + x1) / 2, y, (z0 + z1) / 2, 1, 1, 1, colour)
   }
   if (kind === 'turf') {
-    sheet('lawn', -R, -R, R, R, 0, 0xffffff)
+    sheet('lawn', -R, front, R, R, 0, dry ? new T.Color(1.75, 1.08, 0.62) : 0xffffff)
     const spots = []
     for (let i = 0; i < 7000; i++) {
       const a = r() * 6.283,
@@ -1465,8 +1475,8 @@ export function ground(kind, w = 10, d = 9, { sky = kind === 'asphalt' ? 'night'
         x = cos(a) * q,
         z = sin(a) * q + 1,
         lush = noise(x * 0.55 + 20, z * 0.55 + 20)
-      if (r() > 0.45 + lush * 0.9) continue
-      spots.push([x, -0.004, z, (0.75 + 0.7 * lush + 0.3 * r()) * (q > 7 ? 1.35 : 1), r() * 6.283, new T.Color().setHSL(0.225 + 0.05 * lush + 0.02 * r(), 0.5 + 0.12 * r(), 0.15 + 0.065 * r()), 0.8 + 0.6 * r()])
+      if (r() > 0.45 + lush * 0.9 || z < front) continue
+      spots.push([x, -0.004, z, (0.75 + 0.7 * lush + 0.3 * r()) * (q > 7 ? 1.35 : 1), r() * 6.283, new T.Color().setHSL((dry ? 0.125 : 0.225) + 0.05 * lush + 0.02 * r(), 0.5 + 0.12 * r(), (dry ? 0.24 : 0.15) + 0.065 * r()), 0.8 + 0.6 * r()])
     }
     group.add(scatter(P, bladeOf(), spots, { cast: false }))
     // Daisies and a few fallen leaves: small things that say somebody has not mown for a week.
@@ -3003,3 +3013,13 @@ const hedgePiece = once(() => parts((K) => growHedge(K, 1.62, 5, { height: 1.05,
 
 /** The painted things every place shares. Each entry is one short job; run them while nobody is waiting. */
 export const studio = [cloudNoise, leafMaps.tree, leafMaps.hedge, blossom, () => pavingParts().colour(), () => pavingParts().height(), paving, tarmac, roofing, soil, bladeOf, potShape, glowSprite, hedgePiece, ...TREES.near, ...TREES.far]
+
+// ---------- planting for the open country (shore.js) ----------
+const thicket = once(() => [[1, 1, 1], [1.12, 1.02, 0.8], [0.86, 1, 1]].map((tint, i) => parts((K) => bush(K, random(61 + i * 9), 0, 0, 1.5 + i * 0.25, tint))))
+/** Trees, bushes and long grass set down by the dozen: [x, y, z, size, turn, tint, height]. What belongs to a place of its own is its own to recolour. */
+export function planting(kind, sky, spots) {
+  const P = common(sky), kinds = kind === 'grass' ? [bladeOf()] : kind === 'bush' ? thicket() : TREES[kind].map((make) => make()), g = new T.Group()
+  kinds.forEach((geo, i) => { const { soft, shade, shadow, ...rest } = geo, mine = spots.filter((_, j) => j % kinds.length === i); mine.length && g.add(scatter(P, rest, mine, { cast: false, receive: kind !== 'distant' })) })
+  g.traverse((m) => m.isMesh && (m.frustumCulled = false))
+  return g
+}

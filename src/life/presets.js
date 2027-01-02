@@ -52,7 +52,7 @@ export const presets = [
           ['plant', 3.05, 2.55, 0],
         ],
         things: [
-          { id: 'plates', make: 'plates', at: [0.6, 0.95, -2.5], label: 'Wash the plates', text: 'The water runs warm. Least greasy first, so that it lasts. The pan can soak until you have done the rest.', key: true },
+          { id: 'plates', make: 'plates', at: [0.6, 0.95, -2.5], label: 'Wash the plates', text: 'The water runs warm. The cleanest plates go first, so that the water stays clean for longer. The pan can soak until you have done the rest.', key: true },
           { id: 'cup', make: 'cup', at: [0.4, 0.8, 0.5], label: 'The blue cup', text: 'A blue cup with a chipped rim. You pour for everyone else first. This one is yours, and still full.' },
           { id: 'towel', make: 'cloth', at: [-1.2, 0.95, -2.45], label: 'The dish towel', text: 'Worn thin in the middle. You have dried forty years of suppers with towels like this one.' },
         ],
@@ -86,7 +86,7 @@ export const presets = [
         ],
         things: [
           { id: 'phone', make: 'phone', at: [-1.1, 0.72, -1.2], label: 'The telephone', text: 'You know the number by heart. Twelve years since you last dialled it. Your hand rests on the receiver and stays there.', key: true },
-          { id: 'card', make: 'paper', at: [-1.1, 0.72, -0.95], label: 'A card for your sister', text: 'Written three winters ago. “Keep the house. I only ever wanted the table.” The envelope was never sealed.' },
+          { id: 'card', make: 'paper', at: [-1.1, 0.72, -0.95], label: 'A card for your sister', text: 'Written three winters ago. “Keep Mamá’s house. I only wanted us at one table again.” The envelope was never sealed.' },
           { id: 'photo', make: 'photo', at: [1.2, 1.25, -2.55], label: 'Two girls on a bicycle', text: 'She is pedalling. You are on the back with both feet out. Nobody is steering.' },
         ],
         people: [],
@@ -123,7 +123,7 @@ export const presets = [
           ['drape', 3.12, 0.38, -1.57],
         ],
         things: [
-          { id: 'cup', make: 'cup', at: [0.4, 0.8, 0.5], label: 'The blue cup', text: 'Your neighbour brought it back this afternoon, full of broth, and moved the salt so that you could reach it. It is still warm.', key: true },
+          { id: 'cup', make: 'cup', at: [0.4, 0.8, 0.5], label: 'The blue cup', text: 'You have not been well. This afternoon your neighbour filled your cup with broth, and moved the salt so that you could reach it. It is still warm.', key: true },
           { id: 'apron', make: 'cloth', at: [-1.2, 0.95, -2.45], label: 'Your apron', text: 'You fold it and leave it by the stove. There is still a clothes peg in the pocket.' },
         ],
         people: [],
@@ -137,7 +137,7 @@ export const presets = [
           arms: true, // as the words on looking back say
           lines: [
             'The lamp over the table wants switching off. You look at it, and stay where you are.',
-            'The broth is still warm. The green is going out of the window, and leaving every smear on it.',
+            'The broth is still warm. Outside it is getting dark, and the last light shows every smear on the glass.',
             'The clock is in the next room now. Then it is in the next house.',
           ],
           after: 'The cup is still on the table, where your hands left it. Somebody will wash it.',
@@ -146,7 +146,7 @@ export const presets = [
       },
     ],
     review: [
-      ['The sink', 'Your back, at the sink, from where he stood. He has the sentence ready. He counts the plates that are left, and there are four.'],
+      ['The sink', 'Your back, at the sink, from where he sat. He has the sentence ready. He counts the plates that are left, and there are four.'],
       ['Your sister’s doorstep', 'She has left the porch light on again. It is raining, and she has turned her chair so that it faces the road.'],
       ['His room', 'There is soup on the floor outside his door, with a plate over it. He waits until he hears you on the stairs. Then he eats all of it.'],
     ],
@@ -187,7 +187,7 @@ export const presets = [
         ],
         things: [
           { id: 'phone', make: 'mobile', at: [0.7, 0.8, -1.4], label: 'Your telephone', text: 'Three missed calls from the care home. There are board papers to read first. You always do ring back.', key: true },
-          { id: 'plaque', make: 'plaque', at: [3.55, 1.3, 0.5], label: 'A brass plaque', text: '“With gratitude for the new wing.” Your name is spelled correctly. You have never visited the wing.' },
+          { id: 'plaque', make: 'plaque', at: [3.55, 1.3, 0.5], label: 'A brass plaque', text: '“With gratitude for the new hospital wing.” Your name is spelled correctly. You have never visited the wing.' },
           { id: 'papers', make: 'paper', at: [-0.6, 0.8, -1.4], label: 'The quarter', text: 'The numbers are excellent. You read them twice, and then the footnotes.' },
         ],
         people: [
@@ -195,7 +195,7 @@ export const presets = [
         ],
         spawn: [-1.5, 1.8, -0.3],
         door: [3.9, 2.2],
-        open: 'Past ten. The whole floor is dark but you.',
+        open: 'You are forty-nine. It is past ten at night, and every office is dark but yours. Your father is ill, in a care home.',
         close: 'You say you will go on Sunday. You write it down, so that it is true.',
       },
       {
@@ -228,7 +228,7 @@ export const presets = [
         ],
         spawn: [0, 5, 0],
         door: [0, 5.8],
-        open: 'It is Sunday. The corridor smells of floor polish and lilies. You are four days late.',
+        open: 'It is Sunday. Your father died on Wednesday. The corridor smells of floor polish and lilies.',
         close: 'You put the watch on. It is heavier than yours.',
       },
       {
@@ -259,7 +259,7 @@ export const presets = [
         spawn: [0.9, 1.4, 0.5],
         door: null,
         entry: [2.75, 1.5],
-        open: 'Very early. Outside, the first buses are running. Nobody has brought you anything to decide.',
+        open: 'Many years later. You are seventy-eight, and the hospital bed is yours. It is very early. The first buses are running.',
         close: '',
         passing: {
           seat: [-0.6, -0.8, 0],
@@ -267,16 +267,16 @@ export const presets = [
           lines: [
             'You lie back. The pillow is cool.',
             'You feel for the next thing on the list.',
-            'There isn’t one. The small green light has turned the colour of the window, and of the morning in it.',
+            'There isn’t one. The green light of the machine beside you has turned the colour of the window, and of the morning in it.',
             'Somewhere a watch goes on, four minutes ahead of you.',
           ],
           after: 'The watch goes on, on the bedside table, four minutes fast. Nobody puts it right.',
-          loved: { name: 'Dana', look: P('Umber', 'Curls', 0x7d5a6b, 0.3), line: 'I brought the Sunday papers, Peter. I thought we could… oh.' },
+          loved: { name: 'Dana', look: P('Umber', 'Curls', 0x7d5a6b, 0.85), line: 'I brought the Sunday papers, Peter. I thought we could… oh.' },
         },
       },
     ],
     review: [
-      ['The boardroom', 'It took you nine minutes. A man puts a stapler and a photograph into a box. At home he says that the traffic was bad. He says it all week.'],
+      ['The boardroom', 'You let a man go. It took you nine minutes. He puts a stapler and a photograph into a box. At home he says that the traffic was bad. He says it all week.'],
       ['Your father’s bedside', 'It is Sunday, and the door is propped open so that he can see to the end of the corridor. A good pair of shoes comes round the corner. It goes into number nine.'],
       ['A young colleague’s desk', 'Nobody has asked her that before. She says something quite unimportant, to gain time. She can see that you have not gone back to your papers.'],
     ],
@@ -347,7 +347,7 @@ export const presets = [
           ['birthday', 1.22, -2.18, 0],
         ],
         things: [
-          { id: 'sheet', make: 'paper', at: [0.7, 0.72, -1.9], label: 'A folded page of music', text: 'Sixteen bars in pencil. “For Lena, to sleep by.” You wrote it when she was two. She is eleven tonight.', key: true },
+          { id: 'sheet', make: 'paper', at: [0.7, 0.72, -1.9], label: 'A folded page of music', text: 'Sixteen bars in pencil. “For Lena, to sleep by.” You wrote it when she was two. She is eleven now, and has never heard it.', key: true },
           { id: 'bear', make: 'box', at: [-1.85, 1.0, 1.2], label: 'A music box', text: 'It plays someone else’s tune, quite prettily. She winds it herself now.' },
         ],
         people: [
@@ -388,7 +388,7 @@ export const presets = [
         spawn: [1.4, 1.7, 0.5],
         door: null,
         entry: [3, 1.5],
-        open: 'The attic at dusk. Lena is coming to supper on Sunday. She is thirty-four, and always early.',
+        open: 'The attic at dusk, twenty-three years later. Lena is thirty-four. She is coming to supper this evening, and she is always early.',
         close: '',
         passing: {
           seat: [-0.4, 0.4, 2.9],
@@ -442,11 +442,11 @@ export const presets = [
         ],
         things: [
           { id: 'mop', make: 'mop', at: [1.2, 0.9, 3.2], label: 'The mop', text: 'Long even strokes, wall to wall, humming. Outside Mr Lindqvist’s door you hum lower. Outside Mrs Okafor’s you take requests.', key: true },
-          { id: 'tag', make: 'tag', at: [-1.7, 1.45, -2.5], label: 'A name on a door', text: '“Mrs Okafor.” You learn every name by the second day. Hers took one. She likes to be asked about her tomatoes.' },
+          { id: 'tag', make: 'tag', at: [-1.7, 1.45, -2.5], label: 'A name on a door', text: '“Mrs Okafor.” You learn every name by the second day. You learned hers in one. She likes to be asked about her tomatoes.' },
           { id: 'tag2', make: 'tag', at: [1.7, 1.45, -4.2], label: 'Another name', text: '“Mr Lindqvist.” He does not talk. You tell him the football scores anyway, in case he is listening.' },
         ],
         people: [
-          { name: 'Mrs Okafor', at: [-1.2, -2.5], face: 1.57, pose: 'stand', look: P('Ebony', 'Curls', 0xb8a7d6, 0.85), line: 'Samuel! Two of them are red, my sister says. Two! And who is eating them? She is. …Sit a minute. You never sit.' },
+          { name: 'Mrs Okafor', at: [-1.2, -2.5], face: 1.57, pose: 'stand', look: P('Ebony', 'Curls', 0xb8a7d6, 0.85), line: 'Samuel! My tomatoes at home! Two are red, my sister says. And who is eating them? She is. …Sit a minute. You never sit.' },
         ],
         spawn: [0, 5, 0],
         door: [0, 5.8],
@@ -473,11 +473,11 @@ export const presets = [
           ['pots', 1.1, 3.4, 0],
         ],
         things: [
-          { id: 'bread', make: 'bread', at: [0.12, 0.55, -1], label: 'Bread, wrapped in a cloth', text: 'Your wife bakes on Thursdays. “For your lunch,” she says, and wraps enough for Ward Six.', key: true },
+          { id: 'bread', make: 'bread', at: [0.12, 0.55, -1], label: 'Bread, wrapped in a cloth', text: 'Your wife bakes on Thursdays. “For your lunch,” she says, and bakes enough for Ward Six. You wrap it in a cloth.', key: true },
           { id: 'flask', make: 'cup', at: [-0.4, 0.55, -1], label: 'A flask of tea', text: 'Sweet, the way the night nurses like it. You carry two cups.' },
         ],
         people: [
-          { name: 'Young nurse', at: [0.72, -1], face: 0, pose: 'sit', look: P('Honey', 'Waves', 0x6fa3a0, 0.25), line: 'I lost someone last night. My first. Everyone was very… There was a form. …Is that bread?' },
+          { name: 'Young nurse', at: [0.72, -1], face: 0, pose: 'sit', look: P('Honey', 'Waves', 0x6fa3a0, 0.25), line: 'A patient of mine died last night. My first. Everyone was very… There was a form. …Is that bread?' },
         ],
         spawn: [-2, 2.4, -0.6],
         door: [4, 3],
@@ -509,8 +509,8 @@ export const presets = [
           ['palm', 2.6, 2.38, 0],
         ],
         things: [
-          { id: 'homework', make: 'paper', at: [0.4, 0.8, -0.3], label: 'Your grandson’s homework', text: 'Fractions. He has rubbed a hole in number five. You know the answer. You pass him the rubber.', key: true },
-          { id: 'cap', make: 'cloth', at: [-0.5, 0.8, -0.3], label: 'Your work cap', text: 'Thirty-one years. The badge has worn smooth where your thumb takes it off.' },
+          { id: 'homework', make: 'paper', at: [0.4, 0.8, -0.3], label: 'Your grandson’s homework', text: 'Fractions. He has rubbed a hole in number five. You know the answer. You pass him the eraser.', key: true },
+          { id: 'cap', make: 'cloth', at: [-0.5, 0.8, -0.3], label: 'Your work cap', text: 'It hangs by the door now. The badge has worn smooth where your thumb took it off.' },
         ],
         people: [
           { name: 'Kofi', at: [1, -0.3], face: -1.57, pose: 'sit', look: P('Ebony', 'Short', 0xd98b4a, 0.12), line: 'Grandpa, I got it! Three quarters! …Are you tired? You can sit in the big chair. I’ll show you after.' },
@@ -518,7 +518,7 @@ export const presets = [
         spawn: [-1.8, 1.8, -0.4],
         door: null,
         entry: [-3, 0.9],
-        open: 'Evening. Fried plantain, a radio turned low, and a boy frowning at fractions at your kitchen table.',
+        open: 'Evening, some years later. Fried plantain, a radio turned low, and your grandson Kofi frowning at fractions.',
         close: '',
         passing: {
           seat: [2.1, 1.6, -2.5],
@@ -527,14 +527,14 @@ export const presets = [
             'The boy is turning pages. The lamp over the table has gone the colour of the corridor at five, and the pages turn further off, and further.',
           ],
           after: 'Number five is right. So are the others. There is not a crumb under the table.',
-          loved: { name: 'Kofi', look: P('Ebony', 'Short', 0xd98b4a, 0.12), line: 'Grandpa, look, I did the whole page. Grandpa? …I’ll go and get Mama.' },
+          loved: { to: [1.22, 1.62], name: 'Kofi', look: P('Ebony', 'Short', 0xd98b4a, 0.12), line: 'Grandpa, look, I did the whole page. Grandpa? …I’ll go and get Mama.' },
         },
       },
     ],
     review: [
       ['Mrs Okafor’s bedside', 'She has been awake since three with nobody to tell. Two are red. The mop stops, and you ask her which two.'],
       ['The bench', 'She had picked the one bench that nobody uses. Then there were boots beside her shoes, and they stayed there.'],
-      ['The kitchen table', 'Number five. The rubber comes across the table. He looks up to see if you are looking. You are reading the inside of your cap.'],
+      ['The kitchen table', 'Number five. The eraser comes across the table. He looks up to see if you are looking. You are reading the inside of your cap.'],
     ],
     greet: 'They kept a clean floor for you here, Samuel. It seemed only fair. May I walk with you?',
     ask: ['Was that small work enough?', 'enough'],
@@ -575,7 +575,7 @@ export const presets = [
           ['drape', -1, -0.5, 3.14],
         ],
         things: [
-          { id: 'phone', make: 'mobile', at: [-0.4, 0.8, -1.2], label: 'Your telephone', text: 'Two missed calls from “Mum”. One message: “Thursday at 9, if you can.” It came at lunch.', key: true },
+          { id: 'phone', make: 'mobile', at: [-0.4, 0.8, -1.2], label: 'Your telephone', text: 'Two missed calls from “Mum”. One message, from lunch: “The clinic is Thursday at 9. Will you sit with me, if you can?”', key: true },
           { id: 'card', make: 'paper', at: [-1.6, 0.8, -1.2], label: 'An appointment card', text: 'It fell out of your bag. A clinic, a time, your mother’s handwriting on the back: “Don’t worry about it.”' },
           { id: 'keys', make: 'keys', at: [-1, 0.8, -1.0], label: 'Your keys', text: 'Bottle opener, loyalty tags, a tiny disco ball. Everyone knows the sound of you arriving.' },
         ],
@@ -607,14 +607,14 @@ export const presets = [
           ['coatstand', 2.3, -1.92, -0.7],
         ],
         things: [
-          { id: 'phone', make: 'mobile', at: [0.3, 0.55, -0.2], label: 'Your telephone', text: 'Forty-one notifications. You answer all of them except one. You are very, very good at the other forty.', key: true },
+          { id: 'phone', make: 'mobile', at: [0.3, 0.55, -0.2], label: 'Your telephone', text: 'Forty-one notifications. You have answered forty of them. One is left. It is from your mother.', key: true },
           { id: 'photo', make: 'photo', at: [-0.4, 0.55, -0.2], label: 'A photograph', text: 'You at seven on your mother’s shoulders at a fairground. You are both looking at the same thing, out of frame.' },
         ],
         people: [],
         spawn: [1.6, 1.9, 0.4],
         door: [2.7, 0.4],
         open: 'Two in the morning. The flat is tidy the way a hotel room is tidy. The television is showing water lilies to nobody.',
-        close: 'You type “Mum” and watch the cursor. You hang your coat on the door, ready for Thursday. It is Saturday.',
+        close: 'You hang your coat on the door, ready for Thursday. It is only Saturday.',
       },
       {
         place: 'A bus shelter, before dawn',
@@ -644,22 +644,22 @@ export const presets = [
         people: [],
         spawn: [1.5, 1.2, 0.45],
         door: null,
-        open: 'A quarter to six. First bus: five to. Guests so far: you.',
+        open: 'Thursday, a quarter to six in the morning. The first bus comes in ten minutes. You are the only one here.',
         close: '',
         passing: {
           seat: [0, -1, 0],
           lines: [
-            'You sit, and pull your coat round you, and for a whole minute you do not check anything.',
+            'You sit, and pull your coat round you. You have been tired for weeks. For a whole minute you do not check anything.',
             'The stars are out behind the roofs. A blackbird has started without waiting for the light. You let it finish.',
           ],
           after: 'Your telephone lies on the bench. The blackbird has got to the part it likes, and does it again.',
-          loved: null,
+          loved: { name: 'The bus driver', look: P('Honey', 'Short', 0x3f536b, 0.5), line: 'Morning, love. This is the Thursday one. Are you getting… Take your time. I can wait.' },
         },
       },
     ],
     review: [
       ['A clinic chair', 'She puts her bag on the chair beside her. Somebody asks if it is free. “It’s kept,” she says, and talks about you until her name is called.'],
-      ['A friend’s doorway', 'He has not opened the curtains since Tuesday. Somebody outside the door is doing his landlord’s voice, very badly. He looks for his other sock.'],
+      ['A friend’s doorway', 'He has not opened the curtains since Tuesday. Somebody outside the door is doing his landlord’s voice, very badly. When he opens it, she is holding up his other sock.'],
       ['The office kitchen', 'She has held the same paper plate for twenty minutes. Then there is a hand round her wrist, and she is in the middle of the room, and somebody knows her name.'],
     ],
     greet: 'You were three hours early, Nina, with your coat on. I’m Lia. May I walk with you?',
@@ -702,17 +702,17 @@ export const presets = [
           ['cart', -3.2, 1.6, 0],
         ],
         things: [
-          { id: 'hand', make: 'cloth', at: [-2.02, 0.84, -1.25], label: 'Sit with him', text: 'You sit down beside him. “May I?” you say, and he turns his hand over for you.', key: true },
+          { id: 'hand', make: 'cloth', at: [-2.02, 0.84, -1.25], label: 'Sit with him', text: 'You sit down, and he turns his hand over for you. The charts are waiting, and your other patient may wake.', key: true },
           { id: 'watch', make: 'watch', at: [0.3, 0.8, 1.9], label: 'Your fob watch', text: 'Pinned upside down on your tunic so that only you can read it. Twenty-nine years of pulses counted against it.' },
           { id: 'peas', make: 'vase', at: [-0.05, 0.8, 2.15], label: 'Flowers from your garden', text: 'You bring in whatever is out and stand it on the desk. The day staff think the flowers come from the hospital. You have never corrected them.' },
-          { id: 'chart', make: 'paper', at: [-0.4, 0.8, 1.9], label: 'The night chart', text: 'Every box filled, every initial yours. In the margin, lightly: “He likes the window open.”' },
+          { id: 'chart', make: 'paper', at: [-0.4, 0.8, 1.9], label: 'The night chart', text: 'Every box filled, every initial yours. In the margin, lightly: “He likes company.”' },
         ],
         people: [
           { name: 'Mr Aldous', at: [-2.4, -1.6], face: 0, pose: 'lie', look: P('Pearl', 'Bare', 0xcfd8dc, 0.9), line: 'Is that you, nurse? …Stay a little. I don’t mind the dark if someone is in it.' },
         ],
         spawn: [0.8, 0.6, 0.6],
         door: [3.9, 2.2],
-        open: 'Three in the morning. One bed has been quiet all night. In the other a man is lying very carefully, so as not to seem awake.',
+        open: 'Three in the morning. One patient has slept all night. In the other bed a man is lying very carefully, so as not to seem awake.',
         close: 'He sleeps. You open the window a hand’s width, and write it in the margin.',
       },
       {
@@ -739,7 +739,7 @@ export const presets = [
           { id: 'cup', make: 'cup', at: [0.5, 0.8, -0.1], label: 'Tea, still hot', text: 'You drink all of it, sitting down. It has taken you twenty years to learn how.' },
         ],
         people: [
-          { name: 'Ward sister', at: [1, -0.2], face: -1.57, pose: 'sit', look: P('Honey', 'Curls', 0x4d6b8a, 0.5), before: 'They’ve pencilled you in again. There’s a rubber just there, if you were wondering. I don’t know who left it.', line: 'Well. First “no” on that sheet since March. …I may frame it. Go home, Esther. Go and look at your garden.' },
+          { name: 'Senior nurse', at: [1, -0.2], face: -1.57, pose: 'sit', look: P('Honey', 'Curls', 0x4d6b8a, 0.5), before: 'They’ve pencilled you in again. There’s a rubber just there, if you were wondering. I don’t know who left it.', line: 'Well. First “no” on that sheet since March. …I may frame it. Go home, Esther. Go and look at your garden.' },
         ],
         spawn: [-1.6, 1.1, -0.5],
         door: [2.4, 1.4],
@@ -769,12 +769,12 @@ export const presets = [
         ],
         things: [
           { id: 'trowel', make: 'trowel', at: [0.4, 0.24, 0.8], label: 'Your trowel', text: 'You kneel and press the last of the seedlings in. The soil is warm from the day.', key: true },
-          { id: 'rose', make: 'vase', at: [1.2, 0.5, -0.6], label: 'A white rose', text: 'Planted the week Mr Aldous went. There is no label. You know which it is.' },
+          { id: 'rose', make: 'vase', at: [1.2, 0.5, -0.6], label: 'A white rose', text: 'You planted it the week Mr Aldous died. There is no label. You know whose it is.' },
         ],
         people: [],
         spawn: [-2.5, 2.6, -0.6],
         door: null,
-        open: 'Your garden, late in the day. You do the round. Rose, comfortable. Seedlings, one still to settle. Swifts overhead, no change.',
+        open: 'Your garden, late in the day. You go round it as you would a ward. The rose is comfortable. One seedling has still to settle.',
         close: '',
         passing: {
           seat: [-1.2, -1.6, 0.3],
@@ -784,7 +784,7 @@ export const presets = [
             'You can hear the swifts. Then the house. Then only the gate.',
           ],
           after: 'Your trowel is there in the garden, where you put it down. The swifts are still at it.',
-          loved: null,
+          loved: { name: 'Your neighbour', look: P('Umber', 'Short', 0x7a8f5e, 0.5), line: 'Esther? I only came about the white one again. What did you say it was… Esther?' },
         },
       },
     ],
@@ -804,7 +804,7 @@ export const presets = [
     mantle: 'Ocean',
     background: 'Software engineer',
     line: 'Kind in code. Lost for words.',
-    thread: 'A colleague took the blame for my mistake. I fixed the bug the same night. I never found the sentence.',
+    thread: 'A colleague took the blame for my mistake. I could mend the code. I never found the sentence.',
     valley: { light: 2, rain: 0, music: 'Reflection', tint: '#8fd3e0' },
     scenes: [
       {
@@ -828,8 +828,8 @@ export const presets = [
           ['plant', -2, 1.8, 0],
         ],
         things: [
-          { id: 'screen', make: 'mobile', at: [0.6, 0.8, -1.4], label: 'A muted chat', text: '“Is anyone still up?” A colleague, four hours ago. You have written three replies and deleted each one.', key: true },
-          { id: 'fix', make: 'paper', at: [-0.6, 0.8, -1.4], label: 'The fix', text: 'Eleven lines. It was your mistake, in March. There is a line at the top for who repaired it.' },
+          { id: 'screen', make: 'mobile', at: [0.6, 0.8, -1.4], label: 'A muted chat', text: '“Is anyone still up?” Marek, from the evening team, just after midnight. You have written three replies and deleted each one.', key: true },
+          { id: 'fix', make: 'paper', at: [-0.6, 0.8, -1.4], label: 'The fix', text: 'Eleven lines of code that repair your own mistake. Priya is being blamed for it. At the top is a space for your name.' },
           { id: 'mug', make: 'cup', at: [0.1, 0.8, -1.3], label: 'A cold mug', text: 'There is a joke on the side. It needs about four minutes of explaining. You have timed it.' },
         ],
         people: [],
@@ -859,8 +859,8 @@ export const presets = [
           ['palm', -3, -1.8, 0],
         ],
         things: [
-          { id: 'report', make: 'paper', at: [0, 0.8, -0.3], label: 'The incident report', text: 'Her name is on it, not yours. She has not corrected it. You count the words you would need. Three.', key: true },
-          { id: 'slip', make: 'paper', at: [-0.6, 0.8, -0.1], label: 'A bank slip', text: 'Half your bonus, sent to her quietly. The form had a box for a message. It said “optional”.' },
+          { id: 'report', make: 'paper', at: [0, 0.8, -0.3], label: 'The incident report', text: 'The report says that the mistake was Priya’s. It was yours. She has not corrected it. You need only three words: “It was mine.”', key: true },
+          { id: 'slip', make: 'paper', at: [-0.6, 0.8, -0.1], label: 'A bank slip', text: 'Half your bonus, sent quietly to Priya. The form had a box for a message. It said “optional”.' },
         ],
         people: [
           { name: 'Priya', at: [1.2, -0.3], face: -1.57, pose: 'sit', look: P('Umber', 'Waves', 0x8a5a7a, 0.35), before: 'It’s fine, David. Really. …It was very quiet in that room, last time. I could hear people’s watches.', line: 'Out loud, and in the room. …Thank you, David.' },
@@ -898,7 +898,7 @@ export const presets = [
         spawn: [0.9, 1.3, 0.5],
         door: null,
         entry: [2.4, 1.2],
-        open: 'Evening. For once the window is brighter than the screen.',
+        open: 'Some years later, at the same desk. It is evening, and for once the window is brighter than the screen.',
         close: '',
         passing: {
           seat: [0.2, -0.5, 3.0],
@@ -908,7 +908,7 @@ export const presets = [
             'The screen dims. The window does not.',
           ],
           after: 'The message is on the screen. It has got as far as “I’ll bring the”.',
-          loved: null,
+          loved: { name: 'Marek', look: P('Pearl', 'Short', 0x5b6b7a, 0.4), line: 'David? You stopped in the middle of a sentence, so I thought I would come and… Oh, David.' },
         },
       },
     ],
@@ -957,7 +957,7 @@ export const presets = [
         things: [
           { id: 'gavel', make: 'gavel', at: [0.4, 1.25, -2.6], label: 'The gavel', text: 'You have never liked the sound. You set it down without using it. “Let us begin again,” you say. “Slowly.”', key: true },
           { id: 'file', make: 'paper', at: [-0.4, 1.25, -2.6], label: 'The file', text: 'A boy of nineteen. The law allows you six years. It also allows you to ask him a question first.' },
-          { id: 'envelope', make: 'paper', at: [2, 0.8, -0.4], label: 'An envelope, unopened', text: 'Left on counsel’s table for you to find. It is thick, and there is no name on it.' },
+          { id: 'envelope', make: 'paper', at: [2, 0.8, -0.4], label: 'An envelope, unopened', text: 'A lawyer left it where you would find it. It is thick, with no name. You know, without opening it, that it is money.' },
         ],
         people: [
           { name: 'Young man', at: [-2, 0.4], face: 2.8, pose: 'stand', look: P('Honey', 'Short', 0x7d7466, 0.22), before: '(He stands very still, and waits.)', line: 'Nobody ever asked me that, sir. …Drawing. Engines, how they go. I’d like to finish school, sir.' },
@@ -986,7 +986,7 @@ export const presets = [
           ['brought', 0, -0.2, 0],
         ],
         things: [
-          { id: 'letter', make: 'paper', at: [0.2, 0.8, -0.2], label: 'A letter to your son', text: 'Eleven drafts. This one begins: “Karim, I kept notes on everyone except you.” You left out “Dear”. It read like a summons.', key: true },
+          { id: 'letter', make: 'paper', at: [0.2, 0.8, -0.2], label: 'A letter to your son', text: 'Eleven drafts. This one begins: “Karim, I kept notes on everyone except you.” You have not written “Dear Karim”. Without it, the page reads like an order to appear in court.', key: true },
           { id: 'book', make: 'book', at: [-0.4, 0.8, -0.1], label: 'A school certificate', text: 'The young man from court three, ten months on. He finished school from in here. He asked if you would come to see it. You came.' },
         ],
         people: [
@@ -994,7 +994,7 @@ export const presets = [
         ],
         spawn: [-1.8, 1.6, -0.6],
         door: [2.9, 1.6],
-        open: 'A visiting room with a bolted table. You are the only visitor in a tie.',
+        open: 'A prison, ten months later. You have come to see the young man you sentenced. You are the only visitor in a tie.',
         close: 'The question stands. You fold the letter into your breast pocket, and do up the button.',
       },
       {
@@ -1018,7 +1018,7 @@ export const presets = [
           ['casebooks', 1.12, -2.2, 0.15],
         ],
         things: [
-          { id: 'letter', make: 'paper', at: [0.6, 0.72, -1.7], label: 'A spoiled envelope', text: 'Stamped, and then the wrong street. The right one was posted this afternoon.', key: true },
+          { id: 'letter', make: 'paper', at: [0.6, 0.72, -1.7], label: 'A spoiled envelope', text: 'Stamped, and then the wrong street. The right one was posted on Monday.', key: true },
           { id: 'photo', make: 'photo', at: [2.35, 1.25, 0], label: 'A boy with a kite', text: 'Karim at nine, in a good wind. You are just out of frame, telling him he is holding the string wrongly.' },
         ],
         people: [],
@@ -1035,7 +1035,7 @@ export const presets = [
             'Footsteps outside, a great many, and no two of them in step. People going home.',
           ],
           after: 'Down in the street the postbox has been emptied. The lamp is on in your window.',
-          loved: { name: 'Karim', look: P('Umber', 'Short', 0x51617d, 0.4), line: 'The door was open, Baba. I was passing. …I wasn’t passing. I drove four hours. …Baba.' },
+          loved: { name: 'Karim', look: P('Umber', 'Short', 0x51617d, 0.4), line: 'Your letter came, Baba. I was passing. …I wasn’t passing. I drove four hours. …Baba.' },
         },
       },
     ],
@@ -1079,7 +1079,7 @@ export const presets = [
         ],
         things: [
           { id: 'book', make: 'book', at: [0.3, 0.8, -1.4], label: 'A book, heavily underlined', text: '“The teaching is not the path; the walking is.” You underlined it in three colours. You have underlined it in four other books.', key: true },
-          { id: 'voicemail', make: 'mobile', at: [-0.5, 0.8, -1.4], label: 'An unplayed message', text: 'From your brother, eleven days old. One minute forty-seven. You have looked up how best to listen. The sources differ.' },
+          { id: 'voicemail', make: 'mobile', at: [-0.5, 0.8, -1.4], label: 'An unplayed message', text: 'From your brother Frank, eleven days old. You think it is about your father, who is ill. You have not dared to listen.' },
           { id: 'ticket', make: 'paper', at: [0, 0.8, -1.24], label: 'A retreat booking', text: 'Ten days of silence in the hills, leaving Friday. Non-refundable. You have already packed the good socks.' },
         ],
         people: [],
@@ -1115,8 +1115,8 @@ export const presets = [
         ],
         spawn: [0, -3.6, Math.PI],
         door: [0, 4.3],
-        open: 'Your father’s house. You left the retreat on the fourth day. Nobody asked why. It was a silent retreat.',
-        close: 'You go in, and sit down, and have nothing to add.',
+        open: 'On the fourth day of the retreat you listened to the message. Your father is dying. You drove straight to his house.',
+        close: 'You stay with him until it is dark. Nobody reads anything aloud.',
       },
       {
         place: 'The study, late',
@@ -1147,7 +1147,7 @@ export const presets = [
         spawn: [-1.4, 1.8, -0.5],
         door: null,
         entry: [2.9, 1.8],
-        open: 'The study, late. There are gaps on every shelf, and the wall shows through.',
+        open: 'The study, some years after your father died. You have given most of the books away, and the wall shows through.',
         close: '',
         passing: {
           seat: [0.6, 0.4, 2.9],
@@ -1156,14 +1156,14 @@ export const presets = [
             'It goes on saying its line over there, and you have stopped following. You are breathing, and then you are listening to that. The lamplight comes up as far as your knees.',
           ],
           after: 'One book, closed, on the desk. Where the others were, you can see the wall.',
-          loved: null,
+          loved: { name: 'The neighbour', look: P('Umber', 'Short', 0x8a6f52, 0.5), line: 'I’ve brought your spirit level back. It was straight all along, you know, the… Ben?' },
         },
       },
     ],
     review: [
       ['A sickroom door', 'The board outside his door creaks. He moves his feet over, to make room on the bed.'],
       ['The study', 'Your brother has come to ask you something. He reads the spines of the books until you have finished the chapter. Then he says it was nothing.'],
-      ['The fence', 'He has not said a word aloud since Monday, except to the radio. “Left a bit,” he says, from the other end of the plank.'],
+      ['The fence', 'She has not said a word aloud since Monday, except to the radio. “Left a bit,” she says, from the other end of the plank.'],
     ],
     greet: 'You’ve read a great deal about this place, Ben. You may find it plainer than the books. May I walk with you?',
     ask: ['Which teaching was true?', 'true'],
@@ -1209,7 +1209,7 @@ export const presets = [
           { id: 'candle', make: 'vase', at: [0, 0.8, 0], label: 'The candles', text: 'Lit at seven. You never let them burn down in front of guests. People should leave while the room is still golden.' },
         ],
         people: [
-          { name: 'Marguerite', at: [1.1, 0], face: -1.57, pose: 'sit', look: P('Pearl', 'Waves', 0x5d6f8f, 0.6), line: 'Julia, I wanted to tell you all. The results came back, and… Oh, you’re right, you’re right, not at dinner. Tell the one about the ferry.' },
+          { name: 'Marguerite', at: [1.1, 0], face: -1.57, pose: 'sit', look: P('Pearl', 'Waves', 0x5d6f8f, 0.6), line: 'Julia, I wanted to tell you all. My test results came back, from the hospital, and… Oh, you’re right, you’re right, not at dinner. Tell the one about the ferry.' },
         ],
         spawn: [-2.4, 2, -0.7],
         door: [3.9, 2.4],
@@ -1238,16 +1238,16 @@ export const presets = [
           ['finery', 0.95, -1.8, 0],
         ],
         things: [
-          { id: 'letter', make: 'paper', at: [0, 0.8, 0.2], label: 'A letter with your name on it', text: 'You have carried it unopened for nine days, in the bag with the lipstick and the place cards.', key: true },
-          { id: 'magazine', make: 'book', at: [0.5, 0.8, 0.3], label: 'A magazine', text: '“Twelve Ways to Brighten Any Room.” You wrote three of them, for other people, at one time or another.' },
+          { id: 'letter', make: 'paper', at: [0, 0.8, 0.2], label: 'A letter with your name on it', text: 'These are your own test results. This time it may be you who is ill. You have carried the letter for nine days, unopened.', key: true },
+          { id: 'magazine', make: 'book', at: [0.5, 0.8, 0.3], label: 'A magazine', text: '“Twelve Ways to Brighten Any Room.” You have done all twelve, at one dinner or another.' },
         ],
         people: [
-          { name: 'Marguerite', at: [-1.2, -1.8], face: 0, pose: 'sit', look: P('Pearl', 'Waves', 0x5d6f8f, 0.6), line: 'I know these benches. This one wobbles less. …Don’t be funny, Jules. Not this morning. I’ll just hold your bag.' },
+          { name: 'Marguerite', at: [-1.2, -1.8], face: 0, pose: 'sit', look: P('Pearl', 'Waves', 0x5d6f8f, 0.6), line: 'I sat here for my own treatment. This bench wobbles less. …Don’t be funny, Jules. Not this morning. I’ll just hold your bag.' },
         ],
         spawn: [1.3, 1.45, 0.6],
         door: [2.9, 0.6],
         open: 'A loud clock, and two benches facing the same way. Whoever did the seating here has never given a dinner.',
-        close: 'You open the letter. A joke gets as far as your teeth. She holds your bag. After a while she holds out her hand as well.',
+        close: 'You open the letter. You almost make a joke, and do not. She holds your bag. After a while she holds out her hand as well.',
       },
       {
         place: 'Your bedroom, with cards',
@@ -1271,14 +1271,14 @@ export const presets = [
           ['hatboxes', 1.62, -2.18, 0],
         ],
         things: [
-          { id: 'cards', make: 'paper', at: [1, 0.72, -1.9], label: 'Get-well cards', text: 'Forty of them. Thirty-nine are funny. Marguerite’s says only: “I am not going anywhere.”', key: true },
+          { id: 'cards', make: 'paper', at: [1, 0.72, -1.9], label: 'Get-well cards', text: 'Forty of them. Thirty-nine are funny. Marguerite, who is well again, wrote only: “I am not going anywhere.”', key: true },
           { id: 'calendar', make: 'paper', at: [-2.65, 1.2, 0.6], label: 'The birthday calendar', text: 'Every date filled in your round hand, forty years of other people’s days. You never missed one.' },
         ],
         people: [],
         spawn: [1.1, 1.4, 0.5],
         door: null,
         entry: [3, 1.8],
-        open: 'Afternoon. They are all downstairs, your whole noisy table, laughing softly so as not to wake you.',
+        open: 'Months later. You are very ill, and in bed at home. Your friends are all downstairs, laughing softly so as not to wake you.',
         close: '',
         passing: {
           seat: [-0.6, -1.2, 0],
@@ -1343,8 +1343,8 @@ export const presets = [
         people: [],
         spawn: [0.6, 1.5, 0.5],
         door: [2.9, 2],
-        open: 'The lift, a pram, somebody’s keys: that makes it five. The television is on, for the voices. The chair has the shape of you in it.',
-        close: 'You turn the sound down. There is the clock. There is the lift. There is somebody’s supper on the stairs.',
+        open: 'The lift, a pram, somebody’s keys. By the sounds, you know that it is five o’clock. The television is on, for the voices. The chair has the shape of you in it.',
+        close: 'You turn the sound down. There is the clock. There is the lift. There is somebody’s supper on the stairs. Nobody has asked you yet whether you have eaten.',
       },
       {
         place: 'The balcony',
@@ -1364,7 +1364,7 @@ export const presets = [
           ['hedge', 0, -1.7, 0],
         ],
         things: [
-          { id: 'pot', make: 'trowel', at: [0.2, 0.45, -1.1], label: 'An empty pot', text: 'You meant to plant sweet peas. Vera always grew sweet peas. Three springs running, you have meant to.', key: true },
+          { id: 'pot', make: 'trowel', at: [0.2, 0.45, -1.1], label: 'An empty pot', text: 'Vera grows sweet peas. You have meant to plant some for three springs. It would feel like speaking to her again.', key: true },
           { id: 'tin', make: 'box', at: [-1.4, 0.45, -0.9], label: 'A seed tin', text: 'The packets are years out of date. You shake one by your ear. Something in it still rattles.' },
         ],
         people: [
@@ -1396,7 +1396,7 @@ export const presets = [
           ['shelf', -2.4, -0.55, 1.57],
         ],
         things: [
-          { id: 'phone', make: 'phone', at: [-0.9, 0.72, -1.6], label: 'The telephone', text: 'You dial all the digits but the last. Then the last. It rings in a house you have not seen for twenty years.', key: true },
+          { id: 'phone', make: 'phone', at: [-0.9, 0.72, -1.6], label: 'The telephone', text: 'You dial Vera’s number, and this time you dial the last digit too. It rings in a house you have not seen for twenty years.', key: true },
           { id: 'mobile', make: 'mobile', at: [-0.62, 0.72, -1.47], label: 'The new telephone', text: 'A gift from your granddaughter, still in its film. The girl next door has promised to teach you on Saturday.' },
         ],
         people: [],
@@ -1412,17 +1412,17 @@ export const presets = [
             'You sit down and let it ring.',
             'Twice.',
             'Three times. She was always slow to a telephone.',
-            '“Hello?” says a voice. “Olya, is that you?” You hear every word, from a long way off, and the dark television has gone the colour of a lantern.',
+            '“Hello?” says Vera. “Olya, is that you?” Nobody else calls you Olya. You hear every word, from a long way off, and the dark television has gone the colour of a lantern.',
           ],
           after: 'The telephone is quiet on its table. Somebody on the stairs is late with supper.',
-          loved: null,
+          loved: { name: 'Your neighbour', look: P('Umber', 'Waves', 0x8a5a6a, 0.4), line: 'I’m late with the supper, I know, I know. It is the soup you like. I… Olga?' },
         },
       },
     ],
     review: [
       ['The balcony', 'Four floors up there is a door that opens at the second knock. She does the first one very quietly, so as to have the second.'],
       ['Your sister’s street', 'A house with the lamp on in the hall. A woman there lifts the receiver, listens to hear if it is working, and puts it back.'],
-      ['A floor, long ago', 'You are on your knees on the lino, losing at Ludo. The child has seen you cheat. You are cheating the wrong way.'],
+      ['A kitchen, long ago', 'You are at the kitchen table, losing at Ludo. The child has seen you cheat. You are cheating the wrong way.'],
     ],
     greet: 'I have kept this lamp lit for you, Olga. There is no telephone to wait for here. May I walk with you?',
     ask: ['Is it too late to call her?', 'late'],
@@ -1470,7 +1470,7 @@ export const presets = [
         spawn: [-3.4, 2.6, -0.7],
         door: [5, 3.4],
         open: 'Saturday, behind the flats. Forty seedlings. Six children have gone for water, and one has not.',
-        close: 'The boy gets it open, and looks in first. “There’s a million,” he says. He puts one bean in your palm and closes your fingers over it, one by one.',
+        close: 'The boy gets the seed tin open, and looks in first. “There’s a million,” he says. He puts one bean in your palm and closes your fingers over it, one by one.',
       },
       {
         place: 'The letter desk',
@@ -1528,12 +1528,12 @@ export const presets = [
           { id: 'songbook', make: 'book', at: [1.12, 0.72, -1.82], label: 'The song book', text: 'You know all of them without it. You keep it by the bed for the weight of it.' },
         ],
         people: [
-          { name: 'Your daughter', at: [0.42, -0.62], face: -2, pose: 'sit', look: P('Umber', 'Waves', 0x6a8fae, 0.5), line: 'I’m here, Mamá. Sunday’s letter is still on the desk, it wants a stamp. It’ll keep. You rest. I’ve got your hand.' },
+          { name: 'Your daughter', at: [0.42, -0.62], face: -2, pose: 'sit', look: P('Umber', 'Waves', 0x6a8fae, 0.5), line: 'I’m here, Mamá. This week’s letter can wait. You rest. I’ve got your hand.' },
         ],
         spawn: [1.2, 1.4, 0.6],
         door: null,
         entry: [2.75, 1.5],
-        open: 'First light. Last night that chair stood by the door. Your daughter has moved it nearer each time you looked.',
+        open: 'Late summer, first light. You have been in bed for weeks. Your daughter has moved her chair nearer each time you looked.',
         close: '',
         passing: {
           seat: [-0.6, -1.2, 0],
@@ -1545,7 +1545,7 @@ export const presets = [
             'Down in the garden they have begun a round. The third voice comes in too soon. You come in after it.',
           ],
           after: 'Bean flowers in a jar, picked crooked. Down in the garden they have gone back to the first verse.',
-          loved: { name: 'Your daughter', look: P('Umber', 'Waves', 0x6a8fae, 0.5), line: 'Mamá? …Oh. Oh, Mamá. Go gently. I’ll tell him about the little door.' },
+          loved: { name: 'Your daughter', look: P('Umber', 'Waves', 0x6a8fae, 0.5), line: 'Mamá? …Oh. Oh, Mamá. Go gently. I’ll tell him you left the little door open.' },
         },
       },
     ],
@@ -1566,6 +1566,8 @@ export const common = {
   above: [
     'If you look back, someone is resting there, very still. It takes a moment to know the face. It is yours, and it looks peaceful.',
   ],
+  warmed: 'You hold your hands to the lamp, as one does at a stove. When you take them away, a little of it comes with you.',
+  laid: 'You lay your hand on the one that lies there. It has done a great deal, and is still a little warm. “Thank you,” you say, and it seems to be enough.',
   unheard: 'You speak. Your voice is clear to you. They do not turn. Your words stay with you, for now.',
   light: 'Far off, a single light has come on, low and warm. Someone is beside it, too far away to see clearly. They are not calling. They are waiting to be asked.',
   gate: [
@@ -1627,20 +1629,25 @@ const FACES = {
   'samuel/Kofi': ['Male_Child_02'],
   nina: ['Female_Adult_15'],
   'nina/Colleague': ['Male_Adult_08'],
+  'nina/The bus driver': ['Male_Adult_05', { years: 0.4 }],
   esther: ['Female_Adult_09', { years: 0.9 }],
   'esther/Mr Aldous': ['Business_Male_07', { years: 1 }],
-  'esther/Ward sister': ['Business_Female_03', { years: 0.4 }],
+  'esther/Your neighbour': ['Female_Adult_07', { years: 0.6 }],
+  'esther/Senior nurse': ['Business_Female_03', { years: 0.4 }],
   david: ['Male_Adult_14', { years: 0.4 }],
   'david/Priya': ['Business_Female_01'],
+  'david/Marek': ['Male_Adult_03'],
   ibrahim: ['Business_Male_04', { years: 0.9 }],
   'ibrahim/Young man': ['Male_Adult_10'],
   'ibrahim/Karim': ['Business_Male_06'],
   ben: ['Male_Adult_05', { silver: 0.7, years: 0.7 }],
+  'ben/The neighbour': ['Female_Adult_07', { years: 0.6 }],
   'ben/Your brother': ['Male_Adult_03', { years: 0.4 }],
   julia: ['Business_Female_03', { silver: 0.3, years: 0.6 }],
   'julia/Marguerite': ['Business_Female_02', { silver: 0.5, years: 0.6 }],
   olga: ['Female_Adult_14', { silver: 1, years: 1.5 }],
   'olga/Girl next door': ['Female_Child_02'],
+  'olga/Your neighbour': ['Female_Adult_11'],
   rosa: ['Business_Female_01', { silver: 1, years: 1.6 }],
   'rosa/Boy': ['Male_Child_01'],
   'rosa/Your daughter': ['Female_Adult_11'],
@@ -1687,7 +1694,11 @@ export const facesOf = (p, own) => [own ?? p.look.face, ...p.scenes.flatMap((s) 
 
 // A player's own character can live any of these days. On screen they are called by their own name; the recorded voice
 // says the same line without a name.
-const names = (p) => [p.name, ...(p.called ?? [])].join('|')
+// Whoever plays under their own name overwrites `name` and `called`: the names to replace are always the ones as written.
+const names = (p) => {
+  const { name, called = [] } = presets.find((q) => q.name === (p.own ?? p.name)) ?? p
+  return [name, ...called].join('|')
+}
 export const renamed = (p, text, name) => text.replace(new RegExp(`\\b(${names(p)})\\b`, 'g'), () => name)
 export const neutral = (p, text) =>
   text

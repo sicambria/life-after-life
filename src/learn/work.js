@@ -3,6 +3,8 @@
 import * as T from 'three'
 import { fixture, Kit } from '../life/fixtures.js'
 import { keepsake } from '../life/keepsakes.js'
+import { surface } from '../shared/store.js'
+import { reeds, stream } from './settings.js'
 
 const wood=0x884327, cream=0xffe4ae, teal=0x167f79, red=0xb94933, gold=0xf7ae34
 export function workplace(title,group,people,origin,gentle) {
@@ -12,7 +14,8 @@ export function workplace(title,group,people,origin,gentle) {
   group.add(set)
   const colors=new Map()
   function material(color) {
-    if(!colors.has(color)) colors.set(color,new T.MeshStandardMaterial({color}))
+    if(!colors.has(color)) colors.set(color,color===cream || color===0xfff8ea ? new T.MeshStandardMaterial({color,roughness:.95}) :
+      surface('oak',{u:1,v:1,tint:color===wood ? 0xd8b08c : color,plain:color!==wood,rough:.75,normal:.5}))
     return colors.get(color)
   }
   function place(o,name,x,y,z) {
@@ -23,6 +26,13 @@ export function workplace(title,group,people,origin,gentle) {
   }
   function box(name,color,x,y,z,w,h,d) {
     return place(new T.Mesh(new T.BoxGeometry(w,h,d),material(color)),name,x,y,z)
+  }
+  const flows=[]
+  function flowing(name,x,y,z,w,d) {
+    const f=stream(w,d), g=new T.Group()
+    g.add(f.mesh)
+    flows.push(f)
+    return place(g,name,x,y,z)
   }
   function furnishing(kind,x=0,z=.62,scale=1) {
     const o=place(fixture(kind,{place:'Landing'}).group,kind,x,0,z)
@@ -57,6 +67,7 @@ export function workplace(title,group,people,origin,gentle) {
     tip.position.y=-.19
     tip.rotation.z=Math.PI
     pencil.add(shaft,tip)
+    pencil.scale.setScalar(.55)
     return (h,i,answer)=>{
       const next=i===10
       ear.visible=h[7]===1
@@ -126,10 +137,21 @@ export function workplace(title,group,people,origin,gentle) {
     body.position.y=.097
     const handle=new T.Mesh(new T.TorusGeometry(.15,.014,8,24,Math.PI),material(wood))
     handle.position.y=.19
-    const leaves=new T.Mesh(new T.SphereGeometry(.156,16,8),material(0x719244))
-    leaves.position.y=.18
-    leaves.scale.y=.48
-    b.add(body,handle,leaves)
+    b.add(body,handle)
+    // Apples and pears, heaped a little above the rim, and two leaves somebody forgot to take off.
+    for(let n=0;n<11;n++) {
+      const a=n*2.4, r=n<7 ? .1 : .045, pear=n%3===1
+      const fruit=new T.Mesh(new T.SphereGeometry(.043,18,14),material([0xb5452f,0xa9a844,0xc9782f][n%3]))
+      fruit.position.set(r*Math.cos(a),.19+(n<7 ? 0 : .045),r*Math.sin(a))
+      if(pear)fruit.scale.y=1.28
+      b.add(fruit)
+    }
+    for(const a of [.7,3.5]) {
+      const leaf=new T.Mesh(new T.SphereGeometry(.03,12,8).scale(1,.12,.45),material(0x5f7f38))
+      leaf.position.set(.09*Math.cos(a),.243,.09*Math.sin(a))
+      leaf.rotation.set(.3,a,.2)
+      b.add(leaf)
+    }
     return b
   }
   function meal(x,name){
@@ -289,7 +311,24 @@ export function workplace(title,group,people,origin,gentle) {
     const questions=object('book','questions',-.45,.46,.38)
     const options=object('paper','alternatives',.4,.54,.42)
     const exit=furnishing('doorway',-1.55,-1.1,.8)
-    const screen=box('screen',teal,-1.94,1,-.41,.09,2,1.35)
+    // A folding screen of paper and wood, for whoever would rather not be seen from the door.
+    const screen=place(new T.Group(),'screen',-2.1,0,.1)
+    for(let n=0;n<3;n++) {
+      const leaf=new T.Group(), turn=n%2 ? .5 : -.5
+      const bar=(w,h,y,z)=>{
+        const o=new T.Mesh(new T.BoxGeometry(.03,h,w),material(wood))
+        o.position.set(0,y,z)
+        leaf.add(o)
+      }
+      const sheet=new T.Mesh(new T.BoxGeometry(.008,1.42,.5),material(cream))
+      sheet.position.y=.82
+      leaf.add(sheet)
+      for(const z of [-.26,.26])bar(.035,1.6,.8,z)
+      for(const y of [.1,.58,1.06,1.55])bar(.52,.03,y,0)
+      leaf.rotation.y=turn
+      leaf.position.z=(n-1)*.47
+      screen.add(leaf)
+    }
     exit.rotation.y=.82
     return(h,i)=>{
       const withdrawn=i>=8
@@ -505,11 +544,8 @@ export function workplace(title,group,people,origin,gentle) {
   function river(){
     const rail=box('loose rail',wood,-.33,.85,.57,1.47,.07,.09)
     const posts=[-1, .34].map(x=>box('support',wood,x,.41,.57,.065,.82,.07))
-    const water=box('flood',0x328eac,.86,.05,.95,1.41,.06,1.46)
-    for(let n=0;n<13;n++){
-      const reed=box('reed',n%2 ? 0x687d2c : 0x9c9a43,.83+n*.055,.43,.62+n%3*.13,.026,.87+n%4*.09,.028)
-      reed.rotation.z=Math.sin(n)*.18
-    }
+    const water=flowing('flood',.86,.07,.95,1.41,1.46)
+    place(reeds(1.3,1.6,-.3,.2,12),'reed',0,0,0)
     const board=box('crossing board',teal,-.8,1.06,.54,.48,.32,.06)
     const seat=furnishing('bench',-.75,.95,.52)
     const marks=[-.48,.73].map(x=>box('edge marker',gold,x,.81,.29,.06,.84,.06))
@@ -802,10 +838,10 @@ export function workplace(title,group,people,origin,gentle) {
     tip.rotation.z=Math.PI/2
     tip.position.set(-.35,1.1,0)
     sign.add(post,arrow,tip)
-    const channel=box('water',0x2180ac,1.23,.05,.65,.63,.04,1.63)
-    const runoff=box('runoff',0x88553a,.77,.086,.46,.86,.018,.14)
+    const channel=flowing('water',1.23,.07,.65,.63,1.63)
+    const runoff=place(new T.Mesh(new T.CircleGeometry(.5,40).rotateX(-Math.PI/2).scale(1,1,.28),surface('rock',{u:1,tint:0x6b5138,rough:1,transparent:true,opacity:.8})),'runoff',.77,.09,.46)
     runoff.rotation.y=-.44
-    for(let n=0;n<8;n++)box('reed',0x749644,1.34+n*.04,.34,.65+n*.077,.025,.59+n*.03,.023)
+    place(reeds(1.5,1.6,-.1,.3,7),'reed',0,0,0)
     return(h,i)=>{
       const rain=i===6
       sign.visible=h[4]!==undefined
@@ -917,7 +953,8 @@ export function workplace(title,group,people,origin,gentle) {
         if(['Peer support dialogue','Listen','Compassionate parts work','Share joy'].includes(title))jo.gesture('offer')
       }
     },
-    tick(){
+    tick(t=0){
+      flows.forEach(f=>f.time.value=t)
       animate?.()
       for(let n=walks.length-1;n>=0;n--){
         const {person,from,to,began,via,trips}=walks[n]
